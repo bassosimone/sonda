@@ -205,6 +205,10 @@ type tempSpanDir struct {
 var _ spool.TempSpanDir = &tempSpanDir{}
 
 // Close implements [spool.TempSpanDir].
+//
+// This method does not remove the temporary span directory. On success, it is
+// renamed to the actual span directory. On failure, it is assumed that garbage
+// collection will eventually take care of it.
 func (d *tempSpanDir) Close() error {
 	return d.closers.Close()
 }
