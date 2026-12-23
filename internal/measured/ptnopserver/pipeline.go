@@ -150,6 +150,16 @@ func newPipelineInput(ctx context.Context,
 		}
 	}
 
+	// 7. Validate the span ID and the tags.
+	if err := ptnoprpc.ValidateSpanID(req.SpanID); err != nil {
+		return nil, err
+	}
+	for _, tag := range req.Tags {
+		if err := ptnoprpc.ValidateTag(tag); err != nil {
+			return nil, err
+		}
+	}
+
 	return input, nil
 }
 

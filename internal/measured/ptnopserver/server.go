@@ -69,7 +69,7 @@ func (h *Handler) Handle(ctx context.Context, req *ptnoprpc.Request, body io.Wri
 	}
 
 	// 3. Create the structured logger writing the measurement events.
-	input.logger = newServeLogger(events, req.Tags, req.Optimize)
+	input.logger = newServeLogger(events, req.SpanID, req.Tags, req.Optimize)
 
 	// 4. Write incoming request.
 	input.logger.Info("sondaPtnopRunContext", slog.Any("request", req))
@@ -85,7 +85,7 @@ func (h *Handler) Handle(ctx context.Context, req *ptnoprpc.Request, body io.Wri
 // events, so that it is still possible to compute speed stats.
 //
 // We omit the top-level time field: library events carry their own times.
-func newServeLogger(w io.Writer, tags []string, optimize string) pipelineSLogger {
+func newServeLogger(w io.Writer, spanID string, tags []string, optimize string) pipelineSLogger {
 	// Configure the JSON handler.
 	level := slog.LevelDebug
 	if optimize == "size" {
@@ -101,14 +101,17 @@ func newServeLogger(w io.Writer, tags []string, optimize string) pipelineSLogger
 		},
 	}))
 
-	// Collect unique key/values in the tags.
-	//
-	// The spanID we minted always takes precedence.
+	// Collect validated unique key/values in the tags.
 	uniq := make(map[string]string)
 	for _, tag := range tags {
 		if key, value, ok := strings.Cut(tag, "="); ok {
 			uniq[key] = value
 		}
+	}
+
+	// Add the span ID, if any.
+	if len(spanID) > 0 {
+		logger = logger.With("spanId", spanID)
 	}
 
 	// Build logger with the unique (sorted) keys.

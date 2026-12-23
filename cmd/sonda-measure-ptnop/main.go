@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/bassosimone/runtimex"
@@ -253,6 +254,7 @@ func realMain(ctx context.Context, args []string) error {
 
 	fset.StringSliceVar(&opts.Tags, 0, "tag",
 		"Annotate the structured logs with the given `KEY=VALUE` tag.",
+		"The `KEY` must be one of: "+strings.Join(ptnoprpc.TagKeys, ", ")+".",
 		"Repeat to annotate the logs with multiple tags.")
 
 	fset.DurationVar(&timeout, 0, "timeout",

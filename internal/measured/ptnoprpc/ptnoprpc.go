@@ -93,7 +93,12 @@ type Request struct {
 	// SNI configures the TLS server-name-indication extension.
 	SNI string `json:"sni"`
 
-	// Tags includes additional tags inside the events.
+	// SpanID is the span ID to add to each event as "spanId". An empty value
+	// means no span ID. Otherwise, it must pass [ValidateSpanID].
+	SpanID string `json:"spanId"`
+
+	// Tags includes additional KEY=VALUE tags inside the events. Each tag must
+	// pass [ValidateTag]. When a key repeats, the last value wins.
 	Tags []string `json:"tags"`
 
 	// Timeout caps the measurement runtime. A zero value implies
