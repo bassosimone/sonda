@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/bassosimone/sonda/internal/ptnopdata"
+	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
 	"github.com/bassosimone/sonda/internal/spool"
 )
 

@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/bassosimone/sonda/internal/ptnopdata"
+	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 )
