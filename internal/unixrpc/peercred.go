@@ -16,7 +16,7 @@ type peerCreds struct {
 }
 
 // unknownPeerCreds is the value we use when we cannot obtain the peer credentials
-// (e.g., with `--stdio`, on non-Unix sockets, or on unsupported platforms).
+// (e.g., on non-Unix sockets, or on unsupported platforms).
 //
 // We use -1 for every field, mirroring the (uid_t)-1 and (gid_t)-1 Linux returns
 // for SO_PEERCRED on a TCP socket. Linux returns pid 0 in that case, but -1 for

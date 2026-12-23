@@ -109,7 +109,7 @@ type Event struct {
 	DNSRecordsList []string `json:"dnsRecordsList,omitempty"`
 
 	// --- sonda command layer: contextual tags ---
-	// Used by: all events (injected via --tag)
+	// Used by: all events (from ptnoprpc.Request.Tags, e.g., set with --tag)
 
 	ReflexiveAddrV4 string `json:"reflexiveAddrV4,omitempty"`
 	ReflexiveAddrV6 string `json:"reflexiveAddrV6,omitempty"`
