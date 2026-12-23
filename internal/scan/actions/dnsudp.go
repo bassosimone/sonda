@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/goccy/go-yaml"
 )
 
@@ -74,7 +74,7 @@ func (a *dnsOverUDPAction) Run(
 			Optimize:     withData.Optimize,
 			Pipeline:     "dns-over-udp",
 			Tags:         a.Runner.tags(),
-			Timeout:      5 * time.Second,
+			Timeout:      int64(5 * time.Second),
 		}
 		if _, err := a.Runner.runPtnop(ctx, a.Conn, logger, req); err != nil {
 			return fmt.Errorf("dns-over-udp: ptnop: %w", err)

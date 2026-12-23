@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/goccy/go-yaml"
 )
 
@@ -93,7 +93,7 @@ func (a *httpsAction) Run(
 			Pipeline:                    "https",
 			SNI:                         withData.Host,
 			Tags:                        a.Runner.tags(),
-			Timeout:                     withData.Timeout,
+			Timeout:                     int64(withData.Timeout),
 			URLPath:                     withData.URLPath,
 		}
 		result, err := a.Runner.runPtnop(ctx, a.Conn, logger, req)

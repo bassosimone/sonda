@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/ptnopspool"
 )
 
@@ -40,7 +40,7 @@ func (r *WorkflowRunner) newLookupRequest(
 		Optimize:     optimize,
 		Pipeline:     "dns-over-udp",
 		Tags:         r.tags(),
-		Timeout:      5 * time.Second,
+		Timeout:      int64(5 * time.Second),
 	}
 }
 

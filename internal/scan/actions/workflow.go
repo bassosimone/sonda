@@ -6,12 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync"
 	"time"
 
-	"github.com/bassosimone/sonda/internal/ptnopclient"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/sonda/internal/triggers"
@@ -238,9 +238,9 @@ func (r *WorkflowRunner) tags() []string {
 	return result
 }
 
-// WorkflowPtnopConn abstracts over a [*ptnopclient.Conn].
+// WorkflowPtnopConn abstracts over a [*ptnoprpc.ClientConn].
 type WorkflowPtnopConn interface {
-	Run(ctx context.Context, req *ptnoprpc.Request) (*ptnopclient.RunResult, error)
+	RoundTrip(ctx context.Context, req *ptnoprpc.Request) (*ptnoprpc.ResponseReader, error)
 }
 
 // runPtnopResult is the result returned by [*WorkflowRunner.runPtnop].
@@ -249,17 +249,78 @@ type runPtnopResult struct {
 	SpanDir  spool.SpanDir
 }
 
-// runPtnop runs a submeasurement using ptnop and returns the related [*runPtnopResult].
+// runPtnop runs a submeasurement using ptnop, writes its results into a new
+// span, and returns the related [*runPtnopResult].
+//
+// We publish the span when the server ran the measurement (exit code 0 or 1),
+// because a failed measurement is still data. We do not publish it on usage
+// errors (exit code 2), since nothing was measured, or on transport errors,
+// since the events may be truncated. Unpublished spans remain as temporary
+// spans until the spool garbage collector removes them.
+//
+// The req.SpanID field is overwritten with the ID of the new span.
 func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 	logger *slog.Logger, req *ptnoprpc.Request) (*runPtnopResult, error) {
-	result, err := conn.Run(ctx, req)
+	// 1. Create a temporary span for writing the measurement results.
+	tempSpanDir, err := spool.CreateTempSpanDir(r.spoolRootDir, "ptnop")
 	if err != nil {
-		logger.Warn("conn.Run", slog.Any("err", err))
+		logger.Warn("spool.CreateTempSpanDir", slog.Any("err", err))
 		return nil, err
 	}
-	logger.Debug("conn.Run", slog.String("spanId", result.SpanID))
+	defer tempSpanDir.Close() // close the files on the failure paths
+	spanID := tempSpanDir.ID()
+	logger = logger.With(slog.String("spanId", spanID))
 
-	spanDir, err := spool.OpenSpanDir(r.spoolRootDir, "ptnop", result.SpanID)
+	// 2. Create the entities for the events and, if needed, the body.
+	events, err := tempSpanDir.CreateEntity("stdout.txt")
+	if err != nil {
+		logger.Warn("tempSpanDir.CreateEntity", slog.Any("err", err))
+		return nil, err
+	}
+	body := io.Discard
+	if req.HTTPBodyFile {
+		body, err = tempSpanDir.CreateEntity("body.bin")
+		if err != nil {
+			logger.Warn("tempSpanDir.CreateEntity", slog.Any("err", err))
+			return nil, err
+		}
+	}
+
+	// 3. Send the request and stream the response into the entities.
+	req.SpanID = spanID
+	rr, err := conn.RoundTrip(ctx, req)
+	if err != nil {
+		logger.Warn("conn.RoundTrip", slog.Any("err", err))
+		return nil, err
+	}
+	rr.Events = events
+	rr.Body = body
+	resp, err := rr.Read(ctx)
+	if err != nil {
+		logger.Warn("rr.Read", slog.Any("err", err))
+		return nil, err
+	}
+
+	// 4. Handle the errors reported by the server.
+	switch resp.ExitCode {
+	case 0, 1:
+		logger.Debug("rr.Read", slog.Int("exitCode", resp.ExitCode), slog.String("error", resp.Error))
+	case 2:
+		err := fmt.Errorf("ptnoprpc: usage error: %s", resp.Error)
+		logger.Warn("rr.Read", slog.Any("err", err))
+		return nil, err
+	default:
+		err := fmt.Errorf("ptnoprpc: unexpected exit code %d", resp.ExitCode)
+		logger.Warn("rr.Read", slog.Any("err", err))
+		return nil, err
+	}
+
+	// 5. Publish the span and register it for the triggers.
+	if err := tempSpanDir.Publish(); err != nil {
+		logger.Warn("tempSpanDir.Publish", slog.Any("err", err))
+		return nil, err
+	}
+	spanDir, err := spool.OpenSpanDir(r.spoolRootDir, "ptnop", spanID)
 	if err != nil {
 		logger.Warn("spool.OpenSpanDir", slog.Any("err", err))
 		return nil, err
@@ -272,10 +333,10 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 	r.mu.Lock()
 	r.spans = append(r.spans, cs)
 	r.mu.Unlock()
-	logger.Debug("registeredTriggerFor", slog.String("spanId", result.SpanID))
+	logger.Debug("registeredTriggerFor")
 
 	output := &runPtnopResult{
-		ExitCode: result.ExitCode,
+		ExitCode: resp.ExitCode,
 		SpanDir:  spanDir,
 	}
 	return output, nil

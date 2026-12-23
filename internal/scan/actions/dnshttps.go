@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/goccy/go-yaml"
 )
 
@@ -85,7 +85,7 @@ func (a *dnsOverHTTPSAction) Run(
 			Pipeline:     "dns-over-https",
 			SNI:          withData.Server,
 			Tags:         a.Runner.tags(),
-			Timeout:      5 * time.Second,
+			Timeout:      int64(5 * time.Second),
 			URLPath:      "/dns-query",
 		}
 		if _, err := a.Runner.runPtnop(ctx, a.Conn, logger, req); err != nil {

@@ -2,16 +2,16 @@
 
 [Unit]
 Description=Run sonda scan
-After=network-online.target sonda-serve-ptnop.service
+After=network-online.target sonda-measured.service
 Wants=network-online.target
-Requires=sonda-serve-ptnop.service
+Requires=sonda-measured.service
 
 [Service]
 Slice=system-sonda.slice
 Type=oneshot
 Environment=SONDA_ETC_PATH=/etc/sonda
 ExecStart=/usr/libexec/sonda/sonda-scan \
-	--ptnop-socket=/run/sonda/serve-ptnop/sock \
+	--ptnop-socket=/run/sonda/measured/ptnop.sock \
 	--run-dir=/run/sonda \
 	--scheduler-state=/var/lib/sonda/scan/sched.json \
 	--workflow-file=/etc/sonda/scan/dns_https.yml \
@@ -22,7 +22,10 @@ ExecStart=/usr/libexec/sonda/sonda-scan \
 
 # Important: *must* have access to the whole of `/run/sonda` otherwise it
 # cannot perform triggers hard linking for ETL services.
-ReadWritePaths=/run/sonda /var/lib/sonda/scan
+#
+# Likewise, *must* have access to the whole of `/var/spool/sonda`, since
+# it writes the spool, and rename(2) fails with EXDEV across mount points.
+ReadWritePaths=/run/sonda /var/lib/sonda/scan /var/spool/sonda
 
 User=_sonda
 Group=_sonda

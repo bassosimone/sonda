@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/ptnopspool"
 	"github.com/goccy/go-yaml"
 )
@@ -74,7 +74,7 @@ func (a *stunAction) Run(
 			Optimize: withData.Optimize,
 			Pipeline: "stun",
 			Tags:     a.Runner.tags(),
-			Timeout:  5 * time.Second,
+			Timeout:  int64(5 * time.Second),
 		}
 		result, err := a.Runner.runPtnop(ctx, a.Conn, logger, req)
 		if err != nil {

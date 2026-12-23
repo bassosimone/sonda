@@ -7,16 +7,18 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
-	"github.com/bassosimone/sonda/internal/ptnopclient"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scan/actions"
 	"github.com/bassosimone/sonda/internal/scan/scheduler"
 	"github.com/bassosimone/sonda/internal/spoolfs"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/sonda/internal/triggerswriter"
+	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 )
 
@@ -32,7 +34,7 @@ func scanMain(ctx context.Context, args []string) error {
 	// Set the command defaults.
 	var (
 		fail           = false
-		ptnopSocket    = config.PtnopSocketPath
+		ptnopSocket    = filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName)
 		runDir         = config.RunDir
 		schedStateFile = config.ScanSchedulerState
 		spoolDir       = config.SpoolDir
@@ -50,8 +52,8 @@ func scanMain(ctx context.Context, args []string) error {
 	fset.UsagePrinter = upr
 	upr.AddDescription(
 		"Run the steps listed in the `--workflow-file` YAML file, in order. " +
-			"Each step sends a measurement request to the `sonda-serve-ptnop` server " +
-			"listening at `--ptnop-socket`, which stores the results in the spool. " +
+			"Each step sends a measurement request to the `sonda-measured` server " +
+			"listening at `--ptnop-socket`, and stores the results in the spool. " +
 			"A failed step does not stop the scan unless `--fail` is set.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -59,7 +61,7 @@ func scanMain(ctx context.Context, args []string) error {
 	fset.BoolVar(&fail, 0, "fail", "Exit with error if any failure occurs.")
 
 	fset.StringVar(&ptnopSocket, 0, "ptnop-socket",
-		"Unix domain socket `PATH` of the `sonda-serve-ptnop` server.",
+		"Unix domain socket `PATH` of the `sonda-measured` ptnop service.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&runDir, 0, "run-dir",
@@ -134,12 +136,13 @@ func scanMain(ctx context.Context, args []string) error {
 	//
 	// We connect after loading the workflow, so `scan` fails early when the server
 	// is not running, but still prints the usage or workflow errors without it.
-	conn, err := ptnopclient.Dial(ctx, env, ptnopSocket)
+	uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 	if err != nil {
 		logger.Error("connecting to the ptnop server", slog.Any("err", err))
 		env.Exit(1)
 	}
-	defer conn.Close()
+	defer uconn.Close()
+	conn := ptnoprpc.NewClientConn(uconn)
 
 	// Construct shared dependencies.
 	spoolRootDir, err := spoolfs.NewRootDir(env, spoolDir)
