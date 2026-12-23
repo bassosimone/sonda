@@ -1,3 +1,4 @@
+'\" t
 .TH SONDA 1 "@DATE@" "sonda @VERSION@" "User Commands"
 .SH NAME
 sonda \- network quality of experience probe
@@ -26,6 +27,16 @@ A second timer runs
 .B sonda spool\-gc
 every hour to remove old spool entries.
 .PP
+The commands rely on these background daemons, each started by its
+own systemd unit:
+.PP
+.TS
+lb lb
+l l.
+Daemon	Role
+\fBsonda\-measured\fR(8)	Runs the measurements of \fBsonda scan\fR.
+.TE
+.PP
 This tool is under active development and its interface may change.
 For the full list of commands and per\-command help, run:
 .PP
@@ -50,8 +61,8 @@ Scheduler state recording when each workflow last ran and
 when it is next due.
 .TP
 .I /var/spool/sonda/
-Spool with one directory per measurement, containing the request,
-stdout, stderr, and exit code.
+Spool with one directory per measurement, containing the measurement
+events and, when the workflow requests it, the HTTP response body.
 The spool garbage collection removes entries older than six hours
 by default.
 Members of the
@@ -69,13 +80,12 @@ Members of the
 .B _sonda
 group can read them.
 .TP
-.I /run/sonda/serve\-ptnop/sock
-Socket served by
-.BR sonda\-serve\-ptnop ,
-which accepts ptnop measurement requests.
-Members of the
-.B _sonda
-group can connect to it.
+.I /run/sonda/
+Runtime state of the
+.B sonda
+commands and daemons, such as sockets and trigger directories,
+with one subdirectory each.
+The daemon manual pages document their own subdirectories.
 .TP
 .I /usr/libexec/sonda/
 The
@@ -103,6 +113,8 @@ Directory containing the executable and its plugins
 Directory containing the plugin descriptions
 (default:
 .IR /usr/share/sonda ).
+.SH SEE ALSO
+.BR sonda\-measured (8)
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
