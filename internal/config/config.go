@@ -39,11 +39,6 @@ const MeasuredRuntimeDir = "/run/sonda/measured"
 // MeasuredPtnopSocketName is the ptnop socket name inside [MeasuredRuntimeDir].
 const MeasuredPtnopSocketName = "ptnop.sock"
 
-// PtnopSocketPath is the `sonda-serve-ptnop` socket path.
-//
-// Not configurable: it must match the value in `sonda-serve-ptnop.service`.
-const PtnopSocketPath = "/run/sonda/serve-ptnop/sock"
-
 // ArchiveDir is the top-level archive directory.
 //
 // Not configurable: `tmpfiles.d` creates it and `sonda-etl-ptnop-archive.service`
@@ -87,7 +82,6 @@ func (d *Duration) UnmarshalText(text []byte) error {
 // Settings contains `sonda` settings.
 type Settings struct {
 	Archive Archive `toml:"archive"`
-	Serve   Serve   `toml:"serve"`
 	Spool   Spool   `toml:"spool"`
 }
 
@@ -100,16 +94,6 @@ type Archive struct {
 type ArchivePtnop struct {
 	// MaxDays is the number of days to keep. Zero means forever.
 	MaxDays int `toml:"max-days"`
-}
-
-// Serve contains settings for services.
-type Serve struct {
-	Ptnop ServePtnop `toml:"ptnop"`
-}
-
-// ServePtnop contains `sonda-serve-ptnop` settings.
-type ServePtnop struct {
-	IdleTimeout Duration `toml:"idle-timeout"`
 }
 
 // Spool contains settings for the spool commands (e.g., `sonda-spool-gc`).
@@ -128,13 +112,6 @@ func Defaults() *Settings {
 		Archive: Archive{
 			Ptnop: ArchivePtnop{
 				MaxDays: 90,
-			},
-		},
-		// The idle timeout is a guess: it should leave plenty of margin
-		// to a client sending requests back to back, such as `sonda scan`.
-		Serve: Serve{
-			Ptnop: ServePtnop{
-				IdleTimeout: Duration(60 * time.Second),
 			},
 		},
 		Spool: Spool{

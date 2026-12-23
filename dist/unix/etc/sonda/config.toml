@@ -12,12 +12,6 @@
 ## Days after which daily archive files are removed. Zero means never.
 #max-days = 90
 
-[serve.ptnop]
-## Close idle client connections after this time.
-##
-## The value is a Go time duration string.
-#idle-timeout = "60s"
-
 [spool.gc]
 ## Age after which measurements are removed from the spool.
 ##
