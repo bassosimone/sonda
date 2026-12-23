@@ -7,6 +7,8 @@ __pycache__/
 /sonda-etl-ptnop-archive.exe
 /sonda-etl-ptnop-prom
 /sonda-etl-ptnop-prom.exe
+/sonda-measured
+/sonda-measured.exe
 /sonda-measure-ptnop
 /sonda-measure-ptnop.exe
 /sonda-scan

@@ -47,6 +47,10 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sonda-measure-ptnop"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
+	-o "$stage/usr/libexec/sonda/sonda-measured" ./cmd/sonda-measured
+chmod 755 "$stage/usr/libexec/sonda/sonda-measured"
+
+go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-scan" ./cmd/sonda-scan
 chmod 755 "$stage/usr/libexec/sonda/sonda-scan"
 
@@ -62,17 +66,24 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-spool-run" ./cmd/sonda-spool-run
 chmod 755 "$stage/usr/libexec/sonda/sonda-spool-run"
 
-# Install manpage.
+# Install manpages.
 install -d "$stage/usr/share/man/man1"
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
     dist/unix/usr/share/man/man1/sonda.1 > "$stage/usr/share/man/man1/sonda.1"
 gzip -9n "$stage/usr/share/man/man1/sonda.1"
 chmod 644 "$stage/usr/share/man/man1/sonda.1.gz"
 
+install -d "$stage/usr/share/man/man8"
+sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
+    dist/unix/usr/share/man/man8/sonda-measured.8 > "$stage/usr/share/man/man8/sonda-measured.8"
+gzip -9n "$stage/usr/share/man/man8/sonda-measured.8"
+chmod 644 "$stage/usr/share/man/man8/sonda-measured.8.gz"
+
 # Install systemd units.
 install -d "$stage/usr/lib/systemd/system"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-etl-ptnop-archive.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-etl-ptnop-prom.service "$stage/usr/lib/systemd/system/"
+install -m 644 dist/unix/usr/lib/systemd/system/sonda-measured.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-scan.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-scan.timer "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-serve-ptnop.service "$stage/usr/lib/systemd/system/"

@@ -1,0 +1,46 @@
+.TH SONDA-MEASURED 8 "@DATE@" "sonda @VERSION@" "System Management Commands"
+.SH NAME
+sonda\-measured \- sonda network measurement daemon
+.SH SYNOPSIS
+.B /usr/libexec/sonda/sonda\-measured
+.RI [ options ]
+.SH DESCRIPTION
+.B sonda\-measured
+runs network measurements on behalf of other
+.B sonda
+components.
+The
+.B sonda\-measured.service
+unit starts it.
+It is not meant to be run by hand, except for debugging.
+.PP
+It serves each measurement service on its own Unix socket
+inside the runtime directory.
+Currently, the only service is ptnop, which measures
+DNS, HTTP, HTTPS, STUN, TCP, and TLS.
+.PP
+For the options, run:
+.PP
+.RS 4
+.B /usr/libexec/sonda/sonda\-measured \-\-help
+.RE
+.SH FILES
+.TP
+.I /run/sonda/measured/
+Runtime directory containing the sockets, created by systemd when
+the unit starts and removed when it stops.
+.TP
+.I /run/sonda/measured/ptnop.sock
+Socket accepting ptnop measurement requests.
+Members of the
+.B _sonda
+group can connect to it.
+.SH SEE ALSO
+.BR sonda (1),
+.BR systemd.exec (5)
+.SH AUTHOR
+Simone Basso <bassosimone@gmail.com>
+.SH LICENSE
+GPL\-3.0\-or\-later. See
+.I /usr/share/common-licenses/GPL-3
+for the full text.

@@ -2,6 +2,7 @@ sonda_plugins = \
 	sonda-etl-ptnop-archive \
 	sonda-etl-ptnop-prom \
 	sonda-measure-ptnop \
+	sonda-measured \
 	sonda-scan \
 	sonda-serve-ptnop \
 	sonda-spool-gc \

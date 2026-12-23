@@ -31,6 +31,14 @@ func DefaultConfigFilePath(env *testable.Environ) string {
 // Not configurable: it must match the value in `sonda-scan.service`.
 const ScanSchedulerState = "/var/lib/sonda/scan/sched.json"
 
+// MeasuredRuntimeDir is the `sonda-measured` runtime directory.
+//
+// Not configurable: it must match the value in `sonda-measured.service`.
+const MeasuredRuntimeDir = "/run/sonda/measured"
+
+// MeasuredPtnopSocketName is the ptnop socket name inside [MeasuredRuntimeDir].
+const MeasuredPtnopSocketName = "ptnop.sock"
+
 // PtnopSocketPath is the `sonda-serve-ptnop` socket path.
 //
 // Not configurable: it must match the value in `sonda-serve-ptnop.service`.
