@@ -5,20 +5,19 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
-	"github.com/bassosimone/sonda/internal/ptnopclient"
-	"github.com/bassosimone/sonda/internal/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/spool"
-	"github.com/bassosimone/sonda/internal/spoolfs"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 )
 
@@ -33,13 +32,12 @@ func realMain(ctx context.Context, args []string) error {
 	env := testable.ContextEnviron(ctx)
 
 	// 2. Parse command line flags.
-	opts := &ptnoprpc.Request{
-		Timeout: 30 * time.Second,
-	}
+	opts := &ptnoprpc.Request{}
 	var (
+		bodyFile    = ""
 		dryRun      = false
-		ptnopSocket = config.PtnopSocketPath
-		spoolDir    = config.SpoolDir
+		ptnopSocket = filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName)
+		timeout     = 30 * time.Second
 	)
 	fset := vflag.NewFlagSet("sonda-measure-ptnop", vflag.ExitOnError)
 
@@ -50,15 +48,15 @@ func realMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(shortDescr,
-		"The measurement runs in the remote `sonda-serve-ptnop` process, with "+
+		"The measurement runs in the remote `sonda-measured` process, with "+
 			"which we communicate using a Unix domain socket.",
 		"Output",
-		"    NDJSON. The first line is a `sondaRemoteMeasurementResult` event containing:",
+		"    NDJSON. We copy the remote structured logs while the measurement runs.",
+		"    The last line is a `sondaRemoteMeasurementResult` event containing:",
+		"        error",
+		"            remote measurement error (empty on success)",
 		"        exitCode",
 		"            remote measurement exit code",
-		"        spanId",
-		"            measurement span ID",
-		"    The following lines copy the remote structured logs, after the measurement completes.",
 		"Pipeline",
 		"    dns-over-https",
 		"        Requires: `--addr-port <addrport>`",
@@ -92,7 +90,7 @@ func realMain(ctx context.Context, args []string) error {
 		"        Requires: `--http-host <host>`",
 		"        Requires: `--url-path <path>`",
 		"        Suggests: `--http-header <key:value> ...`",
-		"        Suggests: `--http-body-file <path>`",
+		"        Suggests: `--http-body-file <file>`",
 		"        Suggests: `--http-max-response-body-size <size>`",
 		"        Suggests: `--http-response-body-timeout-is-ok`",
 		"        Suggests: `--url-query <query>`",
@@ -105,7 +103,7 @@ func realMain(ctx context.Context, args []string) error {
 		"        Requires: `--url-path <path>`",
 		"        Suggests: `--alpn h2 --alpn http/1.1`",
 		"        Suggests: `--http-header <key:value> ...`",
-		"        Suggests: `--http-body-file <path>`",
+		"        Suggests: `--http-body-file <file>`",
 		"        Suggests: `--http-max-response-body-size <size>`",
 		"        Suggests: `--http-response-body-timeout-is-ok`",
 		"        Suggests: `--url-query <query>`",
@@ -209,9 +207,9 @@ func realMain(ctx context.Context, args []string) error {
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
-	fset.BoolVar(&opts.HTTPBodyFile, 0, "http-body-file",
-		"Save the HTTP response body inside the spool dir.",
-		"Default: @DEFAULT_VALUE@.")
+	fset.StringVar(&bodyFile, 'o', "http-body-file",
+		"Write the HTTP response body to `FILE`.",
+		"Default: do not request the HTTP response body.")
 
 	fset.StringSliceVar(&opts.HTTPHeaders, 0, "http-header",
 		"Send the given HTTP request `HEADER` (`KEY: VALUE`).",
@@ -238,7 +236,7 @@ func realMain(ctx context.Context, args []string) error {
 		"Use `SCHEME` as the URL scheme.")
 
 	fset.StringVar(&opts.Optimize, 0, "optimize",
-		"Ask `sonda-serve-ptnop` to optimize the events for `GOAL` (`size`, `speed`).",
+		"Ask `sonda-measured` to optimize the events for `GOAL` (`size`, `speed`).",
 		"    - size: optimizes for reducing the structured logs size",
 		"    - speed: like size but includes some I/O events to compute speeds",
 		"Default: empty, meaning emit all events.")
@@ -247,21 +245,17 @@ func realMain(ctx context.Context, args []string) error {
 		"Use `PIPELINE` as the measurement pipeline.")
 
 	fset.StringVar(&ptnopSocket, 0, "ptnop-socket",
-		"Unix domain socket `PATH` of the `sonda-serve-ptnop` server.",
+		"Unix domain socket `PATH` of the `sonda-measured` ptnop service.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&opts.SNI, 0, "sni",
 		"Use `HOST` in the TLS SNI extension.")
 
-	fset.StringVar(&spoolDir, 0, "spool-dir",
-		"Top-level spool `DIR` containing the data type directories.",
-		"Default: `@DEFAULT_VALUE@`.")
-
 	fset.StringSliceVar(&opts.Tags, 0, "tag",
 		"Annotate the structured logs with the given `KEY=VALUE` tag.",
 		"Repeat to annotate the logs with multiple tags.")
 
-	fset.DurationVar(&opts.Timeout, 0, "timeout",
+	fset.DurationVar(&timeout, 0, "timeout",
 		"Timeout the measurement after `DURATION`.",
 		"Default value: `@DEFAULT_VALUE@`.")
 
@@ -279,6 +273,10 @@ func realMain(ctx context.Context, args []string) error {
 		env.Exit(0)
 	}
 
+	// Backpatch the request fields we expose differently on the command line.
+	opts.HTTPBodyFile = bodyFile != ""
+	opts.Timeout = int64(timeout)
+
 	// 3. Honor the `-n/--dry-run` flag.
 	if dryRun {
 		fmt.Fprintf(env.Stdout, "%s\n", runtimex.PanicOnError1(json.Marshal(opts)))
@@ -294,28 +292,57 @@ func realMain(ctx context.Context, args []string) error {
 		env.Exit(2)
 	}
 
-	// 6. Create the connection with `sonda-serve-ptnop`.
-	conn, err := ptnopclient.Dial(ctx, env, ptnopSocket)
+	// 6. Open the body file, if needed.
+	var filep testable.File
+	body := io.Writer(io.Discard)
+	if bodyFile != "" {
+		var err error
+		filep, err = env.OpenFile(bodyFile, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+		if err != nil {
+			logger.Error("env.OpenFile", slog.Any("err", err))
+			env.Exit(4)
+		}
+		defer filep.Close()
+		body = filep
+	}
+
+	// 7. Create the connection with `sonda-measured`.
+	uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 	if err != nil {
-		logger.Error("ptnoprpc.Dial", slog.Any("err", err))
+		logger.Error("unixrpc.DialUnix", slog.Any("err", err))
 		env.Exit(3)
 	}
-	defer conn.Close()
+	defer uconn.Close()
+	conn := ptnoprpc.NewClientConn(uconn)
 
-	// 7. Send the request and receive the response.
-	result, err := conn.Run(ctx, opts)
+	// 8. Send the request and stream the response.
+	//
+	// The events go to the stdout while the measurement runs.
+	rr, err := conn.RoundTrip(ctx, opts)
 	if err != nil {
-		logger.Error("conn.Run", slog.Any("err", err))
-		if _, ok := errors.AsType[ptnopclient.UsageError](err); ok {
-			env.Exit(2)
-		}
+		logger.Error("conn.RoundTrip", slog.Any("err", err))
+		env.Exit(4)
+	}
+	rr.Events = env.Stdout
+	rr.Body = body
+	result, err := rr.Read(ctx)
+	if err != nil {
+		logger.Error("rr.Read", slog.Any("err", err))
 		env.Exit(4)
 	}
 
-	// 8. Print the result to the stdout.
+	// Close the body file explicitly to check the error.
+	if filep != nil {
+		if err := filep.Close(); err != nil {
+			logger.Error("filep.Close", slog.Any("err", err))
+			env.Exit(4)
+		}
+	}
+
+	// 9. Print the result to the stdout.
 	//
-	// Like `sonda-serve-ptnop`, we omit the top-level time field, so that this
-	// line has the same shape as the structured logs we copy below.
+	// Like `sonda-measured`, we omit the top-level time field, so that this
+	// line has the same shape as the structured logs we copied above.
 	stdoutLogger := slog.New(slog.NewJSONHandler(env.Stdout, &slog.HandlerOptions{
 		ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
 			if attr.Key == slog.TimeKey && len(groups) <= 0 {
@@ -326,35 +353,11 @@ func realMain(ctx context.Context, args []string) error {
 	}))
 	stdoutLogger.Info(
 		"sondaRemoteMeasurementResult",
+		slog.String("error", result.Error),
 		slog.Int("exitCode", result.ExitCode),
-		slog.String("spanId", result.SpanID),
 	)
 
-	// 9. Open the root spool directory using the spool API.
-	spoolRootDir, err := spoolfs.NewRootDir(env, spoolDir)
-	if err != nil {
-		logger.Error("spoolfs.NewRootDir", slog.Any("err", err))
-		env.Exit(4)
-	}
-	spanDir, err := spool.OpenSpanDir(spoolRootDir, "ptnop", result.SpanID)
-	if err != nil {
-		logger.Error("spool.OpenSpanDir", slog.Any("err", err))
-		env.Exit(4)
-	}
-
-	// 10. Stream the structured logs to the stdout.
-	filep, err := spanDir.OpenEntity("stdout.txt")
-	if err != nil {
-		logger.Error("spanDir.OpenEntity", slog.Any("err", err))
-		env.Exit(4)
-	}
-	defer filep.Close()
-	if _, err := io.Copy(env.Stdout, filep); err != nil {
-		logger.Error("io.Copy", slog.Any("err", err))
-		env.Exit(4)
-	}
-
-	// 11. Use the same exit code as the remote invocation.
+	// 10. Use the same exit code as the remote invocation.
 	env.Exit(result.ExitCode)
 	return nil
 }
