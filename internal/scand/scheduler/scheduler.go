@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/scan/actions"
+	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/testable"
 )
 

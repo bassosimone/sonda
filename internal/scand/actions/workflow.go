@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/scan/ingestclient"
+	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/goccy/go-yaml"
