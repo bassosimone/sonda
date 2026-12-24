@@ -49,8 +49,8 @@ runtime dependencies, run `sudo apt-get -f install` to pull them in.
 ## Quick Start
 
 ```bash
-sonda --help              # interactive help
-sonda scan --help         # scan-specific help
+sonda --help                # interactive help
+sonda measure-ptnop --help  # measurement-specific help
 ```
 
 ## Subcommands
@@ -58,8 +58,6 @@ sonda scan --help         # scan-specific help
 - `etl-ptnop-prom` — export the ptnop metrics of `sonda-etld` and the slice resource usage to Prometheus.
 
 - `measure-ptnop` — run a measurement pipeline using the ptnop engine.
-
-- `scan` — scan network endpoints and generate metrics.
 
 - `spool` — manage the measurement spool directory.
 

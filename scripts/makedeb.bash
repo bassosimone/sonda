@@ -51,10 +51,6 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sonda-measured"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda-scan" ./cmd/sonda-scan
-chmod 755 "$stage/usr/libexec/sonda/sonda-scan"
-
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-scand" ./cmd/sonda-scand
 chmod 755 "$stage/usr/libexec/sonda/sonda-scand"
 

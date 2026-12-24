@@ -160,7 +160,7 @@ func mainMain(ctx context.Context, args []string) error {
 	metricsServer.Logger = logger.With(slog.String("service", "metrics"))
 	metricsServer.MaxConns = int(maxConns)
 
-	// Register the pipelines using the names that `sonda-scan` uses.
+	// Register the pipelines using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
 	ingestHandler.AddPipeline("etl-ptnop-archive", archive)
 	ingestHandler.AddPipeline("etl-ptnop-prom", prom)
