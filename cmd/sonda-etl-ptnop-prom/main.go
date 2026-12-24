@@ -5,25 +5,21 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
-	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
-	"github.com/bassosimone/sonda/internal/spool"
-	"github.com/bassosimone/sonda/internal/spoolfs"
+	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/triggersreader"
+	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	dto "github.com/prometheus/client_model/go"
 )
 
 func main() {
@@ -59,11 +55,9 @@ func realMain(ctx context.Context, args []string) error {
 
 	// Set the command defaults.
 	var (
-		httpEpnt   = "127.0.0.1:9774"
-		maxSpanAge = 24 * time.Hour
-		sliceDir   = cgroupDefaultSliceDir
-		spoolDir   = config.SpoolDir
-		runDir     = config.RunDir
+		etldRuntimeDir = config.EtldRuntimeDir
+		httpEpnt       = "127.0.0.1:9774"
+		sliceDir       = cgroupDefaultSliceDir
 	)
 
 	// Parse command line flags.
@@ -76,27 +70,20 @@ func realMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(
-		"Export ptnop logs as Prometheus metrics.",
-		"Read triggers from `$runDir/etl-ptnop-prom`.",
-		"Read the corresponding ptnop data from `$spoolDir/ptnop`.",
+		"Export sonda Prometheus metrics.",
+		"Fetch the ptnop metrics from `$etldRuntimeDir/ptnop-metrics.sock` at each scrape.",
+		"Read the resource usage of the sonda slice from `--slice-dir`.",
 		"Export metrics at `--http <endpoint>`.",
 	)
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
+	fset.StringVar(&etldRuntimeDir, 0, "etld-runtime-dir",
+		"Runtime `DIR` containing the `sonda-etld` unix sockets.",
+		"Default: `@DEFAULT_VALUE@`.")
+
 	fset.StringVar(&httpEpnt, 0, "http",
 		"Export Prometheus metrics at the given `EPNT`.",
-		"Default: `@DEFAULT_VALUE@`.")
-
-	fset.DurationVar(&maxSpanAge, 0, "max-span-age",
-		"Ignore spans older than `DURATION`.")
-
-	fset.StringVar(&runDir, 0, "run-dir",
-		"Top-level run `DIR` containing the trigger directories.",
-		"Default: `@DEFAULT_VALUE@`.")
-
-	fset.StringVar(&spoolDir, 0, "spool-dir",
-		"Top-level spool `DIR` containing the data type directories.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&sliceDir, 0, "slice-dir",
@@ -108,53 +95,22 @@ func realMain(ctx context.Context, args []string) error {
 	// Emit structured logs to stderr.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
-	// Open the root spool dir using the spool API.
-	spoolRootDir, err := spoolfs.NewRootDir(env, spoolDir)
+	// Compute the metrics socket path.
+	metricsSocket, err := config.EtldMetricsSocketPath(etldRuntimeDir, "ptnop")
 	if err != nil {
-		logger.Error("spoolfs.NewRootDir", slog.Any("err", err))
+		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
 
-	// Initialize the reading loop.
-	loop, err := triggersreader.NewLoop(
-		"ptnop", // dataType
-		env,
-		logger,
-		maxSpanAge,
-		filepath.Join(runDir, "etl-ptnop-prom"),
-		spoolRootDir,
-	)
-	if err != nil {
-		logger.Error("triggersreader.NewLoop", slog.Any("err", err))
-		env.Exit(1)
-	}
-	defer loop.Close()
-
-	// Run in the background and monitor the triggers dir.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	// Merge the ptnop metrics of sonda-etld with the local cgroup metrics.
 	reg := prometheus.NewRegistry()
-	pipeline, err := ptnopprom.NewPipeline(env, logger, reg, spoolDir)
-	if err != nil {
-		logger.Error("ptnopprom.NewPipeline", slog.Any("err", err))
-		env.Exit(1)
-	}
 	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
-	wg := &sync.WaitGroup{}
-	wg.Go(func() {
-		logger.Info("started background goroutine to monitor triggers")
-		loop.Run(
-			ctx,
-			func(spanDir spool.SpanDir) error {
-				if err := pipeline.Ingest(spanDir.ID()); err != nil {
-					return fmt.Errorf("pipeline.Ingest: %s: %w", spanDir.ID(), err)
-				}
-				return nil
-			},
-			func(cutoff time.Time) error {
-				return nil // no maintenance required by this ETL pipeline
-			})
-	})
+	gatherers := prometheus.Gatherers{
+		prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
+			return gatherRemote(ctx, env, logger, metricsSocket), nil
+		}),
+		reg,
+	}
 
 	// Create the listener for HTTP
 	listener, err := env.ListenConfig.Listen(ctx, "tcp", httpEpnt)
@@ -166,7 +122,7 @@ func realMain(ctx context.Context, args []string) error {
 
 	// Setup the HTTP mux exporting metrics and the server
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", promhttp.HandlerFor(gatherers, promhttp.HandlerOpts{}))
 	srvr := &http.Server{
 		Handler:             validateHostHandler(mux),
 		ReadTimeout:         30 * time.Second,
@@ -191,9 +147,36 @@ func realMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Stop listening and wait for all background goroutines to stop.
+	// Stop listening.
 	listener.Close()
-	logger.Info("waiting for background goroutines to terminate")
-	wg.Wait()
 	return nil
+}
+
+// gatherTimeout is the maximum time to fetch the metrics from sonda-etld.
+//
+// It must be shorter than the 10s default Prometheus scrape_timeout.
+const gatherTimeout = 5 * time.Second
+
+// gatherRemote fetches the metrics from the sonda-etld metricsSocket.
+//
+// Like [*cgroupCollector], when fetching fails, it logs and returns no metrics,
+// rather than failing the scrape, to avoid returning a 500.
+func gatherRemote(ctx context.Context, env *testable.Environ,
+	logger *slog.Logger, metricsSocket string) []*dto.MetricFamily {
+	ctx, cancel := context.WithTimeout(ctx, gatherTimeout)
+	defer cancel()
+
+	uconn, err := unixrpc.DialUnix(ctx, env, metricsSocket)
+	if err != nil {
+		logger.Warn("unixrpc.DialUnix", slog.Any("err", err), slog.String("path", metricsSocket))
+		return nil
+	}
+	defer uconn.Close()
+
+	families, err := metricsrpc.NewClientConn(uconn).Gather(ctx)
+	if err != nil {
+		logger.Warn("metricsrpc.Gather", slog.Any("err", err))
+		return nil
+	}
+	return families
 }

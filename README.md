@@ -55,7 +55,7 @@ sonda scan --help         # scan-specific help
 
 ## Subcommands
 
-- `etl-ptnop-prom` — export ptnop spans as Prometheus metrics.
+- `etl-ptnop-prom` — export the ptnop metrics of `sonda-etld` and the slice resource usage to Prometheus.
 
 - `measure-ptnop` — run a measurement pipeline using the ptnop engine.
 

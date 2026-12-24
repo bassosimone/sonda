@@ -11,22 +11,20 @@ User=_sonda
 Group=_sonda
 Environment=SONDA_ETC_PATH=/etc/sonda
 ExecStart=/usr/libexec/sonda/sonda-etl-ptnop-prom \
+	--etld-runtime-dir=/run/sonda/etld \
 	--http=127.0.0.1:9774 \
-	--run-dir=/run/sonda \
-	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \
-	--spool-dir=/var/spool/sonda
+	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice
 
-# Keep the ETL from competing with the measurements for CPU and I/O.
+# Keep the exporter from competing with the measurements for CPU and I/O.
 Nice=10
 IOSchedulingClass=idle
 
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=/run/sonda/etl-ptnop-prom
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-RestrictAddressFamilies=AF_INET AF_INET6
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 IPAddressDeny=any
 IPAddressAllow=localhost
 ProtectKernelTunables=yes
