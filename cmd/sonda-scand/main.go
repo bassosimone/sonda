@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
+	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/scand/promhandler"
+	"github.com/bassosimone/sonda/internal/scand/scan"
+	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/vflag"
+)
+
+func main() {
+	plugincommand.Main(0, realMain)
+}
+
+// validHost maps valid host names to true.
+var validHost = map[string]bool{
+	"localhost": true,
+	"127.0.0.1": true,
+	"::1":       true,
+}
+
+// validateHostHandler ensures that the host is localhost-adjacent so that a DNS rebinding
+// attack does not allow a browser to reach out to our service.
+func validateHostHandler(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		if !validHost[req.Host] {
+			addr, _, err := net.SplitHostPort(req.Host)
+			if err != nil || !validHost[addr] {
+				rw.WriteHeader(http.StatusMisdirectedRequest)
+				return
+			}
+			// fallthrough
+		}
+		mux.ServeHTTP(rw, req)
+	})
+}
+
+func realMain(ctx context.Context, args []string) error {
+	// Inject dependencies using testable.
+	env := testable.ContextEnviron(ctx)
+
+	// Set the command defaults.
+	var (
+		cfg      = scan.NewConfig()
+		httpEpnt = "127.0.0.1:9774"
+		sliceDir = promhandler.DefaultSliceDir
+	)
+
+	// Parse command line flags.
+	fset := vflag.NewFlagSet("sonda-scand", vflag.ExitOnError)
+
+	fset.Exit = env.Exit
+	fset.Stderr = env.Stderr
+	fset.Stdout = env.UsageStdout
+
+	upr := vflag.NewDefaultUsagePrinter()
+	fset.UsagePrinter = upr
+	upr.AddDescription(
+		"Run the workflows listed with `--workflow-file` when they are due. "+
+			"Each step sends a measurement request to the `sonda-measured` server "+
+			"listening at `--ptnop-socket`, and stores the results in the spool. "+
+			"After each workflow, ask the `sonda-etld` server listening in "+
+			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
+		"Export sonda Prometheus metrics at `--http <endpoint>`. "+
+			"Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
+			"read the resource usage of the sonda slice from `--slice-dir`.",
+	)
+
+	fset.AutoHelp('h', "help", "Show this help message and exit.")
+
+	fset.StringVar(&cfg.EtldRuntimeDir, 0, "etld-runtime-dir",
+		"Runtime `DIR` containing the `sonda-etld` unix sockets.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&httpEpnt, 0, "http",
+		"Export Prometheus metrics at the given `EPNT`.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&cfg.PtnopSocket, 0, "ptnop-socket",
+		"Unix domain socket `PATH` of the `sonda-measured` ptnop service.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&cfg.SchedulerStateFile, 0, "scheduler-state",
+		"File `PATH` in which to write the scheduler state.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&sliceDir, 0, "slice-dir",
+		"Read the slice resource usage from the cgroup v2 `DIR`.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",
+		"Top-level spool `DIR` containing the data type directories.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringSliceVar(
+		&cfg.WorkflowFiles, 0, "workflow-file",
+		"Load the workflow steps from `FILE` (required).",
+		"Can be repeated to run multiple workflows.")
+
+	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using ExitOnError
+
+	// Emit structured logs to stderr.
+	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
+
+	// Make sure there is something to do.
+	if len(cfg.WorkflowFiles) <= 0 {
+		logger.Error("no `--workflow-file` specified; nothing to do.")
+		env.Exit(2)
+	}
+
+	// Compute the metrics socket path.
+	metricsSocket, err := config.EtldMetricsSocketPath(cfg.EtldRuntimeDir, "ptnop")
+	if err != nil {
+		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
+		env.Exit(1)
+	}
+
+	// Create the listener for HTTP
+	listener, err := env.ListenConfig.Listen(ctx, "tcp", httpEpnt)
+	if err != nil {
+		logger.Error("env.ListenConfig.Listen", slog.Any("err", err))
+		env.Exit(1)
+	}
+	defer listener.Close()
+	logger.Info("listening", slog.String("addr", httpEpnt))
+
+	// Setup the HTTP mux exporting metrics and the server
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhandler.New(ctx, env, logger, metricsSocket, sliceDir))
+	srvr := &http.Server{
+		Handler:             validateHostHandler(mux),
+		ReadTimeout:         30 * time.Second,
+		ReadHeaderTimeout:   30 * time.Second,
+		WriteTimeout:        30 * time.Second,
+		IdleTimeout:         30 * time.Second,
+		MaxHeaderBytes:      1 << 20,
+		MaxHeaderValueCount: 1 << 10,
+	}
+
+	// Run the HTTP server and the scan loop in the background. When the
+	// server fails, cancel the context, so that the scan loop stops.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() {
+		srvr.Close()
+	})
+	defer stop()
+	var serveErr error
+	wg := &sync.WaitGroup{}
+
+	wg.Go(func() {
+		serveErr = srvr.Serve(listener)
+		if errors.Is(serveErr, http.ErrServerClosed) {
+			serveErr = nil
+			return
+		}
+		logger.Error("srvr.Serve", slog.Any("err", serveErr))
+		cancel()
+	})
+
+	wg.Go(func() {
+		scanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
+	})
+
+	// Wait for the goroutines to stop.
+	wg.Wait()
+	if serveErr != nil {
+		env.Exit(1)
+	}
+	return nil
+}
+
+// retryDelay is the delay before the next scan when a scan fails.
+//
+// Without it, the due workflows would remain due and the loop would
+// retry immediately.
+const retryDelay = time.Minute
+
+// scanLoop runs [scan.Run] and then waits until the earliest next run,
+// or for [retryDelay] if [scan.Run] fails, until ctx is done.
+func scanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *scan.Config) {
+	for {
+		wait := retryDelay
+		if result, err := scan.Run(ctx, env, logger, cfg); err == nil {
+			wait = max(0, time.Until(result.NextRun))
+		}
+		logger.Debug("waiting", slog.Duration("wait", wait))
+
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}
