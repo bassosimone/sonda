@@ -24,15 +24,10 @@ const compressDailySuffix = "T000000Z.jsonl"
 // than cutoff, no span can belong to such a day anymore.
 //
 // Returns the joined errors of the files we could not compress.
-func CompressClosedDays(
-	env *testable.Environ,
-	logger *slog.Logger,
-	ptnopArchiveDir string,
-	cutoff time.Time,
-) error {
-	dentries, err := env.ReadDir(ptnopArchiveDir)
+func (p *Pipeline) CompressClosedDays(cutoff time.Time) error {
+	dentries, err := p.env.ReadDir(p.dir)
 	if err != nil {
-		logger.Warn("env.ReadDir", slog.Any("err", err))
+		p.logger.Warn("env.ReadDir", slog.Any("err", err))
 		return err
 	}
 
@@ -45,7 +40,7 @@ func CompressClosedDays(
 		}
 		day, err := time.Parse("20060102", strings.TrimSuffix(name, compressDailySuffix))
 		if err != nil {
-			logger.Warn("time.Parse", slog.Any("err", err), slog.String("name", name))
+			p.logger.Warn("time.Parse", slog.Any("err", err), slog.String("name", name))
 			continue
 		}
 
@@ -55,13 +50,13 @@ func CompressClosedDays(
 		}
 
 		// 3. compress the file.
-		srcPath := filepath.Join(ptnopArchiveDir, name)
-		if err := compressFile(env, srcPath, srcPath+".zst"); err != nil {
-			logger.Warn("compressFile", slog.Any("err", err), slog.String("path", srcPath))
+		srcPath := filepath.Join(p.dir, name)
+		if err := compressFile(p.env, srcPath, srcPath+".zst"); err != nil {
+			p.logger.Warn("compressFile", slog.Any("err", err), slog.String("path", srcPath))
 			errv = append(errv, err)
 			continue
 		}
-		logger.Info("compressFile", slog.String("path", srcPath))
+		p.logger.Info("compressFile", slog.String("path", srcPath))
 	}
 	return errors.Join(errv...)
 }

@@ -119,16 +119,19 @@ func realMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
+	// Create the archive pipeline.
+	pipeline := ptnoparchive.NewPipeline(env, logger, ptnopArchiveDir)
+
 	// Loop processing the triggers.
 	loop.Run(
 		ctx,
 		func(spanDir spool.SpanDir) error {
-			numWritten, err := ptnoparchive.ExtractSpanDir(env, logger, ptnopArchiveDir, spanDir)
+			numWritten, err := pipeline.Ingest(spanDir)
 			if err != nil {
-				return fmt.Errorf("ptnoparchive.ExtractSpanDir: %s: %w", spanDir.ID(), err)
+				return fmt.Errorf("pipeline.Ingest: %s: %w", spanDir.ID(), err)
 			}
 			logger.Info(
-				"ptnoparchive.ExtractSpanDir",
+				"pipeline.Ingest",
 				slog.Int64("numEventsWritten", numWritten),
 				slog.String("spanId", spanDir.ID()),
 			)
@@ -136,12 +139,12 @@ func realMain(ctx context.Context, args []string) error {
 		},
 		func(cutoff time.Time) error {
 			// Compress the days no span can be appended to anymore.
-			_ = ptnoparchive.CompressClosedDays(env, logger, ptnopArchiveDir, cutoff)
+			_ = pipeline.CompressClosedDays(cutoff)
 
 			// Remove the days older than the retention period.
 			if maxDays > 0 {
 				expireCutoff := time.Now().UTC().AddDate(0, 0, -maxDays)
-				_ = ptnoparchive.ExpireOldDays(env, logger, ptnopArchiveDir, expireCutoff)
+				_ = pipeline.ExpireOldDays(expireCutoff)
 			}
 			return nil
 		})

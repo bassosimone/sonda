@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package ptnoparchive archives the ptnop events of the spool spans.
 package ptnoparchive
 
 import (
@@ -12,18 +11,12 @@ import (
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
 	"github.com/bassosimone/sonda/internal/spool"
-	"github.com/bassosimone/sonda/internal/testable"
 )
 
-// ExtractSpanDir extracts the `spanDir` stdout into the `ptnopArchiveDir`.
+// Ingest extracts the `spanDir` stdout into the daily file of the pipeline directory.
 //
 // Returns the number of lines written and/or an error.
-func ExtractSpanDir(
-	env *testable.Environ,
-	logger *slog.Logger,
-	ptnopArchiveDir string,
-	spanDir spool.SpanDir,
-) (int64, error) {
+func (p *Pipeline) Ingest(spanDir spool.SpanDir) (int64, error) {
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {
@@ -33,14 +26,14 @@ func ExtractSpanDir(
 
 	// Open the destination file.
 	dateOnlyTimestampUTC := spanDir.Created().UTC().Format("20060102") + "T000000Z"
-	outputPath := filepath.Join(ptnopArchiveDir, dateOnlyTimestampUTC+".jsonl")
-	dest, err := env.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0640)
+	outputPath := filepath.Join(p.dir, dateOnlyTimestampUTC+".jsonl")
+	dest, err := p.env.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0640)
 	if err != nil {
 		return 0, err
 	}
 
 	// Extract the data.
-	numWritten, err := extractSpanLoop(dest, logger, source, spanDir)
+	numWritten, err := extractSpanLoop(dest, p.logger, source, spanDir)
 	if err != nil {
 		dest.Close()
 		return numWritten, err
