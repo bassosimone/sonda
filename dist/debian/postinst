@@ -24,7 +24,8 @@ esac
 # transitional unmask line to be removed after trixie+1.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
     for unit in 'sonda-etl-ptnop-archive.service' 'sonda-etl-ptnop-prom.service' \
-		'sonda-measured.service' 'sonda-scan.timer' 'sonda-spool-gc.timer'; do
+		'sonda-etld.service' 'sonda-measured.service' 'sonda-scan.timer' \
+		'sonda-spool-gc.timer'; do
         # was-enabled defaults to true, so new installations run enable.
         if deb-systemd-helper --quiet was-enabled "$unit"; then
             # Enables the unit on first installation, creates new
@@ -47,6 +48,7 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
         systemctl --system daemon-reload >/dev/null || true
         deb-systemd-invoke start 'sonda-scan.timer' 'sonda-spool-gc.timer' >/dev/null || true
         deb-systemd-invoke restart 'sonda-etl-ptnop-archive.service' \
-			'sonda-etl-ptnop-prom.service' 'sonda-measured.service' >/dev/null || true
+			'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
+			'sonda-measured.service' >/dev/null || true
     fi
 fi

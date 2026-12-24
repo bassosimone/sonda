@@ -13,8 +13,9 @@ case "$1" in
         # chroot) and respecting policy-rc.d.
         if [ -z "$DPKG_ROOT" ] && [ -d /run/systemd/system ]; then
             deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' \
-				'sonda-etl-ptnop-prom.service' 'sonda-measured.service' \
-				'sonda-scan.timer' 'sonda-spool-gc.timer' >/dev/null || true
+				'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
+				'sonda-measured.service' 'sonda-scan.timer' \
+				'sonda-spool-gc.timer' >/dev/null || true
         fi
         ;;
 esac
