@@ -39,6 +39,17 @@ const MeasuredRuntimeDir = "/run/sonda/measured"
 // MeasuredPtnopSocketName is the ptnop socket name inside [MeasuredRuntimeDir].
 const MeasuredPtnopSocketName = "ptnop.sock"
 
+// EtldPtnopRuntimeDir is the `sonda-etld` runtime directory for ptnop data.
+//
+// Not configurable: it must match the value in `sonda-etld.service`.
+const EtldPtnopRuntimeDir = "/run/sonda/etld/ptnop"
+
+// EtldIngestSocketName is the ingest socket name inside [EtldPtnopRuntimeDir].
+const EtldIngestSocketName = "ingest.sock"
+
+// EtldMetricsSocketName is the metrics socket name inside [EtldPtnopRuntimeDir].
+const EtldMetricsSocketName = "metrics.sock"
+
 // ArchiveDir is the top-level archive directory.
 //
 // Not configurable: `tmpfiles.d` creates it and `sonda-etl-ptnop-archive.service`

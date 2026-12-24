@@ -1,6 +1,7 @@
 sonda_plugins = \
 	sonda-etl-ptnop-archive \
 	sonda-etl-ptnop-prom \
+	sonda-etld \
 	sonda-measure-ptnop \
 	sonda-measured \
 	sonda-scan \
