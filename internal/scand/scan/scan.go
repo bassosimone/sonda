@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package scan runs the due workflows once.
+package scan
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"path/filepath"
+	"time"
+
+	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/scand/actions"
+	"github.com/bassosimone/sonda/internal/scand/ingestclient"
+	"github.com/bassosimone/sonda/internal/scand/scheduler"
+	"github.com/bassosimone/sonda/internal/spoolfs"
+	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/unixrpc"
+)
+
+// Config contains the [Run] configuration.
+//
+// Construct using [NewConfig].
+type Config struct {
+	// EtldRuntimeDir is the runtime directory containing the `sonda-etld` unix sockets.
+	EtldRuntimeDir string
+
+	// PtnopSocket is the unix socket path of the `sonda-measured` ptnop service.
+	PtnopSocket string
+
+	// SchedulerStateFile is the file in which to write the scheduler state.
+	SchedulerStateFile string
+
+	// SpoolDir is the top-level spool directory containing the data type directories.
+	SpoolDir string
+
+	// WorkflowFiles contains the paths of the workflow files to load.
+	WorkflowFiles []string
+}
+
+// NewConfig returns a [*Config] using the default paths and no workflow files.
+func NewConfig() *Config {
+	return &Config{
+		EtldRuntimeDir:     config.EtldRuntimeDir,
+		PtnopSocket:        filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName),
+		SchedulerStateFile: config.ScanSchedulerState,
+		SpoolDir:           config.SpoolDir,
+		WorkflowFiles:      []string{},
+	}
+}
+
+// Result contains the [Run] result.
+type Result struct {
+	// Errors contains the nonfatal errors, in the order in which they
+	// occurred: workflow files that could not be loaded, failed steps,
+	// and failed ingestions.
+	Errors []error
+
+	// NextRun is the earliest next run time of the loaded workflows.
+	NextRun time.Time
+}
+
+// Run loads the scheduler state and the workflow files, runs the due workflows
+// in order, and asks `sonda-etld` to ingest the results of each workflow.
+//
+// It skips, with a warning, each workflow file that it cannot load.
+//
+// Returns an error, and a nil [*Result], when it cannot load the scheduler
+// state, when it cannot load any workflow file, when it cannot connect to
+// `sonda-measured`, or when it cannot persist the scheduler state. Otherwise,
+// returns a [*Result] and no error.
+func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *Config) (*Result, error) {
+	result := &Result{}
+
+	// 1. Load the scheduler state.
+	state, err := scheduler.LoadState(env, cfg.SchedulerStateFile)
+	switch {
+	case err != nil && state == nil:
+		logger.Error(
+			"opening scheduler state",
+			slog.Any("err", err),
+			slog.String("path", cfg.SchedulerStateFile),
+		)
+		return nil, err
+
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		logger.Warn(
+			"opening scheduler state",
+			slog.Any("err", err),
+			slog.String("path", cfg.SchedulerStateFile),
+		)
+		// continue like we succeeded
+	}
+
+	// 2. Load the workflow files, skipping those we cannot load.
+	var specs []*scheduler.WorkflowSpec
+	for _, entry := range cfg.WorkflowFiles {
+		spec, err := state.LoadWorkflowSpec(env, entry)
+		if err != nil {
+			logger.Warn(
+				"loading workflow spec",
+				slog.Any("err", err),
+				slog.String("path", entry),
+			)
+			result.Errors = append(result.Errors, err)
+			continue
+		}
+		specs = append(specs, spec)
+	}
+	if len(specs) <= 0 {
+		logger.Error("no workflow spec loaded; nothing to do.")
+		return nil, errors.New("scan: no workflow spec loaded")
+	}
+
+	// 3. Connect to the ptnop server, using a single connection for all the steps.
+	//
+	// We connect after loading the workflows, so that we still report the
+	// workflow errors when the server is not running.
+	uconn, err := unixrpc.DialUnix(ctx, env, cfg.PtnopSocket)
+	if err != nil {
+		logger.Error("connecting to the ptnop server", slog.Any("err", err))
+		return nil, err
+	}
+	defer uconn.Close()
+	conn := ptnoprpc.NewClientConn(uconn)
+
+	// 4. Open the spool, which the runners of all the workflows share.
+	spoolRootDir, err := spoolfs.NewRootDir(env, cfg.SpoolDir)
+	if err != nil {
+		logger.Error("spoolfs.NewRootDir", slog.Any("err", err))
+		return nil, err
+	}
+
+	// 5. Loop over all workflows syncing the scheduler as we proceed.
+	for _, spec := range specs {
+		if !state.ShouldRun(spec) {
+			continue
+		}
+		if err := state.WillStart(env, spec); err != nil {
+			logger.Error("state.WillStart", slog.Any("err", err))
+			return nil, err
+		}
+
+		// A single runner per loop to collect the spans per workflow
+		// such that we ingest them as soon as the workflow is done.
+		runner := actions.NewWorkflowRunner(spoolRootDir)
+
+		// Defer acting upon the errors until we have synced the state.
+		runSpecErr := runner.RunSpec(ctx, conn, logger, spec.Data)
+		ingestErr := ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
+
+		if err := state.DidRun(env, spec); err != nil {
+			logger.Error("state.DidRun", slog.Any("err", err))
+			return nil, err
+		}
+
+		// Finally account for nonfatal errors
+		if err := runSpecErr; err != nil {
+			// warning already printed by runner.RunSpec
+			result.Errors = append(result.Errors, err)
+		}
+		if err := ingestErr; err != nil {
+			logger.Warn("ingestclient.Ingest", slog.Any("err", err))
+			result.Errors = append(result.Errors, err)
+		}
+	}
+
+	// 6. Compute the earliest next run time.
+	result.NextRun = state.GetOrCreateWorkflowState(specs[0]).NextRun
+	for _, spec := range specs[1:] {
+		if next := state.GetOrCreateWorkflowState(spec).NextRun; next.Before(result.NextRun) {
+			result.NextRun = next
+		}
+	}
+	return result, nil
+}
