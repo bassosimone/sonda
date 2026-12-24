@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/config"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/actions"
@@ -77,6 +78,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 
 	// 1. Load the scheduler state.
 	state, err := scheduler.LoadState(env, cfg.SchedulerStateFile)
+	runtimex.Assert(!(err == nil && state == nil)) // assert LoadState contract
 	switch {
 	case err != nil && state == nil:
 		logger.Error(

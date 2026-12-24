@@ -37,10 +37,21 @@ type WorkflowState struct {
 	NextRun time.Time `json:"nextRun"`
 }
 
-// LoadState loads the serialized state from the given path. On error, the
-// return value contains a valid [*State] when the file does not exist or parsing
-// the file is not possible (indicating a corrupt file). In both cases, you
-// should just log a warning and continue with the returned [*State].
+// LoadState loads the serialized state from the given path.
+//
+// The following return values are possible:
+//
+//  1. valid state, nil: the common case
+//
+//  2. valid state, [fs.ErrNotExist] or wrapped [fs.ErrNotExist] (use
+//     [errors.Is] to check): first run; state does not exist yet
+//
+//  3. valid state, err: corrupt file that cannot be parsed
+//
+//  4. nil, err: any other error
+//
+// In cases 2 and 3 it's safe to use the returned state. It is the
+// empty state. In case 3, you should log a warning.
 //
 // We unconditionally prune [*State] entries whose LastRun is older than a week.
 func LoadState(env *testable.Environ, path string) (*State, error) {
