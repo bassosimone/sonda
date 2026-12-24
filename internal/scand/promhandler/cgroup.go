@@ -19,7 +19,7 @@ const DefaultSliceDir = "/sys/fs/cgroup/system.slice/system-sonda.slice"
 //
 // It reads the cgroup v2 interface files of the slice at each scrape, so it
 // keeps no state. The slice counters include the usage of children that have
-// already exited (e.g., `sonda-scan.service`), which is why we read the slice
+// already exited (e.g., `sonda-spool-gc.service`), which is why we read the slice
 // rather than the individual units.
 //
 // When a file cannot be read or parsed, we log and skip the corresponding

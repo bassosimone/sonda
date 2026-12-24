@@ -13,24 +13,23 @@ It measures STUN, DNS over UDP, DNS over HTTPS, and HTTPS, and
 stores the raw results in a local spool.
 It can also archive the raw events into daily files for later analysis.
 .PP
-The Debian package installs a systemd timer that runs
-.B sonda scan
-five minutes after the previous scan finishes.
-Each scan runs the workflows in
+The Debian package installs
+.BR sonda\-scand (8),
+which runs the workflows in
 .I /etc/sonda/scan/
-that are due according to their cadence.
+when they are due according to their cadence.
 After each workflow,
-.B sonda scan
+.BR sonda\-scand (8)
 asks
 .BR sonda\-etld (8)
 to archive the events of the new spool entries and to update the
 metrics, depending on the pipelines that the workflow lists among
 its triggers.
-A second timer runs
+The package also installs a systemd timer that runs
 .B sonda spool\-gc
 every hour to remove old spool entries.
 .PP
-The commands rely on these background daemons, each started by its
+The package installs these background daemons, each started by its
 own systemd unit:
 .PP
 .TS
@@ -38,7 +37,7 @@ lb lb
 l l.
 Daemon	Role
 \fBsonda\-etld\fR(8)	Archives spool entries and computes metrics.
-\fBsonda\-measured\fR(8)	Runs the measurements of \fBsonda scan\fR.
+\fBsonda\-measured\fR(8)	Runs the measurements.
 \fBsonda\-scand\fR(8)	Runs the due workflows and exports the metrics.
 .TE
 .PP
@@ -59,7 +58,9 @@ commands, such as the maximum age of spool entries.
 The commented\-out values are the defaults.
 .TP
 .I /etc/sonda/scan/*.yml
-Workflows executed by the periodic scan.
+Workflows that
+.BR sonda\-scand (8)
+runs.
 .TP
 .I /var/lib/sonda/scan/sched.json
 Scheduler state recording when each workflow last ran and

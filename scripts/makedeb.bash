@@ -55,6 +55,10 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sonda-scan"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
+	-o "$stage/usr/libexec/sonda/sonda-scand" ./cmd/sonda-scand
+chmod 755 "$stage/usr/libexec/sonda/sonda-scand"
+
+go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-spool-gc" ./cmd/sonda-spool-gc
 chmod 755 "$stage/usr/libexec/sonda/sonda-spool-gc"
 
@@ -80,13 +84,16 @@ sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
 gzip -9n "$stage/usr/share/man/man8/sonda-measured.8"
 chmod 644 "$stage/usr/share/man/man8/sonda-measured.8.gz"
 
+sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
+    dist/unix/usr/share/man/man8/sonda-scand.8 > "$stage/usr/share/man/man8/sonda-scand.8"
+gzip -9n "$stage/usr/share/man/man8/sonda-scand.8"
+chmod 644 "$stage/usr/share/man/man8/sonda-scand.8.gz"
+
 # Install systemd units.
 install -d "$stage/usr/lib/systemd/system"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-etl-ptnop-prom.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-etld.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-measured.service "$stage/usr/lib/systemd/system/"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-scan.service "$stage/usr/lib/systemd/system/"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-scan.timer "$stage/usr/lib/systemd/system/"
+install -m 644 dist/unix/usr/lib/systemd/system/sonda-scand.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-spool-gc.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-spool-gc.timer "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/system-sonda.slice "$stage/usr/lib/systemd/system/"

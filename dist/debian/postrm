@@ -21,7 +21,8 @@ case "$1" in
             deb-systemd-helper purge 'sonda-etl-ptnop-qoe.timer' \
 				'sonda-etl-ptnop-archive.service' 'sonda-etl-ptnop-prom.service' \
 				'sonda-etld.service' 'sonda-measured.service' 'sonda-scan.timer' \
-				'sonda-serve-ptnop.service' 'sonda-spool-gc.timer' >/dev/null || true
+				'sonda-scand.service' 'sonda-serve-ptnop.service' \
+				'sonda-spool-gc.timer' >/dev/null || true
         fi
 
         # Remove the _sonda system user and group.

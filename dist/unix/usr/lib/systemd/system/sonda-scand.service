@@ -1,7 +1,9 @@
 # See docs/design/2026-10-04-01-config-file.md for the flags policy.
 
 [Unit]
-Description=Publish sonda Prometheus metrics
+Description=Sonda scan daemon
+After=network-online.target sonda-etld.service sonda-measured.service
+Wants=network-online.target sonda-etld.service sonda-measured.service
 
 [Service]
 Slice=system-sonda.slice
@@ -10,14 +12,19 @@ Restart=on-failure
 User=_sonda
 Group=_sonda
 Environment=SONDA_ETC_PATH=/etc/sonda
-ExecStart=/usr/libexec/sonda/sonda-etl-ptnop-prom \
+ExecStart=/usr/libexec/sonda/sonda-scand \
 	--etld-runtime-dir=/run/sonda/etld \
 	--http=127.0.0.1:9774 \
-	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice
+	--ptnop-socket=/run/sonda/measured/ptnop.sock \
+	--scheduler-state=/var/lib/sonda/scan/sched.json \
+	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \
+	--workflow-file=/etc/sonda/scan/dns_https.yml \
+	--workflow-file=/etc/sonda/scan/dns_udp.yml \
+	--workflow-file=/etc/sonda/scan/https_lite.yml \
+	--workflow-file=/etc/sonda/scan/https_page.yml \
+	--workflow-file=/etc/sonda/scan/https_speed.yml
 
-# Keep the exporter from competing with the measurements for CPU and I/O.
-Nice=10
-IOSchedulingClass=idle
+ReadWritePaths=/var/lib/sonda/scan /var/spool/sonda
 
 NoNewPrivileges=yes
 ProtectSystem=strict

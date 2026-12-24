@@ -23,8 +23,8 @@ esac
 # Adapted from autoscripts/postinst-systemd-enable, dropping the
 # transitional unmask line to be removed after trixie+1.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
-    for unit in 'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
-		'sonda-measured.service' 'sonda-scan.timer' 'sonda-spool-gc.timer'; do
+    for unit in 'sonda-etld.service' 'sonda-measured.service' \
+		'sonda-scand.service' 'sonda-spool-gc.timer'; do
         # was-enabled defaults to true, so new installations run enable.
         if deb-systemd-helper --quiet was-enabled "$unit"; then
             # Enables the unit on first installation, creates new
@@ -44,7 +44,8 @@ fi
 # Adapted from autoscripts/postrm-systemd.
 if [ "$1" = "configure" ]; then
     deb-systemd-helper purge 'sonda-etl-ptnop-archive.service' \
-		'sonda-etl-ptnop-qoe.timer' 'sonda-serve-ptnop.service' >/dev/null || true
+		'sonda-etl-ptnop-prom.service' 'sonda-etl-ptnop-qoe.timer' \
+		'sonda-scan.timer' 'sonda-serve-ptnop.service' >/dev/null || true
 fi
 
 # Reload systemd and start the socket and the timers, but only when systemd is
@@ -57,13 +58,16 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
         # stops units only on remove. We do this before daemon-reload,
         # while systemd still knows about them. In particular, the old
         # sonda-etl-ptnop-archive must not maintain the archive
-        # directory concurrently with sonda-etld.
+        # directory concurrently with sonda-etld, sonda-etl-ptnop-prom
+        # must release the HTTP port that sonda-scand uses, and
+        # sonda-scan must not run workflows concurrently with sonda-scand.
         deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' \
-			'sonda-serve-ptnop.service' >/dev/null || true
+			'sonda-etl-ptnop-prom.service' 'sonda-scan.service' \
+			'sonda-scan.timer' 'sonda-serve-ptnop.service' >/dev/null || true
 
         systemctl --system daemon-reload >/dev/null || true
-        deb-systemd-invoke start 'sonda-scan.timer' 'sonda-spool-gc.timer' >/dev/null || true
-        deb-systemd-invoke restart 'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
-			'sonda-measured.service' >/dev/null || true
+        deb-systemd-invoke start 'sonda-spool-gc.timer' >/dev/null || true
+        deb-systemd-invoke restart 'sonda-etld.service' 'sonda-measured.service' \
+			'sonda-scand.service' >/dev/null || true
     fi
 fi
