@@ -120,7 +120,11 @@ func realMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the archive pipeline.
-	pipeline := ptnoparchive.NewPipeline(env, logger, spoolRootDir, ptnopArchiveDir, maxSpanAge)
+	pipeline, err := ptnoparchive.NewPipeline(env, logger, spoolDir, ptnopArchiveDir, maxSpanAge)
+	if err != nil {
+		logger.Error("ptnoparchive.NewPipeline", slog.Any("err", err))
+		env.Exit(1)
+	}
 
 	// Loop processing the triggers.
 	loop.Run(

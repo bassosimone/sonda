@@ -134,7 +134,11 @@ func realMain(ctx context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reg := prometheus.NewRegistry()
-	pipeline := ptnopprom.NewPipeline(reg, logger, spoolRootDir)
+	pipeline, err := ptnopprom.NewPipeline(env, logger, reg, spoolDir)
+	if err != nil {
+		logger.Error("ptnopprom.NewPipeline", slog.Any("err", err))
+		env.Exit(1)
+	}
 	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
 	wg := &sync.WaitGroup{}
 	wg.Go(func() {
