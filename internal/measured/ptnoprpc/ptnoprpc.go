@@ -78,7 +78,7 @@ type Request struct {
 	//   - stunBindingResult
 	//   - tlsHandshakeDone
 	//
-	// The "speed" value is like "speed" but also includes:
+	// The "speed" value is like "size" but also includes:
 	//
 	//   - readDone
 	//   - writeDone
