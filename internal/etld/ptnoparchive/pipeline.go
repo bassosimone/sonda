@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/bassosimone/sonda/internal/spool"
@@ -17,12 +18,15 @@ import (
 // Pipeline is the ETL pipeline archiving ptnop events.
 //
 // Construct using [NewPipeline].
+//
+// We assume that a single process writes into the archive directory.
 type Pipeline struct {
 	dir      string
 	env      *testable.Environ
 	logger   *slog.Logger
 	maxAge   time.Duration
 	maxDays  int
+	mu       sync.Mutex
 	spoolDir spool.RootDir
 }
 
@@ -49,6 +53,7 @@ func NewPipeline(env *testable.Environ, logger *slog.Logger,
 		logger:   logger,
 		maxAge:   maxAge,
 		maxDays:  maxDays,
+		mu:       sync.Mutex{},
 		spoolDir: spoolRootDir,
 	}
 	return pipeline, nil

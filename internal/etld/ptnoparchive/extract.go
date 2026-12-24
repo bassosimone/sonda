@@ -21,7 +21,15 @@ import (
 // It skips the spans older than the configured maxAge, logging a warning.
 //
 // On success, it logs the number of lines written.
+//
+// This method is concurrency safe. It serializes calls, so that the lines
+// of each span are contiguous in the daily file, regardless of how the
+// operating system handles concurrent appends.
 func (p *Pipeline) Ingest(spanID string) error {
+	// Serialize the calls.
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
 	// Open the span directory.
 	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
 	if err != nil {
