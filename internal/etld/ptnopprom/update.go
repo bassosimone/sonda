@@ -137,6 +137,8 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 // Ingest updates Prometheus metrics based on the content of the span with the given ID.
 //
 // On success, it logs the number of processed events.
+//
+// This method is concurrency safe.
 func (p *Pipeline) Ingest(spanID string) error {
 	// Open the span directory.
 	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
