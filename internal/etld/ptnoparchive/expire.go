@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+package ptnoparchive
 
 import (
 	"errors"
@@ -12,11 +12,11 @@ import (
 	"github.com/bassosimone/sonda/internal/testable"
 )
 
-// expireOldDays removes the daily files, compressed or not, whose day
+// ExpireOldDays removes the daily files, compressed or not, whose day
 // ended before or at cutoff.
 //
 // Returns the joined errors of the files we could not remove.
-func expireOldDays(
+func ExpireOldDays(
 	env *testable.Environ,
 	logger *slog.Logger,
 	ptnopArchiveDir string,
@@ -54,7 +54,7 @@ func expireOldDays(
 			errv = append(errv, err)
 			continue
 		}
-		logger.Info("expireOldDays", slog.String("path", path))
+		logger.Info("ExpireOldDays", slog.String("path", path))
 	}
 	return errors.Join(errv...)
 }

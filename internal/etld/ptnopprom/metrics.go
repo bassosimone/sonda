@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+package ptnopprom
 
 import (
 	"maps"
@@ -11,8 +11,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
-// metricsSet contains the Prometheus metrics we export.
-type metricsSet struct {
+// MetricsSet contains the Prometheus metrics we export.
+type MetricsSet struct {
 	// Spans whose `stdout.txt` entity we read.
 	Spans *prometheus.CounterVec
 
@@ -30,7 +30,7 @@ type metricsSet struct {
 	ConnAvgSpeeds *prometheus.HistogramVec
 }
 
-// metricsStageLabels are the labels of [*metricsSet] histograms.
+// metricsStageLabels are the labels of [*MetricsSet] histograms.
 var metricsStageLabels = []string{
 	"dns_query_name",
 	"dns_query_type",
@@ -42,14 +42,14 @@ var metricsStageLabels = []string{
 	"tls_server_name",
 }
 
-// metricsSpanLabels are the labels of [*metricsSet.Spans].
+// metricsSpanLabels are the labels of [*MetricsSet.Spans].
 var metricsSpanLabels = append([]string{
 	"err_class",
 	"failed_at",
 	"http_status",
 }, metricsStageLabels...)
 
-// metricsIOLabels are the labels of [*metricsSet.IOBytes].
+// metricsIOLabels are the labels of [*MetricsSet.IOBytes].
 var metricsIOLabels = append([]string{"op"}, metricsStageLabels...)
 
 // metricsTimeBuckets are the histogram buckets in seconds.
@@ -66,10 +66,10 @@ var metricsSpeedBuckets = []float64{
 	1e10,
 }
 
-// newMetricsSet creates a [*metricsSet] registered into reg.
-func newMetricsSet(reg prometheus.Registerer) *metricsSet {
+// NewMetricsSet creates a [*MetricsSet] registered into reg.
+func NewMetricsSet(reg prometheus.Registerer) *MetricsSet {
 	f := promauto.With(reg)
-	return &metricsSet{
+	return &MetricsSet{
 		Spans: f.NewCounterVec(prometheus.CounterOpts{
 			Name: "sonda_ptnop_spans_total",
 			Help: "Number of ptnop spans processed.",
@@ -119,7 +119,7 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 }
 
 // Observe updates the metrics using the given unified event.
-func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
+func (ms *MetricsSet) Observe(uue *updateUnifiedEvent) {
 	// 1. Count the span along with its outcome.
 	stage := prometheus.Labels{
 		"dns_query_name":    uue.DNSQueryName,

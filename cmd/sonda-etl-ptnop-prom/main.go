@@ -16,6 +16,7 @@ import (
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/spoolfs"
 	"github.com/bassosimone/sonda/internal/testable"
@@ -133,7 +134,7 @@ func realMain(ctx context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reg := prometheus.NewRegistry()
-	metrics := newMetricsSet(reg)
+	metrics := ptnopprom.NewMetricsSet(reg)
 	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
 	wg := &sync.WaitGroup{}
 	wg.Go(func() {
@@ -141,12 +142,12 @@ func realMain(ctx context.Context, args []string) error {
 		loop.Run(
 			ctx,
 			func(spanDir spool.SpanDir) error {
-				numProcessed, err := updateMetrics(logger, metrics, spanDir)
+				numProcessed, err := ptnopprom.UpdateMetrics(logger, metrics, spanDir)
 				if err != nil {
-					return fmt.Errorf("updateMetrics: %s: %w", spanDir.ID(), err)
+					return fmt.Errorf("ptnopprom.UpdateMetrics: %s: %w", spanDir.ID(), err)
 				}
 				logger.Info(
-					"updateMetrics",
+					"ptnopprom.UpdateMetrics",
 					slog.Int64("numEventsProcessed", numProcessed),
 					slog.String("spanId", spanDir.ID()),
 				)

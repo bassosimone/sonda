@@ -12,6 +12,7 @@ import (
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/etld/ptnoparchive"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/spoolfs"
 	"github.com/bassosimone/sonda/internal/testable"
@@ -122,12 +123,12 @@ func realMain(ctx context.Context, args []string) error {
 	loop.Run(
 		ctx,
 		func(spanDir spool.SpanDir) error {
-			numWritten, err := extractSpanDir(env, logger, ptnopArchiveDir, spanDir)
+			numWritten, err := ptnoparchive.ExtractSpanDir(env, logger, ptnopArchiveDir, spanDir)
 			if err != nil {
-				return fmt.Errorf("extractSpanDir: %s: %w", spanDir.ID(), err)
+				return fmt.Errorf("ptnoparchive.ExtractSpanDir: %s: %w", spanDir.ID(), err)
 			}
 			logger.Info(
-				"extractSpanDir",
+				"ptnoparchive.ExtractSpanDir",
 				slog.Int64("numEventsWritten", numWritten),
 				slog.String("spanId", spanDir.ID()),
 			)
@@ -135,12 +136,12 @@ func realMain(ctx context.Context, args []string) error {
 		},
 		func(cutoff time.Time) error {
 			// Compress the days no span can be appended to anymore.
-			_ = compressClosedDays(env, logger, ptnopArchiveDir, cutoff)
+			_ = ptnoparchive.CompressClosedDays(env, logger, ptnopArchiveDir, cutoff)
 
 			// Remove the days older than the retention period.
 			if maxDays > 0 {
 				expireCutoff := time.Now().UTC().AddDate(0, 0, -maxDays)
-				_ = expireOldDays(env, logger, ptnopArchiveDir, expireCutoff)
+				_ = ptnoparchive.ExpireOldDays(env, logger, ptnopArchiveDir, expireCutoff)
 			}
 			return nil
 		})

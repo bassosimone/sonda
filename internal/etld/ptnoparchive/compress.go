@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+package ptnoparchive
 
 import (
 	"errors"
@@ -18,13 +18,13 @@ import (
 // compressDailySuffix is the suffix of the uncompressed daily files.
 const compressDailySuffix = "T000000Z.jsonl"
 
-// compressClosedDays compresses the daily files no run can append to anymore.
+// CompressClosedDays compresses the daily files no run can append to anymore.
 //
 // A day is closed when its end is not after cutoff: since we skip spans older
 // than cutoff, no span can belong to such a day anymore.
 //
 // Returns the joined errors of the files we could not compress.
-func compressClosedDays(
+func CompressClosedDays(
 	env *testable.Environ,
 	logger *slog.Logger,
 	ptnopArchiveDir string,

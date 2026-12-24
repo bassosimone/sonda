@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+// Package ptnopprom updates Prometheus metrics from the ptnop events of the spool spans.
+package ptnopprom
 
 import (
 	"bufio"
@@ -133,10 +134,10 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 	}
 }
 
-// updateMetrics updates Prometheus metrics based on the spanDir content.
+// UpdateMetrics updates Prometheus metrics based on the spanDir content.
 //
 // Returns the number of processed events and/or an error.
-func updateMetrics(logger *slog.Logger, metrics *metricsSet, spanDir spool.SpanDir) (int64, error) {
+func UpdateMetrics(logger *slog.Logger, metrics *MetricsSet, spanDir spool.SpanDir) (int64, error) {
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {

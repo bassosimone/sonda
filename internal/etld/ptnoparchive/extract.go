@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+// Package ptnoparchive archives the ptnop events of the spool spans.
+package ptnoparchive
 
 import (
 	"bufio"
@@ -14,10 +15,10 @@ import (
 	"github.com/bassosimone/sonda/internal/testable"
 )
 
-// extractSpanDir extracts the `spanDir` stdout into the `ptnopArchiveDir`.
+// ExtractSpanDir extracts the `spanDir` stdout into the `ptnopArchiveDir`.
 //
 // Returns the number of lines written and/or an error.
-func extractSpanDir(
+func ExtractSpanDir(
 	env *testable.Environ,
 	logger *slog.Logger,
 	ptnopArchiveDir string,
