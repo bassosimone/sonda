@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package main
+package promhandler
 
 import (
 	"log/slog"
@@ -12,8 +12,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// cgroupDefaultSliceDir is the cgroup v2 directory of `system-sonda.slice`.
-const cgroupDefaultSliceDir = "/sys/fs/cgroup/system.slice/system-sonda.slice"
+// DefaultSliceDir is the cgroup v2 directory of `system-sonda.slice`.
+const DefaultSliceDir = "/sys/fs/cgroup/system.slice/system-sonda.slice"
 
 // cgroupCollector exports the resource usage of the sonda slice.
 //

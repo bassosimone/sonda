@@ -13,13 +13,9 @@ import (
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
-	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
+	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	dto "github.com/prometheus/client_model/go"
 )
 
 func main() {
@@ -57,7 +53,7 @@ func realMain(ctx context.Context, args []string) error {
 	var (
 		etldRuntimeDir = config.EtldRuntimeDir
 		httpEpnt       = "127.0.0.1:9774"
-		sliceDir       = cgroupDefaultSliceDir
+		sliceDir       = promhandler.DefaultSliceDir
 	)
 
 	// Parse command line flags.
@@ -102,16 +98,6 @@ func realMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Merge the ptnop metrics of sonda-etld with the local cgroup metrics.
-	reg := prometheus.NewRegistry()
-	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
-	gatherers := prometheus.Gatherers{
-		prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
-			return gatherRemote(ctx, env, logger, metricsSocket), nil
-		}),
-		reg,
-	}
-
 	// Create the listener for HTTP
 	listener, err := env.ListenConfig.Listen(ctx, "tcp", httpEpnt)
 	if err != nil {
@@ -122,7 +108,7 @@ func realMain(ctx context.Context, args []string) error {
 
 	// Setup the HTTP mux exporting metrics and the server
 	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(gatherers, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", promhandler.New(ctx, env, logger, metricsSocket, sliceDir))
 	srvr := &http.Server{
 		Handler:             validateHostHandler(mux),
 		ReadTimeout:         30 * time.Second,
@@ -150,33 +136,4 @@ func realMain(ctx context.Context, args []string) error {
 	// Stop listening.
 	listener.Close()
 	return nil
-}
-
-// gatherTimeout is the maximum time to fetch the metrics from sonda-etld.
-//
-// It must be shorter than the 10s default Prometheus scrape_timeout.
-const gatherTimeout = 5 * time.Second
-
-// gatherRemote fetches the metrics from the sonda-etld metricsSocket.
-//
-// Like [*cgroupCollector], when fetching fails, it logs and returns no metrics,
-// rather than failing the scrape, to avoid returning a 500.
-func gatherRemote(ctx context.Context, env *testable.Environ,
-	logger *slog.Logger, metricsSocket string) []*dto.MetricFamily {
-	ctx, cancel := context.WithTimeout(ctx, gatherTimeout)
-	defer cancel()
-
-	uconn, err := unixrpc.DialUnix(ctx, env, metricsSocket)
-	if err != nil {
-		logger.Warn("unixrpc.DialUnix", slog.Any("err", err), slog.String("path", metricsSocket))
-		return nil
-	}
-	defer uconn.Close()
-
-	families, err := metricsrpc.NewClientConn(uconn).Gather(ctx)
-	if err != nil {
-		logger.Warn("metricsrpc.Gather", slog.Any("err", err))
-		return nil
-	}
-	return families
 }
