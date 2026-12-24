@@ -13,8 +13,15 @@ import (
 // ExpireOldDays removes the daily files, compressed or not, whose day
 // ended before or at cutoff.
 //
+// The cutoff is now minus the configured maxDays. When maxDays is zero,
+// this method does nothing and returns nil.
+//
 // Returns the joined errors of the files we could not remove.
-func (p *Pipeline) ExpireOldDays(cutoff time.Time) error {
+func (p *Pipeline) ExpireOldDays() error {
+	if p.maxDays <= 0 {
+		return nil
+	}
+	cutoff := time.Now().UTC().AddDate(0, 0, -p.maxDays)
 	dentries, err := p.env.ReadDir(p.dir)
 	if err != nil {
 		p.logger.Warn("env.ReadDir", slog.Any("err", err))

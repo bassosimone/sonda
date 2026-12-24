@@ -120,7 +120,7 @@ func realMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the archive pipeline.
-	pipeline, err := ptnoparchive.NewPipeline(env, logger, spoolDir, ptnopArchiveDir, maxSpanAge)
+	pipeline, err := ptnoparchive.NewPipeline(env, logger, spoolDir, ptnopArchiveDir, maxSpanAge, maxDays)
 	if err != nil {
 		logger.Error("ptnoparchive.NewPipeline", slog.Any("err", err))
 		env.Exit(1)
@@ -146,10 +146,7 @@ func realMain(ctx context.Context, args []string) error {
 			_ = pipeline.CompressClosedDays()
 
 			// Remove the days older than the retention period.
-			if maxDays > 0 {
-				expireCutoff := time.Now().UTC().AddDate(0, 0, -maxDays)
-				_ = pipeline.ExpireOldDays(expireCutoff)
-			}
+			_ = pipeline.ExpireOldDays()
 			return nil
 		})
 	return nil
