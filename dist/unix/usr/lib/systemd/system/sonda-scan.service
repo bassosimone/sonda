@@ -2,8 +2,8 @@
 
 [Unit]
 Description=Run sonda scan
-After=network-online.target sonda-measured.service
-Wants=network-online.target
+After=network-online.target sonda-etld.service sonda-measured.service
+Wants=network-online.target sonda-etld.service
 Requires=sonda-measured.service
 
 [Service]
@@ -11,8 +11,8 @@ Slice=system-sonda.slice
 Type=oneshot
 Environment=SONDA_ETC_PATH=/etc/sonda
 ExecStart=/usr/libexec/sonda/sonda-scan \
+	--etld-runtime-dir=/run/sonda/etld \
 	--ptnop-socket=/run/sonda/measured/ptnop.sock \
-	--run-dir=/run/sonda \
 	--scheduler-state=/var/lib/sonda/scan/sched.json \
 	--workflow-file=/etc/sonda/scan/dns_https.yml \
 	--workflow-file=/etc/sonda/scan/dns_udp.yml \

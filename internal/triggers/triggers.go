@@ -3,11 +3,7 @@
 // Package triggers contains common triggers data.
 package triggers
 
-// CreatedSpan models a newly created span.
-type CreatedSpan struct {
-	// DataType describes the data type.
-	DataType string `json:"dataType"`
+import "github.com/bassosimone/sonda/internal/scan/ingestclient"
 
-	// SpanID is the span identifier (UUIDv7).
-	SpanID string `json:"spanId"`
-}
+// CreatedSpan is an alias for [ingestclient.CreatedSpan].
+type CreatedSpan = ingestclient.CreatedSpan

@@ -10,20 +10,16 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/scan/ingestclient"
 	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/triggers"
 	"github.com/google/uuid"
 )
 
-// validName contains the valid trigger names.
-var validName = map[string]bool{
-	"etl-ptnop-archive": true,
-	"etl-ptnop-prom":    true,
-}
-
 // ValidName returns whether a trigger name is valid.
+//
+// It is an alias for [ingestclient.ValidName].
 func ValidName(value string) bool {
-	return validName[value]
+	return ingestclient.ValidName(value)
 }
 
 // directoryPath maps triggerName to its directory.
@@ -32,14 +28,12 @@ func ValidName(value string) bool {
 // one: you are supposed to check for the name validity using [ValidName]
 // ahead of invoking this utility function.
 func directoryPath(runDir, triggerName string) string {
-	runtimex.Assert(validName[triggerName])
+	runtimex.Assert(ValidName(triggerName))
 	return filepath.Join(runDir, triggerName)
 }
 
-// SpansCollector abstracts a type that collects spanIDs.
-type SpansCollector interface {
-	CreatedSpans() []triggers.CreatedSpan
-}
+// SpansCollector is an alias for [ingestclient.SpansCollector].
+type SpansCollector = ingestclient.SpansCollector
 
 // Write writes triggers inside `$runDir/scan/` and then hardlinks
 // them for any valid trigger name at `$runDir/$name/`.
@@ -79,7 +73,7 @@ func Write(
 
 	// 4. Create hard links to trigger the pipelines.
 	for _, tname := range triggerNames {
-		if !validName[tname] {
+		if !ValidName(tname) {
 			logger.Warn(
 				"triggerswriter.ValidName",
 				slog.String("err", "invalid trigger name"),

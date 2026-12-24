@@ -12,10 +12,9 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
+	"github.com/bassosimone/sonda/internal/scan/ingestclient"
 	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/triggers"
-	"github.com/bassosimone/sonda/internal/triggerswriter"
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
 )
@@ -48,10 +47,10 @@ type WorkflowSpec struct {
 	// Steps contains the workflow steps.
 	Steps []WorkflowStep `yaml:"steps"`
 
-	// Triggers contains the names of the ETLs to trigger
-	// once the workflow results are ready.
+	// Triggers contains the names of the ETL pipelines that
+	// ingest the workflow results once they are ready.
 	//
-	// See [triggerswriter.ValidName].
+	// See [ingestclient.ValidName].
 	Triggers []string `yaml:"triggers"`
 }
 
@@ -71,7 +70,7 @@ func LoadWorkflowSpec(env *testable.Environ, path string) (*WorkflowSpec, error)
 	}
 
 	for _, t := range wf.Triggers {
-		if ok := triggerswriter.ValidName(t); !ok {
+		if ok := ingestclient.ValidName(t); !ok {
 			return nil, fmt.Errorf("invalid trigger name: %s", t)
 		}
 	}
@@ -105,7 +104,7 @@ type actionConstructor func(WorkflowPtnopConn, *WorkflowRunner) workflowAction
 type WorkflowRunner struct {
 	actions      map[string]actionConstructor
 	mu           sync.Mutex
-	spans        []triggers.CreatedSpan
+	spans        []ingestclient.CreatedSpan
 	spoolRootDir spool.RootDir
 	tagm         map[string]string
 	v6sup        *bool
@@ -121,7 +120,7 @@ func NewWorkflowRunner(rootDir spool.RootDir) *WorkflowRunner {
 			"stun":           newSTUNAction,
 		},
 		mu:           sync.Mutex{},
-		spans:        []triggers.CreatedSpan{},
+		spans:        []ingestclient.CreatedSpan{},
 		spoolRootDir: rootDir,
 		tagm:         map[string]string{},
 		v6sup:        nil, // this is a tri-state and nil means: we don't know yet
@@ -315,7 +314,7 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 		return nil, err
 	}
 
-	// 5. Publish the span and register it for the triggers.
+	// 5. Publish the span and register it for ingestion.
 	if err := tempSpanDir.Publish(); err != nil {
 		logger.Warn("tempSpanDir.Publish", slog.Any("err", err))
 		return nil, err
@@ -326,7 +325,7 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 		return nil, err
 	}
 
-	cs := triggers.CreatedSpan{
+	cs := ingestclient.CreatedSpan{
 		DataType: spanDir.DataType(),
 		SpanID:   spanDir.ID(),
 	}
@@ -342,9 +341,9 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 	return output, nil
 }
 
-// CreatedSpans returns the [triggers.CreatedSpan] added as part of the run.
-func (r *WorkflowRunner) CreatedSpans() []triggers.CreatedSpan {
+// CreatedSpans returns the [ingestclient.CreatedSpan] added as part of the run.
+func (r *WorkflowRunner) CreatedSpans() []ingestclient.CreatedSpan {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]triggers.CreatedSpan{}, r.spans...)
+	return append([]ingestclient.CreatedSpan{}, r.spans...)
 }

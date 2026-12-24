@@ -14,10 +14,10 @@ import (
 	"github.com/bassosimone/sonda/internal/config"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scan/actions"
+	"github.com/bassosimone/sonda/internal/scan/ingestclient"
 	"github.com/bassosimone/sonda/internal/scan/scheduler"
 	"github.com/bassosimone/sonda/internal/spoolfs"
 	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/triggerswriter"
 	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 )
@@ -33,9 +33,9 @@ func scanMain(ctx context.Context, args []string) error {
 
 	// Set the command defaults.
 	var (
+		etldRuntimeDir = config.EtldRuntimeDir
 		fail           = false
 		ptnopSocket    = filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName)
-		runDir         = config.RunDir
 		schedStateFile = config.ScanSchedulerState
 		spoolDir       = config.SpoolDir
 		workflowFiles  = []string{}
@@ -54,18 +54,20 @@ func scanMain(ctx context.Context, args []string) error {
 		"Run the steps listed in the `--workflow-file` YAML file, in order. " +
 			"Each step sends a measurement request to the `sonda-measured` server " +
 			"listening at `--ptnop-socket`, and stores the results in the spool. " +
+			"After each workflow, it asks the `sonda-etld` server listening in " +
+			"`--etld-runtime-dir` to ingest the results into the workflow pipelines. " +
 			"A failed step does not stop the scan unless `--fail` is set.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
+
+	fset.StringVar(&etldRuntimeDir, 0, "etld-runtime-dir",
+		"Runtime `DIR` containing the `sonda-etld` unix sockets.",
+		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.BoolVar(&fail, 0, "fail", "Exit with error if any failure occurs.")
 
 	fset.StringVar(&ptnopSocket, 0, "ptnop-socket",
 		"Unix domain socket `PATH` of the `sonda-measured` ptnop service.",
-		"Default: `@DEFAULT_VALUE@`.")
-
-	fset.StringVar(&runDir, 0, "run-dir",
-		"Directory `PATH` in which to write trigger files.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&schedStateFile, 0, "scheduler-state",
@@ -162,13 +164,13 @@ func scanMain(ctx context.Context, args []string) error {
 			env.Exit(1)
 		}
 
-		// A single runner per loop to collect and emit triggers per workflow
-		// such that we avoid emitting all triggers at once.
+		// A single runner per loop to collect the spans per workflow
+		// such that we ingest them as soon as the workflow is done.
 		runner := actions.NewWorkflowRunner(spoolRootDir)
 
 		// Defer acting upon the errors until we have synced the state.
 		runSpecErr := runner.RunSpec(ctx, conn, logger, spec.Data)
-		triggersErr := triggerswriter.Write(env, logger, runDir, runner, spec.Data.Triggers)
+		ingestErr := ingestclient.Ingest(ctx, env, logger, etldRuntimeDir, runner, spec.Data.Triggers)
 
 		if err := state.DidRun(env, spec); err != nil {
 			logger.Error("state.DidRun", slog.Any("err", err))
@@ -180,8 +182,8 @@ func scanMain(ctx context.Context, args []string) error {
 			// warning already printed by runner.RunSpec
 			errv = append(errv, err)
 		}
-		if err := triggersErr; err != nil {
-			logger.Warn("triggerswriter.Write", slog.Any("err", err))
+		if err := ingestErr; err != nil {
+			logger.Warn("ingestclient.Ingest", slog.Any("err", err))
 			errv = append(errv, err)
 		}
 	}

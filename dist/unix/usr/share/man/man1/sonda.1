@@ -19,10 +19,13 @@ five minutes after the previous scan finishes.
 Each scan runs the workflows in
 .I /etc/sonda/scan/
 that are due according to their cadence.
-A long\-running
-.B sonda etl\-ptnop\-archive
-service archives the events of the spool entries created by
-workflows listing it among their triggers.
+After each workflow,
+.B sonda scan
+asks
+.BR sonda\-etld (8)
+to archive the events of the new spool entries and to update the
+metrics, depending on the pipelines that the workflow lists among
+its triggers.
 A second timer runs
 .B sonda spool\-gc
 every hour to remove old spool entries.
