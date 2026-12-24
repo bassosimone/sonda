@@ -4,6 +4,7 @@ sonda_plugins = \
 	sonda-measure-ptnop \
 	sonda-measured \
 	sonda-scan \
+	sonda-scand \
 	sonda-spool-gc \
 	sonda-spool-run
 

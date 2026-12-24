@@ -1,0 +1,88 @@
+.TH SONDA-SCAND 8 "@DATE@" "sonda @VERSION@" "System Management Commands"
+.SH NAME
+sonda\-scand \- sonda scan daemon
+.SH SYNOPSIS
+.B /usr/libexec/sonda/sonda\-scand
+.RI [ options ]
+.SH DESCRIPTION
+.B sonda\-scand
+runs the
+.B sonda
+workflows when they are due and exports the
+.B sonda
+metrics.
+The
+.B sonda\-scand.service
+unit starts it.
+It is not meant to be run by hand, except for debugging.
+.PP
+Each workflow has a cadence.
+When a workflow ends, the daemon sets its next run time by
+adding a random delay whose average depends on the cadence.
+After running the due workflows, it waits until the earliest next run.
+If it cannot run the workflows, for example because
+.BR sonda\-measured (8)
+is not running, it retries after one minute.
+.PP
+Each workflow step asks
+.BR sonda\-measured (8)
+to run a measurement and stores the results in the spool.
+After each workflow, the daemon asks
+.BR sonda\-etld (8)
+to ingest the new spool entries into the workflow pipelines.
+.PP
+The daemon serves Prometheus metrics at
+.I http://127.0.0.1:9774/metrics
+by default.
+At each request, it fetches the ptnop metrics from
+.BR sonda\-etld (8)
+and merges them with the resource usage of the
+.B \%system\-sonda.slice
+cgroup.
+It rejects requests whose Host header does not name the
+loopback interface.
+.PP
+For the options, run:
+.PP
+.RS 4
+.B /usr/libexec/sonda/sonda\-scand \-\-help
+.RE
+.SH FILES
+.TP
+.I /etc/sonda/scan/*.yml
+Workflows that the
+.B sonda\-scand.service
+unit passes to the daemon.
+.TP
+.I /run/sonda/etld/
+Runtime directory of
+.BR sonda\-etld (8)
+containing the ingest and metrics sockets.
+.TP
+.I /run/sonda/measured/ptnop.sock
+Socket of the
+.BR sonda\-measured (8)
+ptnop service.
+.TP
+.I /sys/fs/cgroup/system.slice/system\-sonda.slice/
+Cgroup v2 directory from which the daemon reads the resource usage.
+.TP
+.I /var/lib/sonda/scan/sched.json
+Scheduler state recording when each workflow last ran and
+when it is next due.
+The daemon reads it before running the due workflows, and
+writes it before and after each workflow.
+.TP
+.I /var/spool/sonda/
+Spool in which the daemon stores the measurement results.
+.SH SEE ALSO
+.BR sonda (1),
+.BR sonda\-etld (8),
+.BR sonda\-measured (8),
+.BR systemd.exec (5)
+.SH AUTHOR
+Simone Basso <bassosimone@gmail.com>
+.SH LICENSE
+GPL\-3.0\-or\-later. See
+.I /usr/share/common-licenses/GPL-3
+for the full text.
