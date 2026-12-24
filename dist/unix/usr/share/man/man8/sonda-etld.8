@@ -1,0 +1,75 @@
+.TH SONDA-ETLD 8 "@DATE@" "sonda @VERSION@" "System Management Commands"
+.SH NAME
+sonda\-etld \- sonda ETL daemon
+.SH SYNOPSIS
+.B /usr/libexec/sonda/sonda\-etld
+.RI [ options ]
+.SH DESCRIPTION
+.B sonda\-etld
+processes the measurements that other
+.B sonda
+components store in the spool.
+The
+.B sonda\-etld.service
+unit starts it.
+It is not meant to be run by hand, except for debugging.
+.PP
+It serves each service on its own Unix socket
+inside the runtime directory.
+Each request to the ingest socket names a pipeline and a span
+of the spool.
+The pipelines are:
+.TP
+.B etl\-ptnop\-archive
+Appends the ptnop events of the span to the daily archive file.
+At startup and then every hour, it compresses the days to which no span can be appended
+anymore, and removes the days older than the retention period.
+.TP
+.B etl\-ptnop\-prom
+Updates the Prometheus metrics with the ptnop events of the span.
+The metrics socket returns them in the Prometheus text format.
+.PP
+For the options, run:
+.PP
+.RS 4
+.B /usr/libexec/sonda/sonda\-etld \-\-help
+.RE
+.SH FILES
+.TP
+.I /etc/sonda/config.toml
+Configuration file.
+The
+.B archive.ptnop.max\-days
+setting is the retention period of the daily archive files.
+.TP
+.I /run/sonda/etld/ptnop/
+Runtime directory containing the ptnop sockets, created by systemd when
+the unit starts and removed when it stops.
+.TP
+.I /run/sonda/etld/ptnop/ingest.sock
+Socket accepting ptnop ingest requests.
+Members of the
+.B _sonda
+group can connect to it.
+.TP
+.I /run/sonda/etld/ptnop/metrics.sock
+Socket accepting Prometheus metrics requests.
+Members of the
+.B _sonda
+group can connect to it.
+.TP
+.I /var/lib/sonda/archive/ptnop/
+Directory containing the daily archive files.
+.TP
+.I /var/spool/sonda/ptnop/
+Spool directory from which the pipelines read the spans.
+.SH SEE ALSO
+.BR sonda (1),
+.BR sonda\-measured (8),
+.BR systemd.exec (5)
+.SH AUTHOR
+Simone Basso <bassosimone@gmail.com>
+.SH LICENSE
+GPL\-3.0\-or\-later. See
+.I /usr/share/common-licenses/GPL-3
+for the full text.
