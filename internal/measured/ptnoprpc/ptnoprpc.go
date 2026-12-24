@@ -197,7 +197,7 @@ type Handler interface {
 //
 // Construct using [NewUnixRPCHandler].
 type UnixRPCHandler struct {
-	// Handler is the children [Handler] to use.
+	// Handler is the child [Handler] to use.
 	Handler Handler
 }
 
