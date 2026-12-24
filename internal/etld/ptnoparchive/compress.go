@@ -18,14 +18,14 @@ import (
 // compressDailySuffix is the suffix of the uncompressed daily files.
 const compressDailySuffix = "T000000Z.jsonl"
 
-// CompressClosedDays compresses the daily files no run can append to anymore.
+// compressClosedDays compresses the daily files no run can append to anymore.
 //
 // A day is closed when its end is not after the cutoff, which is now minus
 // the configured maxAge: since [*Pipeline.Ingest] skips spans older than
 // maxAge, no span can belong to such a day anymore.
 //
 // Returns the joined errors of the files we could not compress.
-func (p *Pipeline) CompressClosedDays() error {
+func (p *Pipeline) compressClosedDays() error {
 	cutoff := time.Now().Add(-p.maxAge)
 	dentries, err := p.env.ReadDir(p.dir)
 	if err != nil {

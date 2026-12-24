@@ -33,11 +33,11 @@ type Pipeline struct {
 // NewPipeline creates a [*Pipeline] reading spans from the spoolDir spool root
 // (e.g., `/var/spool/sonda`) and archiving into dir (e.g., `/var/lib/sonda/archive/ptnop`).
 //
-// The pipeline skips the spans older than maxAge (see [*Pipeline.CompressClosedDays]) and
-// removes the daily files older than maxDays (see [*Pipeline.ExpireOldDays]).
+// The pipeline skips the spans older than maxAge (see [*Pipeline.Ingest]) and
+// removes the daily files older than maxDays (see [*Pipeline.Maintain]).
 //
-// Returns an error if maxDays is negative, if maxDays and maxAge are not
-// compatible (see [checkRetention]), or if [spoolfs.NewRootDir] fails.
+// Returns an error if maxDays is negative, if maxDays is positive and maxAge
+// exceeds maxDays days, or if [spoolfs.NewRootDir] fails.
 func NewPipeline(env *testable.Environ, logger *slog.Logger,
 	spoolDir, dir string, maxAge time.Duration, maxDays int) (*Pipeline, error) {
 	if err := checkRetention(maxAge, maxDays); err != nil {
@@ -63,7 +63,7 @@ func NewPipeline(env *testable.Environ, logger *slog.Logger,
 // with maxAge. Zero maxDays means that we never remove the daily files.
 //
 // The two are compatible when maxAge does not exceed maxDays days. Otherwise, a
-// span could belong to a day that [*Pipeline.ExpireOldDays] has already removed:
+// span could belong to a day that [*Pipeline.Maintain] has already removed:
 // [*Pipeline.Ingest] would recreate the daily file and the next expiration would
 // remove it again, wasting the work.
 func checkRetention(maxAge time.Duration, maxDays int) error {

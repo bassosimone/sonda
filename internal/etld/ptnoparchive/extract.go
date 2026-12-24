@@ -36,7 +36,7 @@ func (p *Pipeline) Ingest(spanID string) error {
 		return fmt.Errorf("spool.OpenSpanDir: %w", err)
 	}
 
-	// Skip old spans: [*Pipeline.CompressClosedDays] assumes we do.
+	// Skip old spans: [*Pipeline.Maintain] assumes we do.
 	if spanDir.Created().Before(time.Now().Add(-p.maxAge)) {
 		p.logger.Warn("skip old span", slog.String("spanID", spanID))
 		return nil

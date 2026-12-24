@@ -136,11 +136,8 @@ func realMain(ctx context.Context, args []string) error {
 			return nil
 		},
 		func(time.Time) error {
-			// Compress the days no span can be appended to anymore.
-			_ = pipeline.CompressClosedDays()
-
-			// Remove the days older than the retention period.
-			_ = pipeline.ExpireOldDays()
+			// Compress the closed days and remove the old days.
+			_ = pipeline.Maintain()
 			return nil
 		})
 	return nil
