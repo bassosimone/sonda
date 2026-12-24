@@ -4,19 +4,36 @@ package ptnoparchive
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
 	"github.com/bassosimone/sonda/internal/spool"
 )
 
-// Ingest extracts the `spanDir` stdout into the daily file of the pipeline directory.
+// Ingest extracts the stdout of the span with the given ID into the daily
+// file of the pipeline directory.
+//
+// It skips the spans older than the configured maxAge, logging a warning.
 //
 // Returns the number of lines written and/or an error.
-func (p *Pipeline) Ingest(spanDir spool.SpanDir) (int64, error) {
+func (p *Pipeline) Ingest(spanID string) (int64, error) {
+	// Open the span directory.
+	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
+	if err != nil {
+		return 0, fmt.Errorf("spool.OpenSpanDir: %w", err)
+	}
+
+	// Skip old spans: [*Pipeline.CompressClosedDays] assumes we do.
+	if spanDir.Created().Before(time.Now().Add(-p.maxAge)) {
+		p.logger.Warn("skip old span", slog.String("spanID", spanID))
+		return 0, nil
+	}
+
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {

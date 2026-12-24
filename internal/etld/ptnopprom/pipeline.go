@@ -6,6 +6,7 @@ package ptnopprom
 import (
 	"log/slog"
 
+	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
@@ -13,11 +14,13 @@ import (
 //
 // Construct using [NewPipeline].
 type Pipeline struct {
-	logger  *slog.Logger
-	metrics *metricsSet
+	logger   *slog.Logger
+	metrics  *metricsSet
+	spoolDir spool.RootDir
 }
 
-// NewPipeline creates a [*Pipeline] whose metrics are registered into reg.
-func NewPipeline(reg prometheus.Registerer, logger *slog.Logger) *Pipeline {
-	return &Pipeline{logger: logger, metrics: newMetricsSet(reg)}
+// NewPipeline creates a [*Pipeline] reading spans from spoolDir and whose
+// metrics are registered into reg.
+func NewPipeline(reg prometheus.Registerer, logger *slog.Logger, spoolDir spool.RootDir) *Pipeline {
+	return &Pipeline{logger: logger, metrics: newMetricsSet(reg), spoolDir: spoolDir}
 }

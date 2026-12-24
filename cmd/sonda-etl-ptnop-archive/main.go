@@ -120,13 +120,13 @@ func realMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the archive pipeline.
-	pipeline := ptnoparchive.NewPipeline(env, logger, ptnopArchiveDir)
+	pipeline := ptnoparchive.NewPipeline(env, logger, spoolRootDir, ptnopArchiveDir, maxSpanAge)
 
 	// Loop processing the triggers.
 	loop.Run(
 		ctx,
 		func(spanDir spool.SpanDir) error {
-			numWritten, err := pipeline.Ingest(spanDir)
+			numWritten, err := pipeline.Ingest(spanDir.ID())
 			if err != nil {
 				return fmt.Errorf("pipeline.Ingest: %s: %w", spanDir.ID(), err)
 			}
@@ -137,9 +137,9 @@ func realMain(ctx context.Context, args []string) error {
 			)
 			return nil
 		},
-		func(cutoff time.Time) error {
+		func(time.Time) error {
 			// Compress the days no span can be appended to anymore.
-			_ = pipeline.CompressClosedDays(cutoff)
+			_ = pipeline.CompressClosedDays()
 
 			// Remove the days older than the retention period.
 			if maxDays > 0 {

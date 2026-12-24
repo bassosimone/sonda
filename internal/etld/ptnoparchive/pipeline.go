@@ -5,7 +5,9 @@ package ptnoparchive
 
 import (
 	"log/slog"
+	"time"
 
+	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 )
 
@@ -13,12 +15,18 @@ import (
 //
 // Construct using [NewPipeline].
 type Pipeline struct {
-	dir    string
-	env    *testable.Environ
-	logger *slog.Logger
+	dir      string
+	env      *testable.Environ
+	logger   *slog.Logger
+	maxAge   time.Duration
+	spoolDir spool.RootDir
 }
 
-// NewPipeline creates a [*Pipeline] archiving into dir (e.g., `/var/lib/sonda/archive/ptnop`).
-func NewPipeline(env *testable.Environ, logger *slog.Logger, dir string) *Pipeline {
-	return &Pipeline{dir: dir, env: env, logger: logger}
+// NewPipeline creates a [*Pipeline] reading spans from spoolDir and archiving
+// into dir (e.g., `/var/lib/sonda/archive/ptnop`).
+//
+// The pipeline skips the spans older than maxAge (see [*Pipeline.CompressClosedDays]).
+func NewPipeline(env *testable.Environ, logger *slog.Logger,
+	spoolDir spool.RootDir, dir string, maxAge time.Duration) *Pipeline {
+	return &Pipeline{dir: dir, env: env, logger: logger, maxAge: maxAge, spoolDir: spoolDir}
 }

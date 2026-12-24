@@ -134,7 +134,7 @@ func realMain(ctx context.Context, args []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reg := prometheus.NewRegistry()
-	pipeline := ptnopprom.NewPipeline(reg, logger)
+	pipeline := ptnopprom.NewPipeline(reg, logger, spoolRootDir)
 	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
 	wg := &sync.WaitGroup{}
 	wg.Go(func() {
@@ -142,7 +142,7 @@ func realMain(ctx context.Context, args []string) error {
 		loop.Run(
 			ctx,
 			func(spanDir spool.SpanDir) error {
-				numProcessed, err := pipeline.Ingest(spanDir)
+				numProcessed, err := pipeline.Ingest(spanDir.ID())
 				if err != nil {
 					return fmt.Errorf("pipeline.Ingest: %s: %w", spanDir.ID(), err)
 				}

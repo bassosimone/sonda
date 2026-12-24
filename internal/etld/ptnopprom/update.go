@@ -4,6 +4,7 @@ package ptnopprom
 
 import (
 	"bufio"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -133,10 +134,16 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 	}
 }
 
-// Ingest updates Prometheus metrics based on the spanDir content.
+// Ingest updates Prometheus metrics based on the content of the span with the given ID.
 //
 // Returns the number of processed events and/or an error.
-func (p *Pipeline) Ingest(spanDir spool.SpanDir) (int64, error) {
+func (p *Pipeline) Ingest(spanID string) (int64, error) {
+	// Open the span directory.
+	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
+	if err != nil {
+		return 0, fmt.Errorf("spool.OpenSpanDir: %w", err)
+	}
+
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {
