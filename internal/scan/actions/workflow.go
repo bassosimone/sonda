@@ -332,7 +332,7 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 	r.mu.Lock()
 	r.spans = append(r.spans, cs)
 	r.mu.Unlock()
-	logger.Debug("registeredTriggerFor")
+	logger.Debug("registeredSpanForIngestion")
 
 	output := &runPtnopResult{
 		ExitCode: resp.ExitCode,

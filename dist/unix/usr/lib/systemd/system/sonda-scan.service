@@ -20,13 +20,7 @@ ExecStart=/usr/libexec/sonda/sonda-scan \
 	--workflow-file=/etc/sonda/scan/https_page.yml \
 	--workflow-file=/etc/sonda/scan/https_speed.yml
 
-# Important: *must* have access to the whole of `/run/sonda` otherwise it
-# cannot perform triggers hard linking for ETL services.
-#
-# Likewise, *must* have access to the whole of `/var/spool/sonda`, since
-# it writes the spool, and rename(2) fails with EXDEV across mount points.
-ReadWritePaths=/run/sonda /var/lib/sonda/scan /var/spool/sonda
-
+ReadWritePaths=/var/lib/sonda/scan /var/spool/sonda
 User=_sonda
 Group=_sonda
 

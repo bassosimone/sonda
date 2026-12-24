@@ -11,7 +11,6 @@ require (
 	github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877
 	github.com/bassosimone/vclip v0.0.0-20261113081147-52846deedfc8
 	github.com/bassosimone/vflag v0.0.0-20261113075946-01007884c6cc
-	github.com/fsnotify/fsnotify v1.10.1
 	github.com/goccy/go-yaml v1.19.2
 	github.com/google/uuid v1.6.0
 	github.com/klauspost/compress v1.21.0
