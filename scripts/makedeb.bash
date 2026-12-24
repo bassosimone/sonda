@@ -35,10 +35,6 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sonda"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda-etl-ptnop-prom" ./cmd/sonda-etl-ptnop-prom
-chmod 755 "$stage/usr/libexec/sonda/sonda-etl-ptnop-prom"
-
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-etld" ./cmd/sonda-etld
 chmod 755 "$stage/usr/libexec/sonda/sonda-etld"
 

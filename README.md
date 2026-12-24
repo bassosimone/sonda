@@ -55,8 +55,6 @@ sonda measure-ptnop --help  # measurement-specific help
 
 ## Subcommands
 
-- `etl-ptnop-prom` — export the ptnop metrics of `sonda-etld` and the slice resource usage to Prometheus.
-
 - `measure-ptnop` — run a measurement pipeline using the ptnop engine.
 
 - `spool` — manage the measurement spool directory.

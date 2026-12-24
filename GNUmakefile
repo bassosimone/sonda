@@ -1,5 +1,4 @@
 sonda_plugins = \
-	sonda-etl-ptnop-prom \
 	sonda-etld \
 	sonda-measure-ptnop \
 	sonda-measured \
