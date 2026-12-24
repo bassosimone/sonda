@@ -136,18 +136,18 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 
 // Ingest updates Prometheus metrics based on the content of the span with the given ID.
 //
-// Returns the number of processed events and/or an error.
-func (p *Pipeline) Ingest(spanID string) (int64, error) {
+// On success, it logs the number of processed events.
+func (p *Pipeline) Ingest(spanID string) error {
 	// Open the span directory.
 	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
 	if err != nil {
-		return 0, fmt.Errorf("spool.OpenSpanDir: %w", err)
+		return fmt.Errorf("spool.OpenSpanDir: %w", err)
 	}
 
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer source.Close()
 
@@ -185,12 +185,17 @@ func (p *Pipeline) Ingest(spanID string) (int64, error) {
 
 	// Bail if we could not read the whole file.
 	if err := scanner.Err(); err != nil {
-		return numProcessed, err
+		return err
 	}
 
 	// Update Prometheus metrics and return.
 	if numProcessed > 0 {
 		p.metrics.Observe(unified)
 	}
-	return numProcessed, nil
+	p.logger.Info(
+		"Ingest",
+		slog.Int64("numEventsProcessed", numProcessed),
+		slog.String("spanId", spanID),
+	)
+	return nil
 }

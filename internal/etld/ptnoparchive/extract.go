@@ -20,24 +20,24 @@ import (
 //
 // It skips the spans older than the configured maxAge, logging a warning.
 //
-// Returns the number of lines written and/or an error.
-func (p *Pipeline) Ingest(spanID string) (int64, error) {
+// On success, it logs the number of lines written.
+func (p *Pipeline) Ingest(spanID string) error {
 	// Open the span directory.
 	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
 	if err != nil {
-		return 0, fmt.Errorf("spool.OpenSpanDir: %w", err)
+		return fmt.Errorf("spool.OpenSpanDir: %w", err)
 	}
 
 	// Skip old spans: [*Pipeline.CompressClosedDays] assumes we do.
 	if spanDir.Created().Before(time.Now().Add(-p.maxAge)) {
 		p.logger.Warn("skip old span", slog.String("spanID", spanID))
-		return 0, nil
+		return nil
 	}
 
 	// Open the source entity: `stdout.txt` inside the current span.
 	source, err := spanDir.OpenEntity("stdout.txt")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer source.Close()
 
@@ -46,18 +46,26 @@ func (p *Pipeline) Ingest(spanID string) (int64, error) {
 	outputPath := filepath.Join(p.dir, dateOnlyTimestampUTC+".jsonl")
 	dest, err := p.env.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0640)
 	if err != nil {
-		return 0, err
+		return err
 	}
 
 	// Extract the data.
 	numWritten, err := extractSpanLoop(dest, p.logger, source, spanDir)
 	if err != nil {
 		dest.Close()
-		return numWritten, err
+		return err
 	}
 
 	// Make sure we close the output file.
-	return numWritten, dest.Close()
+	if err := dest.Close(); err != nil {
+		return err
+	}
+	p.logger.Info(
+		"Ingest",
+		slog.Int64("numEventsWritten", numWritten),
+		slog.String("spanId", spanID),
+	)
+	return nil
 }
 
 // extractMaxLineSize is the maximum accepted line size.

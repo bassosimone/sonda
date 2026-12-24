@@ -146,15 +146,9 @@ func realMain(ctx context.Context, args []string) error {
 		loop.Run(
 			ctx,
 			func(spanDir spool.SpanDir) error {
-				numProcessed, err := pipeline.Ingest(spanDir.ID())
-				if err != nil {
+				if err := pipeline.Ingest(spanDir.ID()); err != nil {
 					return fmt.Errorf("pipeline.Ingest: %s: %w", spanDir.ID(), err)
 				}
-				logger.Info(
-					"pipeline.Ingest",
-					slog.Int64("numEventsProcessed", numProcessed),
-					slog.String("spanId", spanDir.ID()),
-				)
 				return nil
 			},
 			func(cutoff time.Time) error {

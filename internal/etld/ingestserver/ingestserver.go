@@ -19,7 +19,7 @@ type Pipeline interface {
 	// Ingest ingests the given spanID and returns the result.
 	//
 	// This method must be concurrency safe.
-	Ingest(spanID string) (int64, error)
+	Ingest(spanID string) error
 }
 
 // Handler handles requests for ingesting a data type.
@@ -49,6 +49,5 @@ func (h *Handler) Handle(ctx context.Context, req *ingestrpc.Request) error {
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrNoSuchPipeline, req.Pipeline)
 	}
-	_, err := p.Ingest(req.SpanID)
-	return err
+	return p.Ingest(req.SpanID)
 }
