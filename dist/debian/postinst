@@ -38,6 +38,15 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
     done
 fi
 
+# Remove the enable symlinks and the helper state of the units that
+# this version no longer ships, which would otherwise remain until purge.
+#
+# Adapted from autoscripts/postrm-systemd.
+if [ "$1" = "configure" ]; then
+    deb-systemd-helper purge 'sonda-etl-ptnop-archive.service' \
+		'sonda-etl-ptnop-qoe.timer' 'sonda-serve-ptnop.service' >/dev/null || true
+fi
+
 # Reload systemd and start the socket and the timers, but only when systemd is
 # running (not in a chroot) and respecting policy-rc.d.
 #
@@ -49,7 +58,8 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
         # while systemd still knows about them. In particular, the old
         # sonda-etl-ptnop-archive must not maintain the archive
         # directory concurrently with sonda-etld.
-        deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' >/dev/null || true
+        deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' \
+			'sonda-serve-ptnop.service' >/dev/null || true
 
         systemctl --system daemon-reload >/dev/null || true
         deb-systemd-invoke start 'sonda-scan.timer' 'sonda-spool-gc.timer' >/dev/null || true
