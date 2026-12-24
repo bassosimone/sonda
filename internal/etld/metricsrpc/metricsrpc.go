@@ -4,7 +4,7 @@
 //
 // Each request asks the server for its Prometheus metrics. The server sends
 // them as the [unixrpc] "body", using the Prometheus text format. The socket
-// path selects the data type (e.g., `/run/sonda/etld/ptnop/metrics.sock`).
+// path selects the data type (e.g., `/run/sonda/etld/ptnop-metrics.sock`).
 package metricsrpc
 
 import (

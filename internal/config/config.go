@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 )
 
@@ -39,16 +40,33 @@ const MeasuredRuntimeDir = "/run/sonda/measured"
 // MeasuredPtnopSocketName is the ptnop socket name inside [MeasuredRuntimeDir].
 const MeasuredPtnopSocketName = "ptnop.sock"
 
-// EtldPtnopRuntimeDir is the `sonda-etld` runtime directory for ptnop data.
+// EtldRuntimeDir is the `sonda-etld` runtime directory.
 //
 // Not configurable: it must match the value in `sonda-etld.service`.
-const EtldPtnopRuntimeDir = "/run/sonda/etld/ptnop"
+const EtldRuntimeDir = "/run/sonda/etld"
 
-// EtldIngestSocketName is the ingest socket name inside [EtldPtnopRuntimeDir].
-const EtldIngestSocketName = "ingest.sock"
+// EtldIngestSocketPath returns the path of the dataType ingest socket inside
+// runtimeDir (e.g., `/run/sonda/etld/ptnop-ingest.sock`).
+//
+// Returns an error if dataType does not match [spool.NamePattern], which
+// prevents dataType from selecting a path outside runtimeDir.
+func EtldIngestSocketPath(runtimeDir, dataType string) (string, error) {
+	return etldSocketPath(runtimeDir, dataType, "ingest")
+}
 
-// EtldMetricsSocketName is the metrics socket name inside [EtldPtnopRuntimeDir].
-const EtldMetricsSocketName = "metrics.sock"
+// EtldMetricsSocketPath is like [EtldIngestSocketPath] for the metrics socket
+// (e.g., `/run/sonda/etld/ptnop-metrics.sock`).
+func EtldMetricsSocketPath(runtimeDir, dataType string) (string, error) {
+	return etldSocketPath(runtimeDir, dataType, "metrics")
+}
+
+// etldSocketPath returns `$runtimeDir/$dataType-$service.sock` after validating dataType.
+func etldSocketPath(runtimeDir, dataType, service string) (string, error) {
+	if err := spool.ValidateName(dataType); err != nil {
+		return "", err
+	}
+	return filepath.Join(runtimeDir, dataType+"-"+service+".sock"), nil
+}
 
 // ArchiveDir is the top-level archive directory.
 //

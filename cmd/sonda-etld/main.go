@@ -40,7 +40,7 @@ func mainMain(ctx context.Context, args []string) error {
 		maxConns   = int64(unixrpc.DefaultMaxConns)
 		maxDays    = presets.Archive.Ptnop.MaxDays
 		maxSpanAge = 24 * time.Hour
-		runtimeDir = config.EtldPtnopRuntimeDir
+		runtimeDir = config.EtldRuntimeDir
 		spoolDir   = config.SpoolDir
 	)
 
@@ -54,7 +54,8 @@ func mainMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(
-		"Sonda ETL daemon. Serve ptnop ingest and metrics requests on Unix sockets in the `--runtime-dir`.",
+		"Sonda ETL daemon. Serve ptnop ingest and metrics requests on Unix sockets in the `--runtime-dir`",
+		"(i.e., `$runtimeDir/ptnop-ingest.sock` and `$runtimeDir/ptnop-metrics.sock`).",
 		"Read the ptnop data from `$spoolDir/ptnop`.",
 		"Archive the ptnop data to `$archiveDir/ptnop`.",
 	)
@@ -129,8 +130,20 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
+	// Compute the socket paths.
+	ingestSocket, err := config.EtldIngestSocketPath(runtimeDir, "ptnop")
+	if err != nil {
+		logger.Error("config.EtldIngestSocketPath", slog.Any("err", err))
+		env.Exit(1)
+	}
+	metricsSocket, err := config.EtldMetricsSocketPath(runtimeDir, "ptnop")
+	if err != nil {
+		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
+		env.Exit(1)
+	}
+
 	// Create the ingest listening socket.
-	ingestServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, config.EtldIngestSocketName))
+	ingestServer, err := unixrpc.ListenUnix(ctx, env, ingestSocket)
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)
@@ -139,7 +152,7 @@ func mainMain(ctx context.Context, args []string) error {
 	ingestServer.MaxConns = int(maxConns)
 
 	// Create the metrics listening socket.
-	metricsServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, config.EtldMetricsSocketName))
+	metricsServer, err := unixrpc.ListenUnix(ctx, env, metricsSocket)
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)

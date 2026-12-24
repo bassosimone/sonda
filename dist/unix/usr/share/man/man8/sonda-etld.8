@@ -42,17 +42,17 @@ The
 .B archive.ptnop.max\-days
 setting is the retention period of the daily archive files.
 .TP
-.I /run/sonda/etld/ptnop/
-Runtime directory containing the ptnop sockets, created by systemd when
+.I /run/sonda/etld/
+Runtime directory containing the sockets, created by systemd when
 the unit starts and removed when it stops.
 .TP
-.I /run/sonda/etld/ptnop/ingest.sock
+.I /run/sonda/etld/ptnop\-ingest.sock
 Socket accepting ptnop ingest requests.
 Members of the
 .B _sonda
 group can connect to it.
 .TP
-.I /run/sonda/etld/ptnop/metrics.sock
+.I /run/sonda/etld/ptnop\-metrics.sock
 Socket accepting Prometheus metrics requests.
 Members of the
 .B _sonda

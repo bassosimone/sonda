@@ -11,11 +11,11 @@ User=_sonda
 Group=_sonda
 UMask=0007
 Environment=SONDA_ETC_PATH=/etc/sonda
-RuntimeDirectory=sonda/etld/ptnop
+RuntimeDirectory=sonda/etld
 RuntimeDirectoryMode=0750
 ExecStart=/usr/libexec/sonda/sonda-etld \
 	--archive-dir=/var/lib/sonda/archive \
-	--runtime-dir=/run/sonda/etld/ptnop \
+	--runtime-dir=/run/sonda/etld \
 	--spool-dir=/var/spool/sonda
 
 # Keep the ETL from competing with the measurements for CPU and I/O.

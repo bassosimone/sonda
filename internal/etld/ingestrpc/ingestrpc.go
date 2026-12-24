@@ -4,7 +4,7 @@
 //
 // Each request asks a pipeline to ingest a span, and the client waits for the
 // pipeline to finish. The socket path selects the data type (e.g.,
-// `/run/sonda/etld/ptnop/ingest.sock`), and the request selects the pipeline.
+// `/run/sonda/etld/ptnop-ingest.sock`), and the request selects the pipeline.
 package ingestrpc
 
 import (
