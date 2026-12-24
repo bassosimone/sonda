@@ -70,7 +70,7 @@ func etldSocketPath(runtimeDir, dataType, service string) (string, error) {
 
 // ArchiveDir is the top-level archive directory.
 //
-// Not configurable: `tmpfiles.d` creates it and `sonda-etl-ptnop-archive.service`
+// Not configurable: `tmpfiles.d` creates it and `sonda-etld.service`
 // lists it in `ReadWritePaths=`. To relocate it, use a bind mount or a symlink.
 const ArchiveDir = "/var/lib/sonda/archive"
 
@@ -119,7 +119,7 @@ type Archive struct {
 	Ptnop ArchivePtnop `toml:"ptnop"`
 }
 
-// ArchivePtnop contains `sonda-etl-ptnop-archive` settings.
+// ArchivePtnop contains the `sonda-etld` settings for the ptnop archive.
 type ArchivePtnop struct {
 	// MaxDays is the number of days to keep. Zero means forever.
 	MaxDays int `toml:"max-days"`

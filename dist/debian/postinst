@@ -23,9 +23,8 @@ esac
 # Adapted from autoscripts/postinst-systemd-enable, dropping the
 # transitional unmask line to be removed after trixie+1.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
-    for unit in 'sonda-etl-ptnop-archive.service' 'sonda-etl-ptnop-prom.service' \
-		'sonda-etld.service' 'sonda-measured.service' 'sonda-scan.timer' \
-		'sonda-spool-gc.timer'; do
+    for unit in 'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
+		'sonda-measured.service' 'sonda-scan.timer' 'sonda-spool-gc.timer'; do
         # was-enabled defaults to true, so new installations run enable.
         if deb-systemd-helper --quiet was-enabled "$unit"; then
             # Enables the unit on first installation, creates new
@@ -45,10 +44,16 @@ fi
 # Adapted from autoscripts/postinst-systemd-start.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
     if [ -z "$DPKG_ROOT" ] && [ -d /run/systemd/system ]; then
+        # Stop the units that this version no longer ships, since prerm
+        # stops units only on remove. We do this before daemon-reload,
+        # while systemd still knows about them. In particular, the old
+        # sonda-etl-ptnop-archive must not maintain the archive
+        # directory concurrently with sonda-etld.
+        deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' >/dev/null || true
+
         systemctl --system daemon-reload >/dev/null || true
         deb-systemd-invoke start 'sonda-scan.timer' 'sonda-spool-gc.timer' >/dev/null || true
-        deb-systemd-invoke restart 'sonda-etl-ptnop-archive.service' \
-			'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
+        deb-systemd-invoke restart 'sonda-etl-ptnop-prom.service' 'sonda-etld.service' \
 			'sonda-measured.service' >/dev/null || true
     fi
 fi

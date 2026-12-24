@@ -35,10 +35,6 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sonda"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda-etl-ptnop-archive" ./cmd/sonda-etl-ptnop-archive
-chmod 755 "$stage/usr/libexec/sonda/sonda-etl-ptnop-archive"
-
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-etl-ptnop-prom" ./cmd/sonda-etl-ptnop-prom
 chmod 755 "$stage/usr/libexec/sonda/sonda-etl-ptnop-prom"
 
@@ -86,7 +82,6 @@ chmod 644 "$stage/usr/share/man/man8/sonda-measured.8.gz"
 
 # Install systemd units.
 install -d "$stage/usr/lib/systemd/system"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-etl-ptnop-archive.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-etl-ptnop-prom.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-etld.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/unix/usr/lib/systemd/system/sonda-measured.service "$stage/usr/lib/systemd/system/"

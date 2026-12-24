@@ -55,7 +55,7 @@ type Loop struct {
 // trigger file would be removed anyway).
 //
 // runDir is the directory containing triggers (e.g.
-// `/run/sonda/etl-ptnop-archive`).
+// `/run/sonda/etl-ptnop-prom`).
 //
 // spoolDir is the base spool directory (e.g. `/var/spool/sonda`).
 func NewLoop(

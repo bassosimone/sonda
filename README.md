@@ -55,8 +55,6 @@ sonda scan --help         # scan-specific help
 
 ## Subcommands
 
-- `etl-ptnop-archive` — archive ptnop events into daily zstd-compressed JSONL files.
-
 - `etl-ptnop-prom` — export ptnop spans as Prometheus metrics.
 
 - `measure-ptnop` — run a measurement pipeline using the ptnop engine.
