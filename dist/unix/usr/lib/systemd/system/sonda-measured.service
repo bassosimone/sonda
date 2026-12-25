@@ -5,12 +5,15 @@ Description=Sonda network measurement daemon
 
 [Service]
 Slice=system-sonda.slice
+Type=exec
+Restart=on-failure
 User=_sonda
 Group=_sonda
 UMask=0007
-Restart=on-failure
 RuntimeDirectory=sonda/measured
 RuntimeDirectoryMode=0750
+Environment=SONDA_ETC_PATH=/etc/sonda
+WorkingDirectory=/
 ExecStart=/usr/libexec/sonda/sonda-measured \
 	--runtime-dir=/run/sonda/measured
 
