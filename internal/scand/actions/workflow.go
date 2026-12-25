@@ -105,13 +105,13 @@ type WorkflowRunner struct {
 	actions      map[string]actionConstructor
 	mu           sync.Mutex
 	spans        []ingestclient.CreatedSpan
-	spoolRootDir spool.RootDir
+	spoolRootDir *spool.RootDir
 	tagm         map[string]string
 	v6sup        *bool
 }
 
 // NewWorkflowRunner constructs a [*WorkflowRunner] instance.
-func NewWorkflowRunner(rootDir spool.RootDir) *WorkflowRunner {
+func NewWorkflowRunner(rootDir *spool.RootDir) *WorkflowRunner {
 	return &WorkflowRunner{
 		actions: map[string]actionConstructor{
 			"https":          newHTTPSAction,
@@ -245,7 +245,7 @@ type WorkflowPtnopConn interface {
 // runPtnopResult is the result returned by [*WorkflowRunner.runPtnop].
 type runPtnopResult struct {
 	ExitCode int
-	SpanDir  spool.SpanDir
+	SpanDir  *spool.SpanDir
 }
 
 // runPtnop runs a submeasurement using ptnop, writes its results into a new

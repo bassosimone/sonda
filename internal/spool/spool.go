@@ -50,40 +50,32 @@ type SLogger interface {
 // [RootDir.NewDataTypeDir] is a lazy operation that only validates whether
 // the given name is OK but does not otherwise modify the state (e.g. when the
 // backing store is the file system, it does not create directories).
-type RootDir interface {
-	NewDataTypeDir(dataType string) (DataTypeDir, error)
-	GarbageCollect(cutoff time.Time, logger SLogger)
+type RootDir struct {
+	env  *testable.Environ
+	path string
 }
-
-// rootDir models the root directory of the spool.
-type rootDir struct {
-	Env  *testable.Environ
-	Path string
-}
-
-var _ RootDir = &rootDir{}
 
 // NewRootDir constructs a new [RootDir] using the file system as a backing store.
 //
 // This operation is lazy: directories are created on demand. The only possible failure
 // mode is that we fail to transform the given path into an absolute path.
-func NewRootDir(env *testable.Environ, path string) (RootDir, error) {
+func NewRootDir(env *testable.Environ, path string) (*RootDir, error) {
 	path, err := env.Abs(path)
 	if err != nil {
 		return nil, err
 	}
-	root := &rootDir{Env: env, Path: path}
+	root := &RootDir{env: env, path: path}
 	return root, nil
 }
 
 // GarbageCollect implements [RootDir].
-func (d *rootDir) GarbageCollect(cutoff time.Time, logger SLogger) {
-	entries, err := d.Env.ReadDir(d.Path)
+func (d *RootDir) GarbageCollect(cutoff time.Time, logger SLogger) {
+	entries, err := d.env.ReadDir(d.path)
 	if err != nil {
 		logger.Warn(
 			"env.ReadDir",
 			slog.Any("err", err),
-			slog.String("path", d.Path),
+			slog.String("path", d.path),
 		)
 		return
 	}
@@ -94,17 +86,17 @@ func (d *rootDir) GarbageCollect(cutoff time.Time, logger SLogger) {
 				"unexpectedDirEntry",
 				slog.String("entryName", entry.Name()),
 				slog.Uint64("entryType", uint64(entry.Type())),
-				slog.String("path", d.Path),
+				slog.String("path", d.path),
 			)
 			continue // not created by us
 		}
 
-		d.gcWalkShard(cutoff, logger, filepath.Join(d.Path, entry.Name()), 3)
+		d.gcWalkShard(cutoff, logger, filepath.Join(d.path, entry.Name()), 3)
 	}
 }
 
-func (d *rootDir) gcWalkShard(cutoff time.Time, logger SLogger, path string, z int) {
-	entries, err := d.Env.ReadDir(path)
+func (d *RootDir) gcWalkShard(cutoff time.Time, logger SLogger, path string, z int) {
+	entries, err := d.env.ReadDir(path)
 	if err != nil {
 		logger.Warn(
 			"env.ReadDir",
@@ -128,14 +120,14 @@ func (d *rootDir) gcWalkShard(cutoff time.Time, logger SLogger, path string, z i
 		if z > 0 {
 			child := filepath.Join(path, entry.Name())
 			d.gcWalkShard(cutoff, logger, child, z-1)
-			_ = d.Env.Remove(child) // succeeds only if the directory is empty
+			_ = d.env.Remove(child) // succeeds only if the directory is empty
 		} else {
 			d.gcMaybeRemoveSpan(cutoff, logger, entry.Name(), path)
 		}
 	}
 }
 
-func (d *rootDir) gcMaybeRemoveSpan(cutoff time.Time, logger SLogger, name, parent string) {
+func (d *RootDir) gcMaybeRemoveSpan(cutoff time.Time, logger SLogger, name, parent string) {
 	// Make sure we gc ".tmp" entries as well by removing the optional `.tmp` suffix.
 	candidateSpanID := strings.TrimSuffix(name, ".tmp")
 	spanID, err := ParseSpanUUID(candidateSpanID)
@@ -165,7 +157,7 @@ func (d *rootDir) gcMaybeRemoveSpan(cutoff time.Time, logger SLogger, name, pare
 
 	// Recursively remove the span directory entry.
 	spanPath := filepath.Join(parent, name)
-	if err := d.Env.RemoveAll(spanPath); err != nil {
+	if err := d.env.RemoveAll(spanPath); err != nil {
 		logger.Warn(
 			"env.RemoveAll",
 			slog.Any("err", err),
@@ -194,26 +186,19 @@ func (d *rootDir) gcMaybeRemoveSpan(cutoff time.Time, logger SLogger, name, pare
 //
 // Note that [DataTypeDir.OpenSpanDir] may be a lazy operation that does not
 // check its backing store until you try to open resources.
-type DataTypeDir interface {
-	CreateTempSpanDir() (TempSpanDir, error)
-	OpenSpanDir(spanID string) (SpanDir, error)
-}
-
-type dataTypeDir struct {
+type DataTypeDir struct {
 	env  *testable.Environ
 	name string
 	path string
 }
 
-var _ DataTypeDir = &dataTypeDir{}
-
 // NewDataTypeDir implements [RootDir].
-func (d *rootDir) NewDataTypeDir(dataType string) (DataTypeDir, error) {
+func (d *RootDir) NewDataTypeDir(dataType string) (*DataTypeDir, error) {
 	if err := ValidateName(dataType); err != nil {
 		return nil, err
 	}
-	dpath := filepath.Join(d.Path, dataType)
-	return &dataTypeDir{d.Env, dataType, dpath}, nil
+	dpath := filepath.Join(d.path, dataType)
+	return &DataTypeDir{d.env, dataType, dpath}, nil
 }
 
 // TempSpanDir is a temporary span directory that allows you to obtain
@@ -231,14 +216,7 @@ func (d *rootDir) NewDataTypeDir(dataType string) (DataTypeDir, error) {
 //
 // The [TempSpanDir.Close] should be a deferred call to ensure we
 // do not leak open resources on the error paths.
-type TempSpanDir interface {
-	Close() error
-	ID() string
-	CreateEntity(name string) (io.Writer, error)
-	Publish() error
-}
-
-type tempSpanDir struct {
+type TempSpanDir struct {
 	closers     closepool.Pool
 	env         *testable.Environ
 	publishPath string
@@ -246,10 +224,8 @@ type tempSpanDir struct {
 	tmpPath     string
 }
 
-var _ TempSpanDir = &tempSpanDir{}
-
 // CreateTempSpanDir implements [DataTypeDir].
-func (d *dataTypeDir) CreateTempSpanDir() (TempSpanDir, error) {
+func (d *DataTypeDir) CreateTempSpanDir() (*TempSpanDir, error) {
 	spanID := NewSpanUUID().String()
 	publishPath := joinSpanDirPath(d.path, spanID)
 	tmpPath := joinTempSpanDirPath(d.path, spanID)
@@ -258,7 +234,7 @@ func (d *dataTypeDir) CreateTempSpanDir() (TempSpanDir, error) {
 	if err := d.env.MkdirAll(tmpPath, dirMode); err != nil {
 		return nil, err
 	}
-	tsd := &tempSpanDir{
+	tsd := &TempSpanDir{
 		closers:     closepool.Pool{},
 		env:         d.env,
 		publishPath: publishPath,
@@ -273,12 +249,12 @@ func (d *dataTypeDir) CreateTempSpanDir() (TempSpanDir, error) {
 // This method does not remove the temporary span directory. On success, it is
 // renamed to the actual span directory. On failure, it is assumed that garbage
 // collection will eventually take care of it.
-func (d *tempSpanDir) Close() error {
+func (d *TempSpanDir) Close() error {
 	return d.closers.Close()
 }
 
 // CreateEntity implements [TempSpanDir].
-func (d *tempSpanDir) CreateEntity(name string) (io.Writer, error) {
+func (d *TempSpanDir) CreateEntity(name string) (io.Writer, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
@@ -294,12 +270,12 @@ func (d *tempSpanDir) CreateEntity(name string) (io.Writer, error) {
 }
 
 // ID implements [TempSpanDir].
-func (d *tempSpanDir) ID() string {
+func (d *TempSpanDir) ID() string {
 	return d.spanID
 }
 
 // Publish implements [TempSpanDir].
-func (d *tempSpanDir) Publish() error {
+func (d *TempSpanDir) Publish() error {
 	if err := d.Close(); err != nil {
 		return err
 	}
@@ -311,29 +287,20 @@ func (d *tempSpanDir) Publish() error {
 // If [DataTypeDir.OpenSpanDir] is a lazy operation, errors caused by missing
 // state surface in [SpanDir.OpenEntity] as [fs.ErrNotExist] errors that one
 // may detect using the [errors.Is] functionality.
-type SpanDir interface {
-	Created() time.Time
-	DataType() string
-	ID() string
-	OpenEntity(name string) (io.ReadCloser, error)
-}
-
-type spanDir struct {
+type SpanDir struct {
 	env      *testable.Environ
 	dataType string
 	spanID   SpanUUID
 	path     string
 }
 
-var _ SpanDir = &spanDir{}
-
 // OpenSpanDir implements [DataTypeDir].
-func (d *dataTypeDir) OpenSpanDir(spanID string) (SpanDir, error) {
+func (d *DataTypeDir) OpenSpanDir(spanID string) (*SpanDir, error) {
 	parsed, err := ParseSpanUUID(spanID)
 	if err != nil {
 		return nil, err
 	}
-	sd := &spanDir{
+	sd := &SpanDir{
 		env:      d.env,
 		dataType: d.name,
 		path:     joinSpanDirPath(d.path, parsed.String()), // make sure we normalize the UUID
@@ -343,22 +310,22 @@ func (d *dataTypeDir) OpenSpanDir(spanID string) (SpanDir, error) {
 }
 
 // Created implements [SpanDir].
-func (d *spanDir) Created() time.Time {
+func (d *SpanDir) Created() time.Time {
 	return d.spanID.CreationTime()
 }
 
 // DataType implements [SpanDir].
-func (d *spanDir) DataType() string {
+func (d *SpanDir) DataType() string {
 	return d.dataType
 }
 
 // ID implements [SpanDir].
-func (d *spanDir) ID() string {
+func (d *SpanDir) ID() string {
 	return d.spanID.String()
 }
 
 // OpenEntity implements [SpanDir].
-func (d *spanDir) OpenEntity(name string) (io.ReadCloser, error) {
+func (d *SpanDir) OpenEntity(name string) (io.ReadCloser, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
 	}
@@ -416,7 +383,7 @@ func ValidateName(name string) error {
 }
 
 // CreateTempSpanDir is a convenience function to create a [TempSpanDir].
-func CreateTempSpanDir(rootDir RootDir, dataType string) (TempSpanDir, error) {
+func CreateTempSpanDir(rootDir *RootDir, dataType string) (*TempSpanDir, error) {
 	dataTypeDir, err := rootDir.NewDataTypeDir(dataType)
 	if err != nil {
 		return nil, err
@@ -425,7 +392,7 @@ func CreateTempSpanDir(rootDir RootDir, dataType string) (TempSpanDir, error) {
 }
 
 // OpenSpanDir is a convenience function to open a [SpanDir].
-func OpenSpanDir(rootDir RootDir, dataType, spanID string) (SpanDir, error) {
+func OpenSpanDir(rootDir *RootDir, dataType, spanID string) (*SpanDir, error) {
 	dataTypeDir, err := rootDir.NewDataTypeDir(dataType)
 	if err != nil {
 		return nil, err

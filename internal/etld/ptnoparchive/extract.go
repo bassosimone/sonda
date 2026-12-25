@@ -86,7 +86,7 @@ func extractSpanLoop(
 	dest io.Writer,
 	logger *slog.Logger,
 	sourceFp io.Reader,
-	spanDir spool.SpanDir,
+	spanDir *spool.SpanDir,
 ) (int64, error) {
 	// Create the scanner.
 	scanner := bufio.NewScanner(sourceFp)

@@ -17,7 +17,7 @@ import (
 type Pipeline struct {
 	logger   *slog.Logger
 	metrics  *metricsSet
-	spoolDir spool.RootDir
+	spoolDir *spool.RootDir
 }
 
 // NewPipeline creates a [*Pipeline] reading spans from the spoolDir spool root

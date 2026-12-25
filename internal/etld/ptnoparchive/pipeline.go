@@ -26,7 +26,7 @@ type Pipeline struct {
 	maxAge   time.Duration
 	maxDays  int
 	mu       sync.Mutex
-	spoolDir spool.RootDir
+	spoolDir *spool.RootDir
 }
 
 // NewPipeline creates a [*Pipeline] reading spans from the spoolDir spool root

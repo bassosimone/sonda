@@ -58,16 +58,16 @@ func (e DataTypeError) Error() string {
 //  2. [ReadError] if we cannot open, scan, or parse the structured logs file
 //
 //  3. [DataTypeError] if the spanDir dataType is not "ptnop".
-func ResolvedAddrsA(spanDir spool.SpanDir) ([]string, error) {
+func ResolvedAddrsA(spanDir *spool.SpanDir) ([]string, error) {
 	return resolvedAddrs(spanDir, "sondaDnsRecordsA")
 }
 
 // ResolvedAddrsAAAA is like [ResolvedAddrsA] but for AAAA addrs.
-func ResolvedAddrsAAAA(spanDir spool.SpanDir) ([]string, error) {
+func ResolvedAddrsAAAA(spanDir *spool.SpanDir) ([]string, error) {
 	return resolvedAddrs(spanDir, "sondaDnsRecordsAAAA")
 }
 
-func resolvedAddrs(spanDir spool.SpanDir, msgName string) ([]string, error) {
+func resolvedAddrs(spanDir *spool.SpanDir, msgName string) ([]string, error) {
 	if value := spanDir.DataType(); value != "ptnop" {
 		return nil, DataTypeError{value}
 	}
@@ -111,7 +111,7 @@ func resolvedAddrs(spanDir spool.SpanDir, msgName string) ([]string, error) {
 //  2. [ReadError] if we cannot open, scan, or parse the structured logs file
 //
 //  3. [DataTypeError] if the spanDir dataType is not "ptnop".
-func ReflexiveAddr(spanDir spool.SpanDir) (string, error) {
+func ReflexiveAddr(spanDir *spool.SpanDir) (string, error) {
 	if value := spanDir.DataType(); value != "ptnop" {
 		return "", DataTypeError{value}
 	}
