@@ -8,7 +8,7 @@ import (
 	"os"
 
 	"github.com/bassosimone/deferexit"
-	"github.com/bassosimone/sonda/internal/buildcfg"
+	"github.com/bassosimone/sonda/internal/common/buildcfg"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/plugins"
 	"github.com/bassosimone/sonda/internal/reexec"

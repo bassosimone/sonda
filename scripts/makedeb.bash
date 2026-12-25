@@ -28,7 +28,7 @@ install -d "$stage/usr/bin"
 install -m755 ./dist/unix/bin/sonda "$stage/usr/bin/sonda"
 
 install -d "$stage/usr/libexec/sonda"
-ldflags_buildcfg="github.com/bassosimone/sonda/internal/buildcfg"
+ldflags_buildcfg="github.com/bassosimone/sonda/internal/common/buildcfg"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda" .
