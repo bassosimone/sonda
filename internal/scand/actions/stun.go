@@ -14,7 +14,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/ptnopspool"
+	"github.com/bassosimone/sonda/internal/scand/ptnopspool"
 	"github.com/goccy/go-yaml"
 )
 

@@ -369,7 +369,7 @@ func runPipelineDNS(ctx context.Context, input *pipelineInput,
 		return logPipelineFailure(input.logger, "dnsExchange", err, 1)
 	}
 
-	// 3. Print records as expected by `./internal/ptnopspool`.
+	// 3. Print records as expected by `./internal/scand/ptnopspool`.
 	//
 	// TODO(bassosimone): we may want to support logging other response types.
 	if cnames, err := resp.RecordsCNAME(); err == nil {

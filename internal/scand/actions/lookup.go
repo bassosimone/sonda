@@ -10,7 +10,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/ptnopspool"
+	"github.com/bassosimone/sonda/internal/scand/ptnopspool"
 )
 
 // lookupHost is the internal entry point for resolving domain names.
