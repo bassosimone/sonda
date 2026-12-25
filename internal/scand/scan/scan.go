@@ -17,7 +17,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
-	"github.com/bassosimone/sonda/internal/spool"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/sonda/internal/unixrpc"
 )

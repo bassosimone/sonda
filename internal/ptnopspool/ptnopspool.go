@@ -9,7 +9,7 @@ import (
 	"fmt"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
-	"github.com/bassosimone/sonda/internal/spool"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 )
 
 // maxLineSize is large enough to contain a DoH response (max size 64 KiB) encoded in

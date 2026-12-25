@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bassosimone/sonda/internal/spool"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 )
 

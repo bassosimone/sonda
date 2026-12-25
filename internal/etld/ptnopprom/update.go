@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
-	"github.com/bassosimone/sonda/internal/spool"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 )
 
 // updateMaxLineSize is the maximum accepted line size.

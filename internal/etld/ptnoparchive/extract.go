@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
-	"github.com/bassosimone/sonda/internal/spool"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 )
 
 // Ingest extracts the stdout of the span with the given ID into the daily
