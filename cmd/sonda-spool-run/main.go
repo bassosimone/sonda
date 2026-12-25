@@ -16,9 +16,9 @@ import (
 
 	"github.com/bassosimone/closepool"
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/legacy/plugincommand"
 	"github.com/bassosimone/sonda/internal/legacy/ptnoppaths"
 	"github.com/bassosimone/vflag"
 	"github.com/google/uuid"

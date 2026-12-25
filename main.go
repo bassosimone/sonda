@@ -10,8 +10,8 @@ import (
 	"github.com/bassosimone/deferexit"
 	"github.com/bassosimone/sonda/internal/common/buildcfg"
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/plugins"
-	"github.com/bassosimone/sonda/internal/reexec"
+	"github.com/bassosimone/sonda/internal/legacy/plugins"
+	"github.com/bassosimone/sonda/internal/legacy/reexec"
 	"github.com/bassosimone/vclip"
 	"github.com/bassosimone/vflag"
 )

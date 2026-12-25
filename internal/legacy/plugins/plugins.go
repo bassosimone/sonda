@@ -34,6 +34,8 @@
 //
 // If `SONDA_TRACE_PLUGIN` is `1`, the plugin loading code will
 // log during the loading process to help debugging.
+//
+// Deprecated: new code should not use this legacy feature.
 package plugins
 
 import (
@@ -47,7 +49,7 @@ import (
 	"strings"
 
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/reexec"
+	"github.com/bassosimone/sonda/internal/legacy/reexec"
 	"github.com/bassosimone/vclip"
 )
 

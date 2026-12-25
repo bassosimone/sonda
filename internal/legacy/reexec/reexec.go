@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package reexec implements `sonda` subcommands reexecution.
+//
+// Deprecated: legacy feature. Do not use in new code.
 package reexec
 
 import (

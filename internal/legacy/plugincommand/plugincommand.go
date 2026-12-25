@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package plugincommand contains code to implement a plugin command.
+//
+// Deprecated: new code should use [github.com/bassosimone/sonda/internal/common/command] instead.
 package plugincommand
 
 import (
@@ -9,7 +11,7 @@ import (
 
 	"github.com/bassosimone/deferexit"
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/reexec"
+	"github.com/bassosimone/sonda/internal/legacy/reexec"
 	"github.com/bassosimone/vclip"
 )
 
