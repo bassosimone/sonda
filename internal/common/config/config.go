@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
 // DefaultConfigFilePath returns the default config file path.

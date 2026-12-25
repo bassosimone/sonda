@@ -16,8 +16,8 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/scand/spool"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 )
 
 // SocketPath returns the path of the dataType ingest socket inside

@@ -13,12 +13,12 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
-	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/common/config"
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/vflag"
 )
 

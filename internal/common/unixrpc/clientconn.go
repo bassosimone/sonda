@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
 // EmptyRequestBody returns an empty body to pass to [NewClientRequest].

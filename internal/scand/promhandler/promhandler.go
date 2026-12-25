@@ -14,9 +14,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
-	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	dto "github.com/prometheus/client_model/go"

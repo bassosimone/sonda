@@ -12,14 +12,14 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
-	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/common/config"
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/etld/ptnoparchive"
 	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
-	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 	"github.com/prometheus/client_golang/prometheus"
 )

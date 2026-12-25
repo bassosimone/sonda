@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/klauspost/compress/zstd"
 )
 

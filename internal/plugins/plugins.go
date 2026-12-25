@@ -43,8 +43,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/reexec"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/vclip"
 )
 

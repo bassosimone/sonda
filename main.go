@@ -9,9 +9,9 @@ import (
 
 	"github.com/bassosimone/deferexit"
 	"github.com/bassosimone/sonda/internal/buildcfg"
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/plugins"
 	"github.com/bassosimone/sonda/internal/reexec"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/vclip"
 	"github.com/bassosimone/vflag"
 )

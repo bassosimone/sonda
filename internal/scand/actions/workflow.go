@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/spool"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
 )

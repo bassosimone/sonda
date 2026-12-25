@@ -6,8 +6,8 @@ package ptnopprom
 import (
 	"log/slog"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/spool"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/prometheus/client_golang/prometheus"
 )
 

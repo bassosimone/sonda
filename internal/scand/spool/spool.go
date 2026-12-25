@@ -33,8 +33,8 @@ import (
 	"time"
 
 	"github.com/bassosimone/closepool"
-	"github.com/bassosimone/sonda/internal/gzipx"
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/scand/gzipx"
 	"github.com/google/uuid"
 )
 

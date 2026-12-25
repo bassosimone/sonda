@@ -18,8 +18,8 @@ import (
 	"github.com/bassosimone/dnscodec"
 	"github.com/bassosimone/ptnop"
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/miekg/dns"
 	"github.com/pion/stun/v3"
 )

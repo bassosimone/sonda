@@ -12,14 +12,14 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/common/config"
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
 	"github.com/bassosimone/sonda/internal/scand/spool"
-	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 )
 
 // Config contains the [Run] configuration.

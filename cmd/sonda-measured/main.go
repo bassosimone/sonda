@@ -9,11 +9,11 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
-	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/common/config"
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnopserver"
-	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/bassosimone/vflag"
 )
 

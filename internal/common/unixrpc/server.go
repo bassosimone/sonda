@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
 // DefaultMaxConns is the default value assigned to [*Server.MaxConns].

@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
 // Subcommand invokes `sonda` with the given args thus executing a subcommand.

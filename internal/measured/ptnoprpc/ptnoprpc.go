@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/unixrpc"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 )
 
 // SocketName is the ptnop socket name inside the `sonda-measured`

@@ -36,7 +36,7 @@ in its own `cmd/sonda-<name>` directory and is located at runtime using the
 `SONDA_EXEC_PATH` environment variable. Subcommands receive `context.Context` and
 `args []string`.
 
-Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `internal/testable/`.
+Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `internal/common/testable/`.
 
 ## Conventions
 

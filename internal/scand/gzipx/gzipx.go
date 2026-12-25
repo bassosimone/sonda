@@ -12,7 +12,7 @@ import (
 
 	"github.com/bassosimone/closepool"
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/testable"
+	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
 // LockedWriteCloser is a [*gzip.Writer] that ensures that no write lands after close.

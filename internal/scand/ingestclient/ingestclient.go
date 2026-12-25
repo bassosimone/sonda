@@ -11,9 +11,9 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
-	"github.com/bassosimone/sonda/internal/testable"
-	"github.com/bassosimone/sonda/internal/unixrpc"
 )
 
 // CreatedSpan models a newly created span.

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
-	"github.com/bassosimone/sonda/internal/testable"
 )
 
 const (
