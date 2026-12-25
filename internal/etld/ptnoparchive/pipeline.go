@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/spool"
-	"github.com/bassosimone/sonda/internal/spoolfs"
 	"github.com/bassosimone/sonda/internal/testable"
 )
 
@@ -37,13 +36,13 @@ type Pipeline struct {
 // removes the daily files older than maxDays (see [*Pipeline.Maintain]).
 //
 // Returns an error if maxDays is negative, if maxDays is positive and maxAge
-// exceeds maxDays days, or if [spoolfs.NewRootDir] fails.
+// exceeds maxDays days, or if [spool.NewRootDir] fails.
 func NewPipeline(env *testable.Environ, logger *slog.Logger,
 	spoolDir, dir string, maxAge time.Duration, maxDays int) (*Pipeline, error) {
 	if err := checkRetention(maxAge, maxDays); err != nil {
 		return nil, err
 	}
-	spoolRootDir, err := spoolfs.NewRootDir(env, spoolDir)
+	spoolRootDir, err := spool.NewRootDir(env, spoolDir)
 	if err != nil {
 		return nil, err
 	}

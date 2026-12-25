@@ -17,7 +17,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
-	"github.com/bassosimone/sonda/internal/spoolfs"
+	"github.com/bassosimone/sonda/internal/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/sonda/internal/unixrpc"
 )
@@ -130,9 +130,9 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	conn := ptnoprpc.NewClientConn(uconn)
 
 	// 4. Open the spool, which the runners of all the workflows share.
-	spoolRootDir, err := spoolfs.NewRootDir(env, cfg.SpoolDir)
+	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
 	if err != nil {
-		logger.Error("spoolfs.NewRootDir", slog.Any("err", err))
+		logger.Error("spool.NewRootDir", slog.Any("err", err))
 		return nil, err
 	}
 
