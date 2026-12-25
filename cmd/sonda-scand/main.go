@@ -75,7 +75,7 @@ func mainMain(ctx context.Context, args []string) error {
 	upr.AddDescription(
 		"Run the workflows listed with `--workflow-file` when they are due. "+
 			"Each step sends a measurement request to the `sonda-measured` server "+
-			"listening at `--ptnop-socket`, and stores the results in the spool. "+
+			"listening in `--measured-runtime-dir`, and stores the results in the spool. "+
 			"After each workflow, ask the `sonda-etld` server listening in "+
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
 		"Export sonda Prometheus metrics at `--http <endpoint>`. "+
@@ -95,8 +95,8 @@ func mainMain(ctx context.Context, args []string) error {
 		"Export Prometheus metrics at the given `EPNT`.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringVar(&cfg.PtnopSocket, 0, "ptnop-socket",
-		"Unix domain socket `PATH` of the `sonda-measured` ptnop service.",
+	fset.StringVar(&cfg.MeasuredRuntimeDir, 0, "measured-runtime-dir",
+		"Runtime `DIR` containing the `sonda-measured` unix sockets.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SchedulerStateFile, 0, "scheduler-state",

@@ -15,7 +15,7 @@ Environment=SONDA_ETC_PATH=/etc/sonda
 ExecStart=/usr/libexec/sonda/sonda-scand \
 	--etld-runtime-dir=/run/sonda/etld \
 	--http=127.0.0.1:9774 \
-	--ptnop-socket=/run/sonda/measured/ptnop.sock \
+	--measured-runtime-dir=/run/sonda/measured \
 	--scheduler-state=/var/lib/sonda/scan/sched.json \
 	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \
 	--workflow-file=/etc/sonda/scan/dns_https.yml \

@@ -29,8 +29,8 @@ type Config struct {
 	// EtldRuntimeDir is the runtime directory containing the `sonda-etld` unix sockets.
 	EtldRuntimeDir string
 
-	// PtnopSocket is the unix socket path of the `sonda-measured` ptnop service.
-	PtnopSocket string
+	// MeasuredRuntimeDir is the runtime directory containing the `sonda-measured` unix sockets.
+	MeasuredRuntimeDir string
 
 	// SchedulerStateFile is the file in which to write the scheduler state.
 	SchedulerStateFile string
@@ -46,7 +46,7 @@ type Config struct {
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
-		PtnopSocket:        filepath.Join(config.MeasuredRuntimeDir, ptnoprpc.SocketName),
+		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
 		SchedulerStateFile: config.ScanSchedulerState,
 		SpoolDir:           config.SpoolDir,
 		WorkflowFiles:      []string{},
@@ -121,7 +121,8 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	//
 	// We connect after loading the workflows, so that we still report the
 	// workflow errors when the server is not running.
-	uconn, err := unixrpc.DialUnix(ctx, env, cfg.PtnopSocket)
+	ptnopSocket := filepath.Join(cfg.MeasuredRuntimeDir, ptnoprpc.SocketName)
+	uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 	if err != nil {
 		logger.Error("connecting to the ptnop server", slog.Any("err", err))
 		return nil, err
