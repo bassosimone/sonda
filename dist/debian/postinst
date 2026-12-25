@@ -24,7 +24,7 @@ esac
 # transitional unmask line to be removed after trixie+1.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
     for unit in 'sonda-etld.service' 'sonda-measured.service' \
-		'sonda-scand.service'; do
+        'sonda-scand.service'; do
         # was-enabled defaults to true, so new installations run enable.
         if deb-systemd-helper --quiet was-enabled "$unit"; then
             # Enables the unit on first installation, creates new
@@ -44,9 +44,9 @@ fi
 # Adapted from autoscripts/postrm-systemd.
 if [ "$1" = "configure" ]; then
     deb-systemd-helper purge 'sonda-etl-ptnop-archive.service' \
-		'sonda-etl-ptnop-prom.service' 'sonda-etl-ptnop-qoe.timer' \
-		'sonda-scan.timer' 'sonda-serve-ptnop.service' \
-		'sonda-spool-gc.timer' >/dev/null || true
+        'sonda-etl-ptnop-prom.service' 'sonda-etl-ptnop-qoe.timer' \
+        'sonda-scan.timer' 'sonda-serve-ptnop.service' \
+        'sonda-spool-gc.timer' >/dev/null || true
 fi
 
 # Reload systemd and restart the units, but only when systemd is
@@ -55,20 +55,18 @@ fi
 # Adapted from autoscripts/postinst-systemd-start.
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
     if [ -z "$DPKG_ROOT" ] && [ -d /run/systemd/system ]; then
-        # Stop the units that this version no longer ships, since prerm
-        # stops units only on remove. We do this before daemon-reload,
-        # while systemd still knows about them. In particular, the old
-        # sonda-etl-ptnop-archive must not maintain the archive
-        # directory concurrently with sonda-etld, sonda-etl-ptnop-prom
-        # must release the HTTP port that sonda-scand uses, and
-        # sonda-scan must not run workflows concurrently with sonda-scand.
+        # Stop the units that this version no long ship to avoid leaving
+        # zombie units on the system. Stop the timers first and then stop
+        # services in a separate command. We do this to ensure that
+        # timers have their unit to trigger when removed.
+        deb-systemd-invoke stop 'sonda-scan.timer' \
+            'sonda-spool-gc.timer' >/dev/null || true
         deb-systemd-invoke stop 'sonda-etl-ptnop-archive.service' \
-			'sonda-etl-ptnop-prom.service' 'sonda-scan.service' \
-			'sonda-scan.timer' 'sonda-serve-ptnop.service' \
-			'sonda-spool-gc.service' 'sonda-spool-gc.timer' >/dev/null || true
+            'sonda-etl-ptnop-prom.service' 'sonda-scan.service' \
+            'sonda-serve-ptnop.service' 'sonda-spool-gc.service' >/dev/null || true
 
         systemctl --system daemon-reload >/dev/null || true
         deb-systemd-invoke restart 'sonda-etld.service' 'sonda-measured.service' \
-			'sonda-scand.service' >/dev/null || true
+            'sonda-scand.service' >/dev/null || true
     fi
 fi
