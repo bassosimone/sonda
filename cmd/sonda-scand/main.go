@@ -16,6 +16,7 @@ import (
 	"github.com/bassosimone/sonda/internal/config"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/vflag"
 )
@@ -52,10 +53,13 @@ func realMain(ctx context.Context, args []string) error {
 	env := testable.ContextEnviron(ctx)
 
 	// Set the command defaults.
+	presets := config.Defaults()
+	configErr := config.ReadDefaultsInto(env, presets)
 	var (
-		cfg      = scan.NewConfig()
-		httpEpnt = "127.0.0.1:9774"
-		sliceDir = promhandler.DefaultSliceDir
+		cfg           = scan.NewConfig()
+		httpEpnt      = "127.0.0.1:9774"
+		sliceDir      = promhandler.DefaultSliceDir
+		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
 
 	// Parse command line flags.
@@ -76,6 +80,8 @@ func realMain(ctx context.Context, args []string) error {
 		"Export sonda Prometheus metrics at `--http <endpoint>`. "+
 			"Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
 			"read the resource usage of the sonda slice from `--slice-dir`.",
+		"Every hour, remove from `--spool-dir` the spans older than "+
+			"`--spool-gc-max-age`, including incomplete ones.",
 	)
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -104,6 +110,10 @@ func realMain(ctx context.Context, args []string) error {
 		"Top-level spool `DIR` containing the data type directories.",
 		"Default: `@DEFAULT_VALUE@`.")
 
+	fset.DurationVar(&spoolGCMaxAge, 0, "spool-gc-max-age",
+		"Remove spans older than `DURATION` from the spool.",
+		"Default: `@DEFAULT_VALUE@`.")
+
 	fset.StringSliceVar(
 		&cfg.WorkflowFiles, 0, "workflow-file",
 		"Load the workflow steps from `FILE` (required).",
@@ -113,6 +123,12 @@ func realMain(ctx context.Context, args []string) error {
 
 	// Emit structured logs to stderr.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
+
+	// Defer reporting config errors after flag parsing to honor `-h/--help`.
+	if configErr != nil {
+		logger.Error("config.ReadDefaultsInto", slog.Any("err", configErr))
+		env.Exit(1)
+	}
 
 	// Make sure there is something to do.
 	if len(cfg.WorkflowFiles) <= 0 {
@@ -124,6 +140,13 @@ func realMain(ctx context.Context, args []string) error {
 	metricsSocket, err := config.EtldMetricsSocketPath(cfg.EtldRuntimeDir, "ptnop")
 	if err != nil {
 		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
+		env.Exit(1)
+	}
+
+	// Open the spool for garbage collection.
+	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
+	if err != nil {
+		logger.Error("spool.NewRootDir", slog.Any("err", err))
 		env.Exit(1)
 	}
 
@@ -149,8 +172,8 @@ func realMain(ctx context.Context, args []string) error {
 		MaxHeaderValueCount: 1 << 10,
 	}
 
-	// Run the HTTP server and the scan loop in the background. When the
-	// server fails, cancel the context, so that the scan loop stops.
+	// Run the HTTP server, the scan loop, and the gc loop in the background. When
+	// the server fails, cancel the context, so that the loops stop.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, func() {
@@ -172,6 +195,10 @@ func realMain(ctx context.Context, args []string) error {
 
 	wg.Go(func() {
 		scanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
+	})
+
+	wg.Go(func() {
+		gcLoop(ctx, logger.With(slog.String("service", "gc")), spoolRootDir, spoolGCMaxAge)
 	})
 
 	// Wait for the goroutines to stop.
@@ -205,5 +232,30 @@ func scanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger, c
 			return
 		case <-timer.C:
 		}
+	}
+}
+
+// gcFirstDelay is the delay before the first spool garbage collection.
+const gcFirstDelay = time.Minute
+
+// gcInterval is the delay between the end of a spool garbage
+// collection and the start of the next one.
+const gcInterval = time.Hour
+
+// gcLoop removes the spans older than maxAge from the spool after
+// [gcFirstDelay] and then every [gcInterval], until ctx is done.
+func gcLoop(ctx context.Context, logger *slog.Logger, rootDir *spool.RootDir, maxAge time.Duration) {
+	wait := gcFirstDelay
+	for {
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+
+		rootDir.GarbageCollect(time.Now().Add(-maxAge), logger)
+		wait = gcInterval
 	}
 }
