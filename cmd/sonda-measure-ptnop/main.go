@@ -37,7 +37,7 @@ func realMain(ctx context.Context, args []string) error {
 	var (
 		bodyFile    = ""
 		dryRun      = false
-		ptnopSocket = filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName)
+		ptnopSocket = filepath.Join(config.MeasuredRuntimeDir, ptnoprpc.SocketName)
 		timeout     = 30 * time.Second
 	)
 	fset := vflag.NewFlagSet("sonda-measure-ptnop", vflag.ExitOnError)

@@ -15,6 +15,10 @@ import (
 	"github.com/bassosimone/sonda/internal/unixrpc"
 )
 
+// SocketName is the ptnop socket name inside the `sonda-measured`
+// runtime directory (e.g., `/run/sonda/measured/ptnop.sock`).
+const SocketName = "ptnop.sock"
+
 // UsageErrorPrefix is the prefix the server adds to errors
 // that indicate that a usage error occurred.
 const UsageErrorPrefix = "usage error: "

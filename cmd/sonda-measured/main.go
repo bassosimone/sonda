@@ -65,7 +65,7 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the ptnop listening socket.
-	server, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, config.MeasuredPtnopSocketName))
+	server, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ptnoprpc.SocketName))
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)

@@ -46,7 +46,7 @@ type Config struct {
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
-		PtnopSocket:        filepath.Join(config.MeasuredRuntimeDir, config.MeasuredPtnopSocketName),
+		PtnopSocket:        filepath.Join(config.MeasuredRuntimeDir, ptnoprpc.SocketName),
 		SchedulerStateFile: config.ScanSchedulerState,
 		SpoolDir:           config.SpoolDir,
 		WorkflowFiles:      []string{},

@@ -131,14 +131,14 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Compute the socket paths.
-	ingestSocket, err := config.EtldIngestSocketPath(runtimeDir, "ptnop")
+	ingestSocket, err := ingestrpc.SocketPath(runtimeDir, "ptnop")
 	if err != nil {
-		logger.Error("config.EtldIngestSocketPath", slog.Any("err", err))
+		logger.Error("ingestrpc.SocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
-	metricsSocket, err := config.EtldMetricsSocketPath(runtimeDir, "ptnop")
+	metricsSocket, err := metricsrpc.SocketPath(runtimeDir, "ptnop")
 	if err != nil {
-		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
+		logger.Error("metricsrpc.SocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
 

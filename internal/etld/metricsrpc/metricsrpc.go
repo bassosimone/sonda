@@ -15,15 +15,29 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"path/filepath"
 	"slices"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/bassosimone/sonda/internal/unixrpc"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 )
+
+// SocketPath returns the path of the dataType metrics socket inside
+// runtimeDir (e.g., `/run/sonda/etld/ptnop-metrics.sock`).
+//
+// Returns an error if dataType does not match [spool.NamePattern], which
+// prevents dataType from selecting a path outside runtimeDir.
+func SocketPath(runtimeDir, dataType string) (string, error) {
+	if err := spool.ValidateName(dataType); err != nil {
+		return "", err
+	}
+	return filepath.Join(runtimeDir, dataType+"-metrics.sock"), nil
+}
 
 // Request is the RPC request sent as the [unixrpc] "header".
 type Request struct{}

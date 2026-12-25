@@ -11,7 +11,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/bassosimone/sonda/internal/config"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/testable"
 	"github.com/bassosimone/sonda/internal/unixrpc"
@@ -46,7 +45,7 @@ func ValidName(value string) bool {
 // of the given pipelines, using one request per span and pipeline.
 //
 // For each data type, in sorted order, it dials the socket returned by
-// [config.EtldIngestSocketPath] for runtimeDir, sends the requests, and
+// [ingestrpc.SocketPath] for runtimeDir, sends the requests, and
 // closes the connection. When it cannot compute the socket path or dial,
 // it moves on to the next data type. When a request fails at the transport
 // level, it also moves on to the next data type, since [unixrpc] closes the
@@ -86,9 +85,9 @@ func Ingest(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 func ingestDataType(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 	runtimeDir, dataType string, spanIDs, pipelines []string) error {
 	// 1. Compute the socket path, which validates the data type.
-	socketPath, err := config.EtldIngestSocketPath(runtimeDir, dataType)
+	socketPath, err := ingestrpc.SocketPath(runtimeDir, dataType)
 	if err != nil {
-		return fmt.Errorf("config.EtldIngestSocketPath: %w", err)
+		return fmt.Errorf("ingestrpc.SocketPath: %w", err)
 	}
 
 	// 2. Connect to the ingest server.

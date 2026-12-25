@@ -14,6 +14,7 @@ import (
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
 	"github.com/bassosimone/sonda/internal/config"
+	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -137,9 +138,9 @@ func realMain(ctx context.Context, args []string) error {
 	}
 
 	// Compute the metrics socket path.
-	metricsSocket, err := config.EtldMetricsSocketPath(cfg.EtldRuntimeDir, "ptnop")
+	metricsSocket, err := metricsrpc.SocketPath(cfg.EtldRuntimeDir, "ptnop")
 	if err != nil {
-		logger.Error("config.EtldMetricsSocketPath", slog.Any("err", err))
+		logger.Error("metricsrpc.SocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
 

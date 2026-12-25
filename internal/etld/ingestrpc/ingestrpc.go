@@ -13,10 +13,24 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/bassosimone/sonda/internal/unixrpc"
 )
+
+// SocketPath returns the path of the dataType ingest socket inside
+// runtimeDir (e.g., `/run/sonda/etld/ptnop-ingest.sock`).
+//
+// Returns an error if dataType does not match [spool.NamePattern], which
+// prevents dataType from selecting a path outside runtimeDir.
+func SocketPath(runtimeDir, dataType string) (string, error) {
+	if err := spool.ValidateName(dataType); err != nil {
+		return "", err
+	}
+	return filepath.Join(runtimeDir, dataType+"-ingest.sock"), nil
+}
 
 // Request is the RPC request sent as the [unixrpc] "header".
 type Request struct {
