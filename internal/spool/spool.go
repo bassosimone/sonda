@@ -1,6 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package spool implements the spool management API.
+// Package spool stores measurement results as spans on the file system.
+//
+// A span is a directory containing named, gzip-compressed entities:
+//
+//	<root>/<dataType>/<id[0:4]>/<id[4]>/<id[5]>/<id>/<entity>.gz
+//
+// where <id> is a [SpanUUID]. Because a [SpanUUID] is a UUIDv7, the shard
+// directories group spans by creation time.
+//
+// A writer creates a [TempSpanDir], whose path has a ".tmp" suffix, writes the
+// entities, and calls [TempSpanDir.Publish] to rename the directory to its final
+// path. Readers open only final paths, so they do not see unpublished spans.
+// [RootDir.GarbageCollect] removes spans, published or not, older than a cutoff.
+//
+// The API exposes span IDs and entity names, not paths. We keep this shape on
+// purpose, so that a different backing store could implement the same API.
+//
+// In sonda, sonda-scand writes spans, sonda-etld reads them, and sonda-spool-gc
+// removes old ones.
 package spool
 
 import (
@@ -43,22 +61,18 @@ type SLogger interface {
 	Warn(msg string, args ...any)
 }
 
-// RootDir models the root directory of the spool.
+// RootDir is the root directory of the spool.
 //
-// [RootDir.GarbageCollect] removes [SpanDir] older than the given cutoff time.
-//
-// [RootDir.NewDataTypeDir] is a lazy operation that only validates whether
-// the given name is OK but does not otherwise modify the state (e.g. when the
-// backing store is the file system, it does not create directories).
+// Use [NewRootDir] to construct.
 type RootDir struct {
 	env  *testable.Environ
 	path string
 }
 
-// NewRootDir constructs a new [RootDir] using the file system as a backing store.
+// NewRootDir returns a new [*RootDir] for the given path.
 //
-// This operation is lazy: directories are created on demand. The only possible failure
-// mode is that we fail to transform the given path into an absolute path.
+// This function does not create directories: [DataTypeDir.CreateTempSpanDir]
+// creates them on demand. It fails only if path cannot be made absolute.
 func NewRootDir(env *testable.Environ, path string) (*RootDir, error) {
 	path, err := env.Abs(path)
 	if err != nil {
@@ -68,7 +82,9 @@ func NewRootDir(env *testable.Environ, path string) (*RootDir, error) {
 	return root, nil
 }
 
-// GarbageCollect implements [RootDir].
+// GarbageCollect removes the span directories, published or not, whose
+// [SpanUUID] creation time is before cutoff. It also removes the shard
+// directories that become empty. It logs errors and continues.
 func (d *RootDir) GarbageCollect(cutoff time.Time, logger SLogger) {
 	entries, err := d.env.ReadDir(d.path)
 	if err != nil {
@@ -179,20 +195,21 @@ func (d *RootDir) gcMaybeRemoveSpan(cutoff time.Time, logger SLogger, name, pare
 // Once a [TempSpanDir] has been published using [TempSpanDir.Publish], it becomes
 // possible to open it as a [SpanDir] using [DataTypeDir.OpenSpanDir].
 //
-// Typical implementations will create persistent state (e.g. directories) on
-// demand in [DataTypeDir.CreateTempSpanDir]. A permission denied error when
-// using a file-system-based backend will thus only surface when executing
-// this operation, since previous operations are lazy.
+// [DataTypeDir.CreateTempSpanDir] creates directories on demand. Because the
+// previous operations do not access the file system, errors such as permission
+// denied surface only there.
 //
-// Note that [DataTypeDir.OpenSpanDir] may be a lazy operation that does not
-// check its backing store until you try to open resources.
+// [DataTypeDir.OpenSpanDir] does not access the file system: see [SpanDir].
 type DataTypeDir struct {
 	env  *testable.Environ
 	name string
 	path string
 }
 
-// NewDataTypeDir implements [RootDir].
+// NewDataTypeDir returns the [*DataTypeDir] for dataType.
+//
+// It returns an error wrapping [ErrInvalidName] if dataType does not
+// match [NamePattern]. It does not access the file system.
 func (d *RootDir) NewDataTypeDir(dataType string) (*DataTypeDir, error) {
 	if err := ValidateName(dataType); err != nil {
 		return nil, err
@@ -224,7 +241,8 @@ type TempSpanDir struct {
 	tmpPath     string
 }
 
-// CreateTempSpanDir implements [DataTypeDir].
+// CreateTempSpanDir creates a [*TempSpanDir] with a new [SpanUUID],
+// creating the root, data type, and shard directories if needed.
 func (d *DataTypeDir) CreateTempSpanDir() (*TempSpanDir, error) {
 	spanID := NewSpanUUID().String()
 	publishPath := joinSpanDirPath(d.path, spanID)
@@ -244,16 +262,21 @@ func (d *DataTypeDir) CreateTempSpanDir() (*TempSpanDir, error) {
 	return tsd, nil
 }
 
-// Close implements [TempSpanDir].
+// Close closes all the entities.
 //
-// This method does not remove the temporary span directory. On success, it is
-// renamed to the actual span directory. On failure, it is assumed that garbage
-// collection will eventually take care of it.
+// This method does not remove the temporary span directory. On success,
+// [TempSpanDir.Publish] renames it. On failure, [RootDir.GarbageCollect]
+// eventually removes it.
 func (d *TempSpanDir) Close() error {
 	return d.closers.Close()
 }
 
-// CreateEntity implements [TempSpanDir].
+// CreateEntity creates the named entity and returns a writer that
+// compresses into it using gzip.
+//
+// It returns an error wrapping [ErrInvalidName] if name does not match
+// [NamePattern], and an error if the entity already exists. After
+// [TempSpanDir.Close] or [TempSpanDir.Publish], writes fail.
 func (d *TempSpanDir) CreateEntity(name string) (io.Writer, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
@@ -269,12 +292,13 @@ func (d *TempSpanDir) CreateEntity(name string) (io.Writer, error) {
 	return gzWriteCloser, nil
 }
 
-// ID implements [TempSpanDir].
+// ID returns the span ID.
 func (d *TempSpanDir) ID() string {
 	return d.spanID
 }
 
-// Publish implements [TempSpanDir].
+// Publish closes all the entities and renames the temporary span
+// directory to its final path, where [DataTypeDir.OpenSpanDir] finds it.
 func (d *TempSpanDir) Publish() error {
 	if err := d.Close(); err != nil {
 		return err
@@ -282,11 +306,11 @@ func (d *TempSpanDir) Publish() error {
 	return d.env.Rename(d.tmpPath, d.publishPath)
 }
 
-// SpanDir is a span directory containing named measurement entities.
+// SpanDir is a published span directory containing named entities.
 //
-// If [DataTypeDir.OpenSpanDir] is a lazy operation, errors caused by missing
-// state surface in [SpanDir.OpenEntity] as [fs.ErrNotExist] errors that one
-// may detect using the [errors.Is] functionality.
+// Because [DataTypeDir.OpenSpanDir] does not access the file system, a
+// missing span surfaces in [SpanDir.OpenEntity] as an error wrapping
+// [fs.ErrNotExist], which you can detect using [errors.Is].
 type SpanDir struct {
 	env      *testable.Environ
 	dataType string
@@ -294,7 +318,10 @@ type SpanDir struct {
 	path     string
 }
 
-// OpenSpanDir implements [DataTypeDir].
+// OpenSpanDir returns the [*SpanDir] for spanID.
+//
+// It returns an error wrapping [ErrInvalidSpanUUID] if spanID is not a
+// valid [SpanUUID]. It does not access the file system.
 func (d *DataTypeDir) OpenSpanDir(spanID string) (*SpanDir, error) {
 	parsed, err := ParseSpanUUID(spanID)
 	if err != nil {
@@ -309,22 +336,26 @@ func (d *DataTypeDir) OpenSpanDir(spanID string) (*SpanDir, error) {
 	return sd, nil
 }
 
-// Created implements [SpanDir].
+// Created returns the creation time stored in the span ID.
 func (d *SpanDir) Created() time.Time {
 	return d.spanID.CreationTime()
 }
 
-// DataType implements [SpanDir].
+// DataType returns the data type name.
 func (d *SpanDir) DataType() string {
 	return d.dataType
 }
 
-// ID implements [SpanDir].
+// ID returns the span ID in canonical form.
 func (d *SpanDir) ID() string {
 	return d.spanID.String()
 }
 
-// OpenEntity implements [SpanDir].
+// OpenEntity opens the named entity and returns a reader that
+// decompresses it.
+//
+// It returns an error wrapping [ErrInvalidName] if name does not
+// match [NamePattern].
 func (d *SpanDir) OpenEntity(name string) (io.ReadCloser, error) {
 	if err := ValidateName(name); err != nil {
 		return nil, err
@@ -332,7 +363,7 @@ func (d *SpanDir) OpenEntity(name string) (io.ReadCloser, error) {
 	return gzipx.OpenReadCloser(d.env, filepath.Join(d.path, name+".gz"))
 }
 
-// SpanUUID is the type modeling a specific spanID.
+// SpanUUID is a span ID: a UUIDv7 whose timestamp is the span creation time.
 type SpanUUID uuid.UUID
 
 // NewSpanUUID constructs and returns a new [SpanUUID].
