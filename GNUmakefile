@@ -3,7 +3,6 @@ sonda_plugins = \
 	sonda-measure-ptnop \
 	sonda-measured \
 	sonda-scand \
-	sonda-spool-gc \
 	sonda-spool-run
 
 .PHONY: all

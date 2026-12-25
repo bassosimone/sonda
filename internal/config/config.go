@@ -120,12 +120,12 @@ type ArchivePtnop struct {
 	MaxDays int `toml:"max-days"`
 }
 
-// Spool contains settings for the spool commands (e.g., `sonda-spool-gc`).
+// Spool contains the spool settings.
 type Spool struct {
 	GC SpoolGC `toml:"gc"`
 }
 
-// SpoolGC contains `sonda-spool-gc` settings.
+// SpoolGC contains the `sonda-scand` spool garbage collection settings.
 type SpoolGC struct {
 	MaxAge Duration `toml:"max-age"`
 }

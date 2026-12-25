@@ -42,9 +42,9 @@ sudo dpkg -i sonda_*.deb
 ```
 
 The package installs a daemon (`sonda-scand.service`) that
-periodically runs scans, and a systemd timer (`sonda-spool-gc.timer`)
-that periodically removes old spool entries. If `dpkg -i` complains about missing
-runtime dependencies, run `sudo apt-get -f install` to pull them in.
+periodically runs scans and removes old spool entries. If `dpkg -i`
+complains about missing runtime dependencies, run `sudo apt-get -f install`
+to pull them in.
 
 ## Quick Start
 

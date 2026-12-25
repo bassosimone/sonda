@@ -17,8 +17,8 @@
 // The API exposes span IDs and entity names, not paths. We keep this shape on
 // purpose, so that a different backing store could implement the same API.
 //
-// In sonda, sonda-scand writes spans, sonda-etld reads them, and sonda-spool-gc
-// removes old ones.
+// In sonda, sonda-scand writes spans and removes old ones, and sonda-etld
+// reads them.
 package spool
 
 import (
