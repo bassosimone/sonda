@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
+	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
@@ -23,7 +23,7 @@ import (
 )
 
 func main() {
-	plugincommand.Main(0, realMain)
+	command.Main(mainMain)
 }
 
 // validHost maps valid host names to true.
@@ -49,7 +49,7 @@ func validateHostHandler(mux http.Handler) http.Handler {
 	})
 }
 
-func realMain(ctx context.Context, args []string) error {
+func mainMain(ctx context.Context, args []string) error {
 	// Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 

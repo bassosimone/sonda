@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/cmd/internal/plugincommand"
+	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	plugincommand.Main(0, mainMain)
+	command.Main(mainMain)
 }
 
 func mainMain(ctx context.Context, args []string) error {
