@@ -1,0 +1,1 @@
+Run a sonda subcommand and save its output into a new span directory.

@@ -99,8 +99,12 @@ The
 executable and its plugins.
 .TP
 .I /usr/share/sonda/plugins/
-Plugin descriptions shown by
-.BR "sonda \-\-help" .
+Plugin registry.
+An executable in
+.I /usr/libexec/sonda/
+is a plugin only if this directory contains its description file.
+.B "sonda \-\-help"
+shows the first line of that file.
 .SH ENVIRONMENT
 .TP
 .B SONDA_ETC_PATH
@@ -116,9 +120,10 @@ Directory containing the executable and its plugins
 .IR /usr/libexec/sonda ).
 .TP
 .B SONDA_SHARE_PATH
-Directory containing the plugin descriptions
+Directory containing the plugin registry
 (default:
 .IR /usr/share/sonda ).
+When empty, no plugins are loaded.
 .SH SEE ALSO
 .BR sonda\-etld (8),
 .BR sonda\-measured (8),

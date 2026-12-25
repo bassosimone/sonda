@@ -18,12 +18,15 @@
 // causes sonda to invoke `$SONDA_EXEC_PATH/$name` reusing the
 // same machinery used by the [reexec] package.
 //
-// Optionally, there is also a plugin description at:
+// A plugin MUST also have a description file at:
 //
 //	$SONDA_SHARE_PATH/plugins/$name.txt
 //
-// If `SONDA_SHARE_PATH` is empty or there is no description file,
-// `sonda --help` does not show the plugin.
+// This directory is the plugin registry: an executable without a
+// readable description file is not a plugin. The first line of the
+// description file is the short description that `sonda --help` shows.
+//
+// If `SONDA_SHARE_PATH` is empty we do not search for plugins.
 //
 // It is not possible to register a plugin using the name of a
 // built-in command. If such a plugin exists, the code will ignore
@@ -74,13 +77,15 @@ func Load(env *testable.Environ, disp *vclip.DispatcherCommand) error {
 	}
 	fmt.Fprintf(traceStderr, "sonda: SONDA_EXEC_PATH=%s\n", libexecPath)
 
-	// 3. if `SONDA_SHARE_PATH` exists, canonicalize it.
-	var sharePath string
-	if value := env.Getenv("SONDA_SHARE_PATH"); value != "" {
-		sharePath, err = env.Abs(value)
-		if err != nil {
-			return err
-		}
+	// 3. skip if `SONDA_SHARE_PATH` is empty/not set, otherwise
+	//    canonicalize it like we did for the libexecPath.
+	sharePath := env.Getenv("SONDA_SHARE_PATH")
+	if sharePath == "" {
+		return nil
+	}
+	sharePath, err = env.Abs(sharePath)
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(traceStderr, "sonda: SONDA_SHARE_PATH=%s\n", sharePath)
 
@@ -133,16 +138,15 @@ func Load(env *testable.Environ, disp *vclip.DispatcherCommand) error {
 			continue
 		}
 
-		// 5.3. check whether a description exists
-		var shortDescr []string
-		if sharePath != "" {
-			path := filepath.Join(sharePath, "plugins", name+".txt")
-			rawDescr, err := env.ReadFile(path)
-			if err == nil {
-				first, _, _ := bytes.Cut(rawDescr, []byte("\n"))
-				shortDescr = append(shortDescr, string(first))
-			}
+		// 5.3. skip the entry unless the registry contains its description.
+		path := filepath.Join(sharePath, "plugins", name+".txt")
+		rawDescr, err := env.ReadFile(path)
+		if err != nil {
+			fmt.Fprintf(traceStderr, "sonda: %s: not registered: %s\n", name, err.Error())
+			continue
 		}
+		first, _, _ := bytes.Cut(rawDescr, []byte("\n"))
+		shortDescr := []string{string(first)}
 
 		// 5.4. register the plugin as a subcommand
 		exePath := pluginExePath(filepath.Join(libexecPath, name))
