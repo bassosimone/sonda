@@ -9,6 +9,13 @@ umask 022
 cd "$(dirname "$(dirname "$(readlink -f "$0")")")"
 ver="$(git describe --tags | sed 's/^v//')~$(date -u +%Y%m%d%H%M%S)-1"
 stage="$(mktemp -d)"
+
+cleanup() {
+	rm -rf "$stage"
+}
+
+trap cleanup EXIT
+
 chmod 755 "$stage"
 
 # TODO(bassosimone): correct only for amd64 and arm64
