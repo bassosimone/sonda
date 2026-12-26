@@ -68,6 +68,11 @@ sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
 gzip -9n "$stage/usr/share/man/man1/sonda.1"
 chmod 644 "$stage/usr/share/man/man1/sonda.1.gz"
 
+sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
+    dist/systemd/usr/share/man/man1/sondactl.1 > "$stage/usr/share/man/man1/sondactl.1"
+gzip -9n "$stage/usr/share/man/man1/sondactl.1"
+chmod 644 "$stage/usr/share/man/man1/sondactl.1.gz"
+
 install -d "$stage/usr/share/man/man8"
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
     dist/systemd/usr/share/man/man8/sonda-etld.8 > "$stage/usr/share/man/man8/sonda-etld.8"

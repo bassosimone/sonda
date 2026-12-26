@@ -1,0 +1,33 @@
+.TH SONDACTL 1 "@DATE@" "sonda @VERSION@" "User Commands"
+.SH NAME
+sondactl \- control and debug the sonda daemons
+.SH SYNOPSIS
+.B sondactl
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B sondactl
+sends requests to the sonda daemons over their Unix sockets.
+.PP
+The commands are:
+.TP
+.B debug ptnop
+Send a ptnop measurement request to
+.BR sonda\-measured (8)
+and print the result.
+.PP
+For the options of each command, run:
+.PP
+.RS 4
+.BI "sondactl " command " \-\-help"
+.RE
+.SH FILES
+.TP
+.I /run/sonda/measured/ptnop.sock
+Socket used by
+.BR "debug ptnop" .
+Only root and members of the
+.B _sonda
+group can connect to it.
+.SH SEE ALSO
+.BR sonda\-measured (8)
