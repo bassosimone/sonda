@@ -20,6 +20,7 @@ import (
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/etld/ndtarchive"
+	"github.com/bassosimone/sonda/internal/etld/ndtprom"
 	"github.com/bassosimone/sonda/internal/etld/ptnoparchive"
 	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
 	"github.com/bassosimone/vflag"
@@ -145,9 +146,16 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Create the prometheus pipeline.
+	// Create the prometheus pipelines.
 	reg := prometheus.NewRegistry()
-	prom, err := ptnopprom.NewPipeline(env,
+	ndtProm, err := ndtprom.NewPipeline(env,
+		logger.With(slog.String("dataType", "ndt"), slog.String("pipeline", "prom")),
+		reg, spoolDir)
+	if err != nil {
+		logger.Error("ndtprom.NewPipeline", slog.Any("err", err))
+		env.Exit(1)
+	}
+	ptnopProm, err := ptnopprom.NewPipeline(env,
 		logger.With(slog.String("dataType", "ptnop"), slog.String("pipeline", "prom")),
 		reg, spoolDir)
 	if err != nil {
@@ -176,8 +184,9 @@ func mainMain(ctx context.Context, args []string) error {
 	// Register the pipelines for each data type using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
 	ingestHandler.AddPipeline("ndt", "archive", ndtArchive)
+	ingestHandler.AddPipeline("ndt", "prom", ndtProm)
 	ingestHandler.AddPipeline("ptnop", "archive", ptnopArchive)
-	ingestHandler.AddPipeline("ptnop", "prom", prom)
+	ingestHandler.AddPipeline("ptnop", "prom", ptnopProm)
 
 	// Run the servers and the maintenance in the background. When a server
 	// fails, cancel the context, so that all the goroutines stop.

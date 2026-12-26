@@ -27,6 +27,7 @@ At startup and then every hour, it compresses the days to which no span can be a
 anymore, and removes the days older than the retention period.
 .TP
 .B prom
+For ndt spans, updates the Prometheus metrics with the result of the test.
 For ptnop spans, updates the Prometheus metrics with the events of the span.
 The metrics socket returns them in the Prometheus text format.
 .PP
