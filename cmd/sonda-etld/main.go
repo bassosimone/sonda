@@ -15,6 +15,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
+	"github.com/bassosimone/sonda/internal/etld/archive"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
@@ -114,16 +115,18 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the archive pipeline.
-	archive, err := ptnoparchive.NewPipeline(env, logger.With(slog.String("pipeline", "archive")),
-		spoolDir, ptnopArchiveDir, maxSpanAge, maxDays)
+	ptnopArchive, err := archive.NewPipeline(env,
+		logger.With(slog.String("dataType", "ptnop"), slog.String("pipeline", "archive")),
+		spoolDir, ptnopArchiveDir, ptnoparchive.NewExtractor(), maxSpanAge, maxDays)
 	if err != nil {
-		logger.Error("ptnoparchive.NewPipeline", slog.Any("err", err))
+		logger.Error("archive.NewPipeline", slog.Any("err", err))
 		env.Exit(1)
 	}
 
 	// Create the prometheus pipeline.
 	reg := prometheus.NewRegistry()
-	prom, err := ptnopprom.NewPipeline(env, logger.With(slog.String("pipeline", "prom")),
+	prom, err := ptnopprom.NewPipeline(env,
+		logger.With(slog.String("dataType", "ptnop"), slog.String("pipeline", "prom")),
 		reg, spoolDir)
 	if err != nil {
 		logger.Error("ptnopprom.NewPipeline", slog.Any("err", err))
@@ -150,7 +153,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Register the pipelines for each data type using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
-	ingestHandler.AddPipeline("ptnop", "archive", archive)
+	ingestHandler.AddPipeline("ptnop", "archive", ptnopArchive)
 	ingestHandler.AddPipeline("ptnop", "prom", prom)
 
 	// Run the servers and the maintenance in the background. When a server
@@ -177,7 +180,7 @@ func mainMain(ctx context.Context, args []string) error {
 	})
 
 	wg.Go(func() {
-		maintain(ctx, archive)
+		maintain(ctx, ptnopArchive)
 	})
 
 	// Wait for the goroutines to stop.
@@ -191,13 +194,15 @@ func mainMain(ctx context.Context, args []string) error {
 // maintenanceInterval is the interval between two maintenance runs.
 const maintenanceInterval = time.Hour
 
-// maintain runs [*ptnoparchive.Pipeline.Maintain] at startup and then every
-// [maintenanceInterval], until the context is done.
-func maintain(ctx context.Context, archive *ptnoparchive.Pipeline) {
+// maintain runs [*archive.Pipeline.Maintain] for each of the archives at
+// startup and then every [maintenanceInterval], until the context is done.
+func maintain(ctx context.Context, archives ...*archive.Pipeline) {
 	ticker := time.NewTicker(maintenanceInterval)
 	defer ticker.Stop()
 	for {
-		_ = archive.Maintain() // note: log messages already printed
+		for _, a := range archives {
+			_ = a.Maintain() // note: log messages already printed
+		}
 		select {
 		case <-ctx.Done():
 			return

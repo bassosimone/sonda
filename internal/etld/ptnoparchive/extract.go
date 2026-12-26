@@ -1,79 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Package ptnoparchive implements the [archive.Extractor] for the ptnop spans.
 package ptnoparchive
 
 import (
 	"bufio"
-	"fmt"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
-	"time"
 
+	"github.com/bassosimone/sonda/internal/etld/archive"
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
-	"github.com/bassosimone/sonda/internal/scand/spool"
 )
 
-// Ingest extracts the stdout of the span with the given ID into the daily
-// file of the pipeline directory.
+// Extractor is the [archive.Extractor] for the ptnop spans.
 //
-// It skips the spans older than the configured maxAge, logging a warning.
-//
-// On success, it logs the number of lines written.
-//
-// This method is concurrency safe. It serializes calls, so that the lines
-// of each span are contiguous in the daily file, regardless of how the
-// operating system handles concurrent appends.
-func (p *Pipeline) Ingest(spanID string) error {
-	// Serialize the calls.
-	p.mu.Lock()
-	defer p.mu.Unlock()
+// Construct using [NewExtractor].
+type Extractor struct{}
 
-	// Open the span directory.
-	spanDir, err := spool.OpenSpanDir(p.spoolDir, "ptnop", spanID)
+// NewExtractor creates a new [*Extractor].
+func NewExtractor() *Extractor {
+	return &Extractor{}
+}
+
+var _ archive.Extractor = &Extractor{}
+
+// DataType implements [archive.Extractor].
+func (e *Extractor) DataType() string {
+	return "ptnop"
+}
+
+// Extract implements [archive.Extractor].
+//
+// It copies the lines of the `stdout.txt` entity that parse as ptnop events.
+func (e *Extractor) Extract(dest io.Writer, logger *slog.Logger, span archive.Span) (int64, error) {
+	source, err := span.OpenEntity("stdout.txt")
 	if err != nil {
-		return fmt.Errorf("spool.OpenSpanDir: %w", err)
-	}
-
-	// Skip old spans: [*Pipeline.Maintain] assumes we do.
-	if spanDir.Created().Before(time.Now().Add(-p.maxAge)) {
-		p.logger.Warn("skip old span", slog.String("spanID", spanID))
-		return nil
-	}
-
-	// Open the source entity: `stdout.txt` inside the current span.
-	source, err := spanDir.OpenEntity("stdout.txt")
-	if err != nil {
-		return err
+		return 0, err
 	}
 	defer source.Close()
-
-	// Open the destination file.
-	dateOnlyTimestampUTC := spanDir.Created().UTC().Format("20060102") + "T000000Z"
-	outputPath := filepath.Join(p.dir, dateOnlyTimestampUTC+".jsonl")
-	dest, err := p.env.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0640)
-	if err != nil {
-		return err
-	}
-
-	// Extract the data.
-	numWritten, err := extractSpanLoop(dest, p.logger, source, spanDir)
-	if err != nil {
-		dest.Close()
-		return err
-	}
-
-	// Make sure we close the output file.
-	if err := dest.Close(); err != nil {
-		return err
-	}
-	p.logger.Info(
-		"Ingest",
-		slog.Int64("numEventsWritten", numWritten),
-		slog.String("spanId", spanID),
-	)
-	return nil
+	return extractSpanLoop(dest, logger, source, span)
 }
 
 // extractMaxLineSize is the maximum accepted line size.
@@ -86,7 +51,7 @@ func extractSpanLoop(
 	dest io.Writer,
 	logger *slog.Logger,
 	sourceFp io.Reader,
-	spanDir *spool.SpanDir,
+	span archive.Span,
 ) (int64, error) {
 	// Create the scanner.
 	scanner := bufio.NewScanner(sourceFp)
@@ -109,7 +74,7 @@ func extractSpanLoop(
 				"ptnopdata.ParseEvent",
 				slog.Any("err", err),
 				slog.Int64("line", lineID),
-				slog.String("spanID", spanDir.ID()),
+				slog.String("spanID", span.ID()),
 			)
 			continue
 		}
