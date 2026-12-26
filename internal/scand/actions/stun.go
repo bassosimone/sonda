@@ -27,9 +27,9 @@ type stunAction struct {
 }
 
 // newSTUNAction constructs a new [*stunAction] instance.
-func newSTUNAction(conn WorkflowPtnopConn, runner *WorkflowRunner) workflowAction {
+func newSTUNAction(measured WorkflowMeasured, runner *WorkflowRunner) workflowAction {
 	return &stunAction{
-		Conn:   conn,
+		Conn:   measured.Ptnop(),
 		Runner: runner,
 	}
 }

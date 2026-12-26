@@ -168,7 +168,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		return nil, err
 	}
 	defer uconn.Close()
-	conn := ptnoprpc.NewClientConn(uconn)
+	measured := &workflowMeasured{ptnop: ptnoprpc.NewClientConn(uconn)}
 
 	// 4. Open the spool, which the runners of all the workflows share.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
@@ -192,7 +192,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		runner := actions.NewWorkflowRunner(spoolRootDir)
 
 		// Defer acting upon the errors until we have synced the state.
-		runSpecErr := runner.RunSpec(ctx, conn, logger, spec.Data)
+		runSpecErr := runner.RunSpec(ctx, measured, logger, spec.Data)
 		ingestErr := ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
 
 		if err := state.DidRun(env, spec); err != nil {

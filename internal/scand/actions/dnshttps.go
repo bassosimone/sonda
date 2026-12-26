@@ -22,9 +22,9 @@ type dnsOverHTTPSAction struct {
 }
 
 // newDNSOverHTTPSAction constructs a new [*dnsOverHTTPSAction] instance.
-func newDNSOverHTTPSAction(conn WorkflowPtnopConn, runner *WorkflowRunner) workflowAction {
+func newDNSOverHTTPSAction(measured WorkflowMeasured, runner *WorkflowRunner) workflowAction {
 	return &dnsOverHTTPSAction{
-		Conn:   conn,
+		Conn:   measured.Ptnop(),
 		Runner: runner,
 	}
 }

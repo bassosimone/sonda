@@ -22,9 +22,9 @@ type dnsOverUDPAction struct {
 }
 
 // newDNSOverUDPAction constructs a new [*dnsOverUDPAction] instance.
-func newDNSOverUDPAction(conn WorkflowPtnopConn, runner *WorkflowRunner) workflowAction {
+func newDNSOverUDPAction(measured WorkflowMeasured, runner *WorkflowRunner) workflowAction {
 	return &dnsOverUDPAction{
-		Conn:   conn,
+		Conn:   measured.Ptnop(),
 		Runner: runner,
 	}
 }

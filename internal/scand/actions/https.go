@@ -22,9 +22,9 @@ type httpsAction struct {
 }
 
 // newHTTPSAction constructs a new [*httpsAction] instance.
-func newHTTPSAction(conn WorkflowPtnopConn, runner *WorkflowRunner) workflowAction {
+func newHTTPSAction(measured WorkflowMeasured, runner *WorkflowRunner) workflowAction {
 	return &httpsAction{
-		Conn:   conn,
+		Conn:   measured.Ptnop(),
 		Runner: runner,
 	}
 }

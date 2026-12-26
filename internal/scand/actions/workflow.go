@@ -96,7 +96,7 @@ type workflowAction interface {
 }
 
 // actionConstructor is the type of the func that constructs a new [workflowAction].
-type actionConstructor func(WorkflowPtnopConn, *WorkflowRunner) workflowAction
+type actionConstructor func(WorkflowMeasured, *WorkflowRunner) workflowAction
 
 // WorkflowRunner runs a workflow and keeps shared state.
 //
@@ -129,7 +129,7 @@ func NewWorkflowRunner(rootDir *spool.RootDir) *WorkflowRunner {
 
 // RunSpec runs the given [WorkflowSpec].
 func (r *WorkflowRunner) RunSpec(
-	ctx context.Context, conn WorkflowPtnopConn, logger *slog.Logger, spec *WorkflowSpec) error {
+	ctx context.Context, measured WorkflowMeasured, logger *slog.Logger, spec *WorkflowSpec) error {
 	logger = logger.With("workflowName", spec.Name)
 	var errv []error
 	for _, step := range spec.Steps {
@@ -137,7 +137,7 @@ func (r *WorkflowRunner) RunSpec(
 			errv = append(errv, ctx.Err())
 			break
 		}
-		action, err := r.newAction(conn, &step)
+		action, err := r.newAction(measured, &step)
 		if err != nil {
 			logger.Warn(
 				"r.newAction",
@@ -156,12 +156,12 @@ func (r *WorkflowRunner) RunSpec(
 
 // newAction constructs a new [workflowAction] by name.
 func (r *WorkflowRunner) newAction(
-	conn WorkflowPtnopConn, step *WorkflowStep) (workflowAction, error) {
+	measured WorkflowMeasured, step *WorkflowStep) (workflowAction, error) {
 	ctor, ok := r.actions[step.Run]
 	if !ok || ctor == nil {
 		return nil, fmt.Errorf("unknown action: %q", step.Run)
 	}
-	return newActionWrapper(ctor(conn, r)), nil
+	return newActionWrapper(ctor(measured, r)), nil
 }
 
 // actionWrapper wraps an action execution.
@@ -235,6 +235,12 @@ func (r *WorkflowRunner) tags() []string {
 		result = append(result, k+"="+v)
 	}
 	return result
+}
+
+// WorkflowMeasured abstracts over the sonda-measured RPCs.
+type WorkflowMeasured interface {
+	// Ptnop returns the ptnop connection, which all the steps share.
+	Ptnop() WorkflowPtnopConn
 }
 
 // WorkflowPtnopConn abstracts over a [*ptnoprpc.ClientConn].
