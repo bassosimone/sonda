@@ -19,13 +19,13 @@ and a span of the spool.
 An error is returned when no pipeline with that name exists for the data type.
 The pipelines are:
 .TP
-.B etl\-ptnop\-archive
-Appends the ptnop events of the span to the daily archive file.
+.B archive
+For ptnop spans, appends the events of the span to the daily archive file.
 At startup and then every hour, it compresses the days to which no span can be appended
 anymore, and removes the days older than the retention period.
 .TP
-.B etl\-ptnop\-prom
-Updates the Prometheus metrics with the ptnop events of the span.
+.B prom
+For ptnop spans, updates the Prometheus metrics with the events of the span.
 The metrics socket returns them in the Prometheus text format.
 .PP
 For the options, run:

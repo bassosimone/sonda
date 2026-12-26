@@ -114,7 +114,7 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the archive pipeline.
-	archive, err := ptnoparchive.NewPipeline(env, logger.With(slog.String("pipeline", "etl-ptnop-archive")),
+	archive, err := ptnoparchive.NewPipeline(env, logger.With(slog.String("pipeline", "archive")),
 		spoolDir, ptnopArchiveDir, maxSpanAge, maxDays)
 	if err != nil {
 		logger.Error("ptnoparchive.NewPipeline", slog.Any("err", err))
@@ -123,7 +123,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Create the prometheus pipeline.
 	reg := prometheus.NewRegistry()
-	prom, err := ptnopprom.NewPipeline(env, logger.With(slog.String("pipeline", "etl-ptnop-prom")),
+	prom, err := ptnopprom.NewPipeline(env, logger.With(slog.String("pipeline", "prom")),
 		reg, spoolDir)
 	if err != nil {
 		logger.Error("ptnopprom.NewPipeline", slog.Any("err", err))
@@ -150,8 +150,8 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Register the pipelines for each data type using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
-	ingestHandler.AddPipeline("ptnop", "etl-ptnop-archive", archive)
-	ingestHandler.AddPipeline("ptnop", "etl-ptnop-prom", prom)
+	ingestHandler.AddPipeline("ptnop", "archive", archive)
+	ingestHandler.AddPipeline("ptnop", "prom", prom)
 
 	// Run the servers and the maintenance in the background. When a server
 	// fails, cancel the context, so that all the goroutines stop.

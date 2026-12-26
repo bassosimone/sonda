@@ -31,8 +31,8 @@ type SpansCollector interface {
 
 // validName contains the valid pipeline names.
 var validName = map[string]bool{
-	"etl-ptnop-archive": true,
-	"etl-ptnop-prom":    true,
+	"archive": true,
+	"prom":    true,
 }
 
 // ValidName returns whether a pipeline name is valid.

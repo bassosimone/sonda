@@ -32,7 +32,7 @@ steps:
 
 triggers:
   # Uncomment to archive at /var/lib/sonda/archive.
-  #- "etl-ptnop-archive"
+  #- "archive"
 
   # Comment out to stop updating the Prometheus exporter.
-  - "etl-ptnop-prom"
+  - "prom"
