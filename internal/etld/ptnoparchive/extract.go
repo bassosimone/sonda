@@ -68,6 +68,8 @@ func extractSpanLoop(
 		if len(line) <= 0 {
 			continue
 		}
+		// Validate the shape of the known fields, but do not normalize: we
+		// archive the original line.
 		_, err := ptnopdata.ParseEvent(line)
 		if err != nil {
 			logger.Warn(
