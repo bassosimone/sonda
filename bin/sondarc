@@ -41,18 +41,14 @@ start)
 		--runtime-dir="run/sonda/etld" \
 		--spool-dir="var/spool/sonda"
 
-	# TODO(bassosimone): the main problems with sonda-scand
-	# that make it hard to run are the following:
-	#
-	# 1. it is not possible to disable HTTP
-	#
-	# 2. the scheduler state maybe should be a directory
-	#
-	# 3. the slice dir maybe should be optional
-	#
-	# 4. the workflow file is required and I am not super
-	#    convinced about the overall ergonomy
-
+	systemd-run --unit=sonda-dev-scand "${unit_opts[@]}" \
+		"$treetop/usr/libexec/sonda/sonda-scand" \
+		--etld-runtime-dir="run/sonda/etld" \
+		--measured-runtime-dir="run/sonda/measured" \
+		--spool-dir="var/spool/sonda" \
+		--state-dir="var/lib/sonda/scan" \
+		--workflow-dir="etc/sonda/scan" \
+		--workflow-dir="var/lib/sonda/scan"
 	;;
 
 status)
