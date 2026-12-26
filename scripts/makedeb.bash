@@ -32,7 +32,8 @@ set -x
 # CGO_ENABLED=0 keeps libc out (see the Debian packaging design doc).
 export CGO_ENABLED=0
 install -d "$stage/usr/bin"
-install -m755 ./dist/systemd/bin/sonda "$stage/usr/bin/sonda"
+install -m755 ./dist/systemd/usr/bin/sonda "$stage/usr/bin/sonda"
+install -m755 ./dist/systemd/usr/bin/sondactl "$stage/usr/bin/sondactl"
 
 install -d "$stage/usr/libexec/sonda"
 ldflags_buildcfg="github.com/bassosimone/sonda/internal/common/buildcfg"

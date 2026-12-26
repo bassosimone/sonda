@@ -1,0 +1,4 @@
+#!/bin/sh
+export SONDA_ETC_PATH=/etc/sonda
+export SONDA_RUN_PATH=/run/sonda
+exec /usr/libexec/sonda/sondactl "$@"
