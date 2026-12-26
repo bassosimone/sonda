@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io/fs"
 	"math/rand/v2"
+	"path/filepath"
 	"time"
 
 	"github.com/bassosimone/runtimex"
@@ -111,24 +112,25 @@ func (s *State) Store(env *testable.Environ) error {
 // GetOrCreateWorkflowState returns the [*WorkflowState] if it already
 // exists and otherwise registers and returns an empty state.
 func (s *State) GetOrCreateWorkflowState(spec *WorkflowSpec) *WorkflowState {
-	state, found := s.Workflows[spec.Path]
+	state, found := s.Workflows[spec.Name]
 	if !found {
 		state = &WorkflowState{}
-		s.Workflows[spec.Path] = state
+		s.Workflows[spec.Name] = state
 	}
 	return state
 }
 
-// WorkflowSpec wraps [*actions.WorkflowSpec] to add the absolute
-// file path from which the spec has been loaded.
+// WorkflowSpec wraps [*actions.WorkflowSpec] to add the name and the
+// absolute path of the file from which the spec has been loaded.
 //
-// We need to record the absolute path because that is the key
-// used to distinguish between workflow files. Thus, renaming a
-// specific workflow resets its schedule.
+// The file name is the key used to distinguish between workflow files,
+// so a file with the same name in another directory shares the same
+// schedule. Thus, renaming a specific workflow resets its schedule.
 //
 // Construct using [LoadWorkflowSpec].
 type WorkflowSpec struct {
 	Data *actions.WorkflowSpec
+	Name string
 	Path string
 }
 
@@ -146,6 +148,7 @@ func (s *State) LoadWorkflowSpec(env *testable.Environ, path string) (*WorkflowS
 
 	wrapper := &WorkflowSpec{
 		Data: spec,
+		Name: filepath.Base(path),
 		Path: path,
 	}
 	return wrapper, nil
