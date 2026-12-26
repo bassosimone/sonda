@@ -9,9 +9,7 @@ sonda\-measured \- sonda network measurement daemon
 runs network measurements on behalf of other
 .B sonda
 components.
-The
-.B sonda\-measured.service
-unit starts it.
+The system service manager (e.g., systemd on Linux) starts it.
 It is not meant to be run by hand, except for debugging.
 .PP
 It serves each measurement service on its own Unix socket
@@ -27,8 +25,8 @@ For the options, run:
 .SH FILES
 .TP
 .I /run/sonda/measured/
-Runtime directory containing the sockets, created by systemd when
-the unit starts and removed when it stops.
+Runtime directory containing the sockets, created when
+the daemon starts and removed when it stops.
 .TP
 .I /run/sonda/measured/ptnop.sock
 Socket accepting ptnop measurement requests.
@@ -36,8 +34,7 @@ Members of the
 .B _sonda
 group can connect to it.
 .SH SEE ALSO
-.BR sonda (7),
-.BR systemd.exec (5)
+.BR sonda (7)
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE

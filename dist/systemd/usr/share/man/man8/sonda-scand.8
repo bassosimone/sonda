@@ -11,9 +11,7 @@ runs the
 workflows when they are due and exports the
 .B sonda
 metrics.
-The
-.B sonda\-scand.service
-unit starts it.
+The system service manager (e.g., systemd on Linux) starts it.
 It is not meant to be run by hand, except for debugging.
 .PP
 Each workflow has a cadence.
@@ -41,9 +39,10 @@ The daemon serves Prometheus metrics at
 by default.
 At each request, it fetches the ptnop metrics from
 .BR sonda\-etld (8)
-and merges them with the resource usage of the
-.B \%system\-sonda.slice
-cgroup.
+and, on Linux, merges them with the resource usage of the
+cgroup containing the
+.B sonda
+daemons.
 It rejects requests whose Host header does not name the
 loopback interface.
 .PP
@@ -59,9 +58,7 @@ Configuration file, from which the daemon reads
 .BR spool.gc.max\-age .
 .TP
 .I /etc/sonda/scan/*.yml
-Workflows that the
-.B sonda\-scand.service
-unit passes to the daemon.
+Workflows that the service definition passes to the daemon.
 .TP
 .I /run/sonda/etld/
 Runtime directory of
@@ -74,7 +71,8 @@ Runtime directory of
 containing the ptnop socket.
 .TP
 .I /sys/fs/cgroup/system.slice/system\-sonda.slice/
-Cgroup v2 directory from which the daemon reads the resource usage.
+On Linux, the cgroup v2 directory from which the daemon reads the
+resource usage.
 .TP
 .I /var/lib/sonda/scan/sched.json
 Scheduler state recording when each workflow last ran and
@@ -87,8 +85,7 @@ Spool in which the daemon stores the measurement results.
 .SH SEE ALSO
 .BR sonda (7),
 .BR sonda\-etld (8),
-.BR sonda\-measured (8),
-.BR systemd.exec (5)
+.BR sonda\-measured (8)
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE

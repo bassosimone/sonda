@@ -9,9 +9,7 @@ sonda\-etld \- sonda ETL daemon
 processes the measurements that other
 .B sonda
 components store in the spool.
-The
-.B sonda\-etld.service
-unit starts it.
+The system service manager (e.g., systemd on Linux) starts it.
 It is not meant to be run by hand, except for debugging.
 .PP
 It serves each service on its own Unix socket
@@ -43,8 +41,8 @@ The
 setting is the retention period of the daily archive files.
 .TP
 .I /run/sonda/etld/
-Runtime directory containing the sockets, created by systemd when
-the unit starts and removed when it stops.
+Runtime directory containing the sockets, created when
+the daemon starts and removed when it stops.
 .TP
 .I /run/sonda/etld/ptnop\-ingest.sock
 Socket accepting ptnop ingest requests.
@@ -65,8 +63,7 @@ Directory containing the daily archive files.
 Spool directory from which the pipelines read the spans.
 .SH SEE ALSO
 .BR sonda (7),
-.BR sonda\-measured (8),
-.BR systemd.exec (5)
+.BR sonda\-measured (8)
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
