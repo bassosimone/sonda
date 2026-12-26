@@ -1,6 +1,10 @@
-# Frequent lightweight DNS-over-UDP measurements.
+# Default workflow: frequent lightweight DNS-over-UDP measurements.
+#
+# To add workflows, or to replace this one, write files in
+# /var/lib/sonda/scan. A file there with the same name as this
+# one replaces it. See sonda-scand(8).
 
-name: "dns_udp"
+name: "frequent"
 
 cadence: "@frequent"
 

@@ -1,6 +1,12 @@
-name: "dns_https"
+# Default workflow: hourly lightweight DNS-over-HTTPS and HTTPS measurements.
+#
+# To add workflows, or to replace this one, write files in
+# /var/lib/sonda/scan. A file there with the same name as this
+# one replaces it. See sonda-scand(8).
 
-cadence: "@hourly/4"
+name: "hourly"
+
+cadence: "@hourly"
 
 steps:
   - name: "STUN lookup"
@@ -17,19 +23,12 @@ steps:
       query_name: www.example.com
       server: dns.google
 
-  - name: "DNS over HTTPS via Quad9"
-    run: dns-over-https
+  - name: "HTTPS GET Google generate_204"
+    run: https
     with:
+      host: www.google.com
       optimize: size
-      query_name: www.example.com
-      server: dns.quad9.net
-
-  - name: "DNS over HTTPS via Cloudflare"
-    run: dns-over-https
-    with:
-      optimize: size
-      query_name: www.example.com
-      server: cloudflare-dns.com
+      url_path: /generate_204
 
 triggers:
   # Uncomment to archive at /var/lib/sonda/archive.
