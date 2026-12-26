@@ -197,10 +197,13 @@ func Dial(
 	conn = samplingConn
 
 	// 8. Optional TLS handshake.
+	//
+	// Note: ndt-server is http/1.1 only but we offer h2 to produce
+	// a more common and typically looking handshake
 	if scheme == "wss" {
 		tcfg := &tls.Config{
 			InsecureSkipVerify: epnt.SkipVerify,
-			NextProtos:         []string{"h2", "http/1.1"}, // use a standard ALPN
+			NextProtos:         []string{"h2", "http/1.1"},
 			ServerName:         sni,
 		}
 		tracer.OnDialTLSHandshakeStart(tcfg)
