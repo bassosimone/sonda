@@ -1,133 +1,28 @@
-'\" t
 .TH SONDA 1 "@DATE@" "sonda @VERSION@" "User Commands"
 .SH NAME
-sonda \- network quality of experience probe
+sonda \- deprecated sonda command
 .SH SYNOPSIS
 .B sonda
 .I command
 .RI [ args ...]
 .SH DESCRIPTION
 .B sonda
-is an experimental network probe.
-It measures STUN, DNS over UDP, DNS over HTTPS, and HTTPS, and
-stores the raw results in a local spool.
-It can also archive the raw events into daily files for later analysis.
+is deprecated and will most likely be removed in a future release.
+Use
+.BR sondactl (1)
+instead.
+For example,
+.B sonda measure\-ptnop
+now runs
+.BR "\%sondactl debug ptnop" .
 .PP
-The Debian package installs
-.BR sonda\-scand (8),
-which runs the workflows in
-.I /etc/sonda/scan/
-when they are due according to their cadence.
-After each workflow,
-.BR sonda\-scand (8)
-asks
-.BR sonda\-etld (8)
-to archive the events of the new spool entries and to update the
-metrics, depending on the pipelines that the workflow lists among
-its triggers.
-The package also installs a systemd timer that runs
-.B sonda spool\-gc
-every hour to remove old spool entries.
-.PP
-The package installs these background daemons, each started by its
-own systemd unit:
-.PP
-.TS
-lb lb
-l l.
-Daemon	Role
-\fBsonda\-etld\fR(8)	Archives spool entries and computes metrics.
-\fBsonda\-measured\fR(8)	Runs the measurements.
-\fBsonda\-scand\fR(8)	Runs the due workflows and exports the metrics.
-.TE
-.PP
-This tool is under active development and its interface may change.
-For the full list of commands and per\-command help, run:
-.PP
-.RS 4
-.B sonda \-\-help
-.br
-.BI "sonda " command " \-\-help"
-.RE
-.SH FILES
-.TP
-.I /etc/sonda/config.toml
-Settings for the
-.B sonda
-commands, such as the maximum age of spool entries.
-The commented\-out values are the defaults.
-.TP
-.I /etc/sonda/scan/*.yml
-Workflows that
-.BR sonda\-scand (8)
-runs.
-.TP
-.I /var/lib/sonda/scan/sched.json
-Scheduler state recording when each workflow last ran and
-when it is next due.
-.TP
-.I /var/spool/sonda/
-Spool with one directory per measurement, containing the measurement
-events and, when the workflow requests it, the HTTP response body.
-The spool garbage collection removes entries older than six hours
-by default.
-Members of the
-.B _sonda
-group can read it.
-.TP
-.I /var/lib/sonda/archive/
-Daily archive of ptnop events, written as
-.IR \%ptnop/YYYYMMDDT000000Z.jsonl ,
-and compressed as
-.IR \%ptnop/YYYYMMDDT000000Z.jsonl.zst
-once no more data can be appended.
-Files older than 90 days are removed by default.
-Members of the
-.B _sonda
-group can read them.
-.TP
-.I /run/sonda/
-Runtime state of the
-.B sonda
-commands and daemons, such as sockets,
-with one subdirectory each.
-The daemon manual pages document their own subdirectories.
-.TP
-.I /usr/libexec/sonda/
-The
-.B sonda
-executable and its plugins.
-.TP
-.I /usr/share/sonda/plugins/
-Plugin registry.
-An executable in
-.I /usr/libexec/sonda/
-is a plugin only if this directory contains its description file.
-.B "sonda \-\-help"
-shows the first line of that file.
-.SH ENVIRONMENT
-.TP
-.B SONDA_ETC_PATH
-Directory containing
-.I config.toml
-(default:
-.IR /etc/sonda ).
-When empty, no config file is read.
-.TP
-.B SONDA_EXEC_PATH
-Directory containing the executable and its plugins
-(default:
-.IR /usr/libexec/sonda ).
-.TP
-.B SONDA_SHARE_PATH
-Directory containing the plugin registry
-(default:
-.IR /usr/share/sonda ).
-When empty, no plugins are loaded.
+See
+.BR sonda (7)
+for an overview of
+.BR sonda .
 .SH SEE ALSO
-.BR sonda\-etld (8),
-.BR sonda\-measured (8),
-.BR sonda\-scand (8)
+.BR sondactl (1),
+.BR sonda (7)
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
