@@ -1,0 +1,69 @@
+#!/bin/bash
+
+#
+# Start/stop/control development sonda daemons installed
+# inside the development tree `./dist/systemd`.
+#
+
+set -euo pipefail
+
+print_usage_and_exit() {
+	echo "usage: $0 logs|start|status|stop" 1>&2
+	exit 1
+}
+
+if (($# != 1)); then
+	print_usage_and_exit
+fi
+
+toplevel="$(dirname "$(dirname "$(readlink -f "$0")")")"
+treetop="$toplevel/dist/systemd"
+rundir="${XDG_RUNTIME_DIR:?not set: sondarc needs a systemd user session}"
+
+unit_opts=(--collect --user --slice=sonda-dev
+	-E SONDA_ETC_PATH="$treetop/etc/sonda"
+	-p WorkingDirectory="$treetop" -p Type=exec)
+
+command="$1"
+case "$command" in
+logs)
+	journalctl --user -f -u 'sonda-dev-*'
+	;;
+
+start)
+	systemd-run --unit=sonda-dev-measured "${unit_opts[@]}" \
+		"$treetop/usr/libexec/sonda/sonda-measured" \
+		--runtime-dir="run/sonda/measured"
+
+	systemd-run --unit=sonda-dev-etld "${unit_opts[@]}" \
+		"$treetop/usr/libexec/sonda/sonda-etld" \
+		--archive-dir="var/lib/sonda/archive" \
+		--runtime-dir="run/sonda/etld" \
+		--spool-dir="var/spool/sonda"
+
+	# TODO(bassosimone): the main problems with sonda-scand
+	# that make it hard to run are the following:
+	#
+	# 1. it is not possible to disable HTTP
+	#
+	# 2. the scheduler state maybe should be a directory
+	#
+	# 3. the slice dir maybe should be optional
+	#
+	# 4. the workflow file is required and I am not super
+	#    convinced about the overall ergonomy
+
+	;;
+
+status)
+	systemctl --user list-units --all 'sonda-dev-*'
+	;;
+
+stop)
+	systemctl --user stop sonda-dev.slice
+	;;
+
+*)
+	print_usage_and_exit
+	;;
+esac

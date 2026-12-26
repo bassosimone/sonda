@@ -1,0 +1,16 @@
+#!/bin/bash
+# Execute sondactl inside the dev environment at `./dist/systemd`.
+
+set -euo pipefail
+
+toplevel="$(dirname "$(dirname "$(readlink -f "$0")")")"
+treetop="$toplevel/dist/systemd"
+
+tmpdir="$(mktemp -d)"
+cleanup() {
+	rm -rf "$tmpdir"
+}
+trap cleanup EXIT
+ln -s "$treetop/run/sonda" "$tmpdir/sonda-run"
+
+env SONDA_RUN_PATH="$tmpdir/sonda-run" "$treetop/usr/libexec/sonda/sondactl" "$@"
