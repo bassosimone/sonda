@@ -73,7 +73,7 @@ func mainMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(
-		"Run the workflows listed with `--workflow-file` when they are due. "+
+		"Run the `*.yml` workflows in `--workflow-dir` when they are due. "+
 			"Each step sends a measurement request to the `sonda-measured` server "+
 			"listening in `--measured-runtime-dir`, and stores the results in the spool. "+
 			"After each workflow, ask the `sonda-etld` server listening in "+
@@ -117,10 +117,9 @@ func mainMain(ctx context.Context, args []string) error {
 		"Remove spans older than `DURATION` from the spool.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringSliceVar(
-		&cfg.WorkflowFiles, 0, "workflow-file",
-		"Load the workflow steps from `FILE` (required).",
-		"Can be repeated to run multiple workflows.")
+	fset.StringVar(&cfg.WorkflowDir, 0, "workflow-dir",
+		"Load the `*.yml` workflow files from `DIR`.",
+		"Default: `@DEFAULT_VALUE@`.")
 
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using ExitOnError
 
@@ -131,12 +130,6 @@ func mainMain(ctx context.Context, args []string) error {
 	if configErr != nil {
 		logger.Error("config.ReadDefaultsInto", slog.Any("err", configErr))
 		env.Exit(1)
-	}
-
-	// Make sure there is something to do.
-	if len(cfg.WorkflowFiles) <= 0 {
-		logger.Error("no `--workflow-file` specified; nothing to do.")
-		env.Exit(2)
 	}
 
 	// Compute the metrics socket path.

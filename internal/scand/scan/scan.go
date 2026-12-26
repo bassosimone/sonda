@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/bassosimone/runtimex"
@@ -38,18 +39,18 @@ type Config struct {
 	// StateDir is the state directory containing the scheduler state.
 	StateDir string
 
-	// WorkflowFiles contains the paths of the workflow files to load.
-	WorkflowFiles []string
+	// WorkflowDir is the directory containing the `*.yml` workflow files.
+	WorkflowDir string
 }
 
-// NewConfig returns a [*Config] using the default paths and no workflow files.
+// NewConfig returns a [*Config] using the default paths.
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
 		SpoolDir:           config.SpoolDir,
 		StateDir:           config.ScanStateDir,
-		WorkflowFiles:      []string{},
+		WorkflowDir:        config.ScanWorkflowDir,
 	}
 }
 
@@ -64,13 +65,15 @@ type Result struct {
 	NextRun time.Time
 }
 
-// Run loads the scheduler state and the workflow files, runs the due workflows
-// in order, and asks `sonda-etld` to ingest the results of each workflow.
+// Run loads the scheduler state and the `*.yml` workflow files in the
+// workflow directory, sorted by name, runs the due workflows in order,
+// and asks `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow file that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot load any workflow file, when it cannot connect to
+// state, when it cannot read the workflow directory, when it cannot load
+// any workflow file (including when there is none), when it cannot connect to
 // `sonda-measured`, or when it cannot persist the scheduler state. Otherwise,
 // returns a [*Result] and no error.
 func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *Config) (*Result, error) {
@@ -99,8 +102,23 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	}
 
 	// 2. Load the workflow files, skipping those we cannot load.
+	//
+	// Note that [os.ReadDir] returns the entries sorted by name.
+	entries, err := env.ReadDir(cfg.WorkflowDir)
+	if err != nil {
+		logger.Error(
+			"reading workflow dir",
+			slog.Any("err", err),
+			slog.String("path", cfg.WorkflowDir),
+		)
+		return nil, err
+	}
 	var specs []*scheduler.WorkflowSpec
-	for _, entry := range cfg.WorkflowFiles {
+	for _, dentry := range entries {
+		if dentry.IsDir() || !strings.HasSuffix(dentry.Name(), ".yml") {
+			continue
+		}
+		entry := filepath.Join(cfg.WorkflowDir, dentry.Name())
 		spec, err := state.LoadWorkflowSpec(env, entry)
 		if err != nil {
 			logger.Warn(
