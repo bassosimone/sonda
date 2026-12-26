@@ -8,13 +8,16 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
@@ -59,6 +62,7 @@ func mainMain(ctx context.Context, args []string) error {
 	var (
 		cfg           = scan.NewConfig()
 		httpAddress   = presets.Metrics.HTTP.Address
+		runtimeDir    = config.ScandRuntimeDir
 		sliceDir      = ""
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
@@ -78,8 +82,9 @@ func mainMain(ctx context.Context, args []string) error {
 			"listening in `--measured-runtime-dir`, and stores the results in the spool. "+
 			"After each workflow, ask the `sonda-etld` server listening in "+
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
-		"When `--metrics-http-address` is not empty, export sonda Prometheus "+
-			"metrics at that address. Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
+		"Serve sonda Prometheus metrics on the `metrics.sock` Unix socket in "+
+			"`--runtime-dir` and, when `--metrics-http-address` is not empty, "+
+			"over HTTP at that address. Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
 			"when `--slice-dir` is not empty, read the resource usage of the sonda slice from it.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
@@ -98,6 +103,10 @@ func mainMain(ctx context.Context, args []string) error {
 	fset.StringVar(&httpAddress, 0, "metrics-http-address",
 		"Export Prometheus metrics at the given TCP `ADDR`.",
 		"An empty value disables serving the metrics.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&runtimeDir, 0, "runtime-dir",
+		"Runtime `DIR` containing the unix socket.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&sliceDir, 0, "slice-dir",
@@ -138,12 +147,20 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(2)
 	}
 
-	// Compute the metrics socket path.
-	metricsSocket, err := metricsrpc.SocketPath(cfg.EtldRuntimeDir, "ptnop")
+	// Compute the path of the etld metrics socket.
+	etldMetricsSocket, err := metricsrpc.SocketPath(cfg.EtldRuntimeDir, "ptnop")
 	if err != nil {
 		logger.Error("metricsrpc.SocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
+
+	// Create the metrics listening socket.
+	metricsServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, promhandler.SocketName))
+	if err != nil {
+		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
+		env.Exit(1)
+	}
+	metricsServer.Logger = logger.With(slog.String("service", "metrics"))
 
 	// Open the spool for garbage collection.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
@@ -152,13 +169,26 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Prepare for managing a pool of goroutines.
+	// Prepare for managing a pool of goroutines. When a server fails,
+	// cancel the context, so that all the goroutines stop.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	failed := &atomic.Bool{}
 	wg := &sync.WaitGroup{}
 
+	// Create the gatherer shared by the metrics socket and the HTTP server.
+	gatherer := promhandler.NewGatherer(ctx, env, logger, etldMetricsSocket, sliceDir)
+
+	// Serve the metrics on the Unix socket.
+	wg.Go(func() {
+		if err := metricsServer.Serve(ctx, metricsrpc.NewUnixRPCHandler(gatherer)); err != nil {
+			// note: log message already printed
+			failed.Store(true)
+			cancel()
+		}
+	})
+
 	// Serve the /metrics endpoint if needed.
-	var httpServeErr error
 	if httpAddress != "" {
 		listener, err := env.ListenConfig.Listen(ctx, "tcp", httpAddress)
 		if err != nil {
@@ -169,7 +199,7 @@ func mainMain(ctx context.Context, args []string) error {
 		logger.Info("listening", slog.String("addr", httpAddress))
 
 		mux := http.NewServeMux()
-		mux.Handle("/metrics", promhandler.New(ctx, env, logger, metricsSocket, sliceDir))
+		mux.Handle("/metrics", promhandler.New(gatherer))
 		srvr := &http.Server{
 			Handler:             validateHostHandler(mux),
 			ReadTimeout:         30 * time.Second,
@@ -186,13 +216,13 @@ func mainMain(ctx context.Context, args []string) error {
 		defer stop()
 
 		wg.Go(func() {
-			httpServeErr = srvr.Serve(listener)
-			if errors.Is(httpServeErr, http.ErrServerClosed) {
-				httpServeErr = nil
+			err := srvr.Serve(listener)
+			if errors.Is(err, http.ErrServerClosed) {
 				return
 			}
-			logger.Error("srvr.Serve", slog.Any("err", httpServeErr))
-			cancel() // only if it failed
+			logger.Error("srvr.Serve", slog.Any("err", err))
+			failed.Store(true)
+			cancel()
 		})
 	}
 
@@ -208,7 +238,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Wait for the background goroutines to stop.
 	wg.Wait()
-	if httpServeErr != nil {
+	if failed.Load() {
 		env.Exit(1)
 	}
 	return nil

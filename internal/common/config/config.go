@@ -51,6 +51,11 @@ func DefaultMeasuredRuntimeDir(env *testable.Environ) string {
 // Not configurable: it must match the value in `sonda-etld.service`.
 const EtldRuntimeDir = "/run/sonda/etld"
 
+// ScandRuntimeDir is the `sonda-scand` runtime directory.
+//
+// Not configurable: it must match the value in `sonda-scand.service`.
+const ScandRuntimeDir = "/run/sonda/scand"
+
 // ArchiveDir is the top-level archive directory.
 //
 // Not configurable: `tmpfiles.d` creates it and `sonda-etld.service`

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package promhandler implements the HTTP handler exporting the sonda
-// Prometheus metrics.
+// Package promhandler implements the gatherer and the HTTP handler
+// exporting the sonda Prometheus metrics.
 //
-// At each scrape, the handler fetches the ptnop metrics from the
+// At each scrape, the gatherer fetches the ptnop metrics from the
 // `sonda-etld` metrics socket and merges them with the resource usage
 // of the sonda cgroup v2 slice.
 package promhandler
@@ -22,30 +22,38 @@ import (
 	dto "github.com/prometheus/client_model/go"
 )
 
-// New returns an [http.Handler] serving the ptnop metrics fetched from
-// metricsSocket merged with the resource usage of the cgroup v2 sliceDir
-// (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
+// SocketName is the name of the `sonda-scand` metrics socket
+// inside its runtime directory.
+const SocketName = "metrics.sock"
+
+// NewGatherer returns a [prometheus.Gatherer] gathering the ptnop metrics
+// fetched from metricsSocket merged with the resource usage of the cgroup
+// v2 sliceDir (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
 //
-// When sliceDir is empty, the handler does not export the resource usage.
+// When sliceDir is empty, the gatherer does not export the resource usage.
 //
-// When fetching or reading fails, the handler logs and omits the
+// When fetching or reading fails, the gatherer logs and omits the
 // corresponding metrics, rather than failing the scrape, to avoid
 // returning a 500.
 //
 // The ctx bounds the fetches from metricsSocket.
-func New(ctx context.Context, env *testable.Environ, logger *slog.Logger,
-	metricsSocket, sliceDir string) http.Handler {
+func NewGatherer(ctx context.Context, env *testable.Environ, logger *slog.Logger,
+	metricsSocket, sliceDir string) prometheus.Gatherer {
 	reg := prometheus.NewRegistry()
 	if sliceDir != "" {
 		reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
 	}
-	gatherers := prometheus.Gatherers{
+	return prometheus.Gatherers{
 		prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
 			return gatherRemote(ctx, env, logger, metricsSocket), nil
 		}),
 		reg,
 	}
-	return promhttp.HandlerFor(gatherers, promhttp.HandlerOpts{})
+}
+
+// New returns an [http.Handler] serving the metrics of the given gatherer.
+func New(gatherer prometheus.Gatherer) http.Handler {
+	return promhttp.HandlerFor(gatherer, promhttp.HandlerOpts{})
 }
 
 // gatherTimeout is the maximum time to fetch the metrics from sonda-etld.

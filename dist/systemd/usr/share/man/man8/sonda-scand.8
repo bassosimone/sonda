@@ -34,6 +34,8 @@ from the spool the measurements older than
 .B spool.gc.max\-age
 (six hours by default), including incomplete ones.
 .PP
+The daemon serves the Prometheus metrics on a Unix socket in its
+runtime directory.
 When
 .B metrics.http.address
 is not empty (it is empty by default), the daemon serves Prometheus
@@ -77,6 +79,16 @@ containing the ingest and metrics sockets.
 Runtime directory of
 .BR sonda\-measured (8)
 containing the ptnop socket.
+.TP
+.I @runstatedir@/sonda/scand/
+Runtime directory containing the socket, created when
+the daemon starts and removed when it stops.
+.TP
+.I @runstatedir@/sonda/scand/metrics.sock
+Socket accepting Prometheus metrics requests.
+Members of the
+.B _sonda
+group can connect to it.
 .TP
 .I /sys/fs/cgroup/system.slice/system\-sonda.slice/
 On Linux, the cgroup v2 directory from which the daemon reads the

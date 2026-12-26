@@ -45,6 +45,7 @@ start)
 		"$treetop/usr/libexec/sonda/sonda-scand" \
 		--etld-runtime-dir="run/sonda/etld" \
 		--measured-runtime-dir="run/sonda/measured" \
+		--runtime-dir="run/sonda/scand" \
 		--spool-dir="var/spool/sonda" \
 		--state-dir="var/lib/sonda/scan" \
 		--workflow-dir="etc/sonda/scan" \
