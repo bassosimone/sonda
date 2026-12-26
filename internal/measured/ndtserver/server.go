@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bassosimone/llws"
 	"github.com/bassosimone/sonda/internal/common/buildcfg"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
@@ -94,10 +95,8 @@ func (h *Handler) Handle(ctx context.Context, req *ndtrpc.Request,
 	}
 
 	// 5. Run the subtests.
-	//
-	// TODO(bassosimone): try the next locate result on failure.
-	download, downloadErr := subtestDownload(ctx, h.env.Dialer, downloads[0], req.CCA, logger)
-	upload, uploadErr := subtestUpload(ctx, h.env.Dialer, uploads[0], req.CCA, logger)
+	download, downloadErr := subtestDownload(ctx, h.env.Dialer, downloads, req.CCA, logger)
+	upload, uploadErr := subtestUpload(ctx, h.env.Dialer, uploads, req.CCA, logger)
 	return download, upload, errors.Join(downloadErr, uploadErr)
 }
 
@@ -142,11 +141,36 @@ func newHTTPClient(dialer testable.Dialer) *http.Client {
 	return &http.Client{Transport: txp}
 }
 
+// dialFirst dials the endpoints in order and returns the first connection
+// that succeeds. On failure, it returns all the dial errors. It stops early
+// when the context is done. We only retry the dial: once a subtest has
+// started, its failure is a measurement result.
+func dialFirst(ctx context.Context, dialer ndtguts.Dialer, epnts []*ndtguts.ServerEndpoint,
+	cca string, logger *slog.Logger, subtest string) (*llws.Conn, *ndtguts.SamplingConn, error) {
+	errv := []error{}
+	for _, epnt := range epnts {
+		conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, cca, newDialTracer(logger, subtest))
+		if err == nil {
+			return conn, samplingConn, nil
+		}
+		errv = append(errv, fmt.Errorf("%s: %w", epnt.Host, err))
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if len(errv) <= 0 {
+		errv = append(errv, errors.New("no server endpoints"))
+	}
+	return nil, nil, errors.Join(errv...)
+}
+
 // subtestDownload runs the download subtest and returns its result, which
 // is nil when we could not connect, and the error that occurred, if any.
-func subtestDownload(ctx context.Context, dialer ndtguts.Dialer, epnt *ndtguts.ServerEndpoint,
+//
+// We try the endpoints in order until a dial succeeds. See [dialFirst].
+func subtestDownload(ctx context.Context, dialer ndtguts.Dialer, epnts []*ndtguts.ServerEndpoint,
 	cca string, logger *slog.Logger) (*ndtarchival.Result, error) {
-	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, cca, newDialTracer(logger, "download"))
+	conn, samplingConn, err := dialFirst(ctx, dialer, epnts, cca, logger, "download")
 	if err != nil {
 		return nil, fmt.Errorf("download: %w", err)
 	}
@@ -166,9 +190,9 @@ func subtestDownload(ctx context.Context, dialer ndtguts.Dialer, epnt *ndtguts.S
 }
 
 // subtestUpload is like [subtestDownload] but for the upload subtest.
-func subtestUpload(ctx context.Context, dialer ndtguts.Dialer, epnt *ndtguts.ServerEndpoint,
+func subtestUpload(ctx context.Context, dialer ndtguts.Dialer, epnts []*ndtguts.ServerEndpoint,
 	cca string, logger *slog.Logger) (*ndtarchival.Result, error) {
-	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, cca, newDialTracer(logger, "upload"))
+	conn, samplingConn, err := dialFirst(ctx, dialer, epnts, cca, logger, "upload")
 	if err != nil {
 		return nil, fmt.Errorf("upload: %w", err)
 	}
