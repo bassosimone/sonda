@@ -16,6 +16,11 @@ Ask
 .BR sonda\-scand (8)
 for the Prometheus metrics and print them in the text format.
 .TP
+.B debug ndt
+Send an ndt7 measurement request to
+.BR sonda\-measured (8)
+and print the result.
+.TP
 .B debug ptnop
 Send a ptnop measurement request to
 .BR sonda\-measured (8)
@@ -27,6 +32,13 @@ For the options of each command, run:
 .BI "sondactl " command " \-\-help"
 .RE
 .SH FILES
+.TP
+.I @runstatedir@/sonda/measured/ndt.sock
+Socket used by
+.BR "debug ndt" .
+Only root and members of the
+.B _sonda
+group can connect to it.
 .TP
 .I @runstatedir@/sonda/measured/ptnop.sock
 Socket used by

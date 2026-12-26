@@ -25,6 +25,7 @@ func debugMain(ctx context.Context, args []string) error {
 
 	// Register the subcommands.
 	disp.AddCommand("metrics", vclip.CommandFunc(debugMetricsMain), debugMetricsShortDescr)
+	disp.AddCommand("ndt", vclip.CommandFunc(debugNdtMain), debugNdtShortDescr)
 	disp.AddCommand("ptnop", vclip.CommandFunc(debugPtnopMain), debugPtnopShortDescr)
 
 	// Dispatch to the selected subcommand.
