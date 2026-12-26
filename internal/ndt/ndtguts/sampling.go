@@ -17,7 +17,7 @@ const (
 	// AverageSamplingInterval is the average interval between two samples.
 	AverageSamplingInterval = 250 * time.Millisecond
 
-	// CounterFlowInterval is the interval betwen consecutive counter-flow messages.
+	// CounterFlowInterval is the interval between consecutive counter-flow messages.
 	CounterFlowInterval = time.Second
 
 	// ExpectedSamplingDuration is the expected duration of the sampling period.
@@ -31,7 +31,7 @@ const (
 //
 // We extract the delay from a clamped exponential distribution with:
 //
-//   - [AverageDelay] as the average
+//   - [AverageSamplingInterval] as the average
 //
 //   - 10% of the average as the lower bound (roughly p10 of the distribution)
 //

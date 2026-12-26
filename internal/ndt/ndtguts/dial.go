@@ -211,14 +211,14 @@ func Dial(
 		if err := tconn.HandshakeContext(ctx); err != nil {
 			tracer.OnDialTLSHandshakeErr(err)
 			conn.Close()
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("Dial: %w", err)
 		}
 		state := tconn.ConnectionState()
 		if p := state.NegotiatedProtocol; p != "http/1.1" && p != "" {
 			err := fmt.Errorf("ndt7 does not support %s", p)
 			tracer.OnDialTLSHandshakeErr(err)
 			conn.Close()
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("Dial: %w", err)
 		}
 		tracer.OnDialTLSHandshakeDone(state)
 		conn = tconn
@@ -237,7 +237,7 @@ func Dial(
 	if err != nil {
 		tracer.OnDialWebSocketUpgradeErr(err)
 		conn.Close()
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("Dial: %w", err)
 	}
 	if epnt.UserAgent != "" {
 		req.Header.Set("User-Agent", epnt.UserAgent)
@@ -246,7 +246,7 @@ func Dial(
 	if err != nil {
 		tracer.OnDialWebSocketUpgradeErr(err)
 		conn.Close()
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("Dial: %w", err)
 	}
 	tracer.OnDialWebSocketUpgradeDone()
 

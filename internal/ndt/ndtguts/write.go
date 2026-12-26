@@ -62,7 +62,7 @@ func newConnectionInfo(conn WriteConn, mlabUUID string, startTime time.Time) *Wi
 	}
 }
 
-// WriteLoopConn is the subset of [*llws.Conn] used for writing.
+// WriteConn is the subset of [*llws.Conn] used for writing.
 type WriteConn interface {
 	IncomingPingChan() <-chan struct{}
 	MaybePong() error
@@ -97,7 +97,7 @@ func WriteLoop(conn WriteConn,
 			ConnectionInfo: newConnectionInfo(conn, mlabUUID, timeStarted),
 		})))
 		if err := conn.WritePreparedFrame(frame); err != nil {
-			return fmt.Errorf("FlowWriteLoop: %w", err)
+			return fmt.Errorf("WriteLoop: %w", err)
 		}
 	}
 
@@ -110,7 +110,7 @@ func WriteLoop(conn WriteConn,
 	)
 	for {
 		if err := conn.WritePreparedFrame(frame); err != nil {
-			return fmt.Errorf("FlowWriteLoop: %w", err)
+			return fmt.Errorf("WriteLoop: %w", err)
 		}
 		tot += size
 		if size <= (MaxScaledMessageSize>>1) && (tot>>4) >= size {

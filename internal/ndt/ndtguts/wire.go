@@ -36,7 +36,7 @@ type WireAppInfo struct {
 	NumBytes    int64 `json:",omitempty"`
 }
 
-// WireBRRInfo contains a bbr_info snapshot.
+// WireBBRInfo contains a bbr_info snapshot.
 //
 // Note: the order of fields MUST NOT be changed to avoid breaking BigQuery.
 type WireBBRInfo struct {
