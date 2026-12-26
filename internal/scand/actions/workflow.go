@@ -118,6 +118,7 @@ func NewWorkflowRunner(rootDir *spool.RootDir) *WorkflowRunner {
 			"https":          newHTTPSAction,
 			"dns-over-https": newDNSOverHTTPSAction,
 			"dns-over-udp":   newDNSOverUDPAction,
+			"ndt":            newNDTAction,
 			"stun":           newSTUNAction,
 		},
 		mu:           sync.Mutex{},
