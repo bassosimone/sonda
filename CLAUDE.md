@@ -9,7 +9,7 @@ network properties, storing structured results in a local spool for later analys
 
 ## Build and Test Commands
 
-To build:
+To build (the binaries go to `dist/systemd/usr/libexec/sonda/`):
 
 ```bash
 make
@@ -21,20 +21,23 @@ To test:
 go test -race ./...
 ```
 
-To run from the development tree:
+To run the daemons from the development tree (needs a systemd user session):
 
 ```bash
-./bin/sonda
+./bin/sondarc start    # also: logs, status, stop
+./bin/sondactl --help
 ```
 
 Packaging is handled by `scripts/makedeb.bash`.
 
 ## Architecture
 
-The root `main.go` wires a `vclip` dispatcher. Subcommands are plugins: each lives
-in its own `cmd/sonda-<name>` directory and is located at runtime using the
-`SONDA_EXEC_PATH` environment variable. Subcommands receive `context.Context` and
-`args []string`.
+sonda is a set of daemons (`cmd/sonda-etld`, `cmd/sonda-measured`, `cmd/sonda-scand`)
+that communicate over Unix domain sockets, plus `cmd/sondactl`, the client that controls
+and debugs them. See `sonda(7)` in `dist/systemd/usr/share/man/man7/`.
+
+The root `main.go` is the deprecated `sonda` dispatcher. Its only remaining plugin is
+`sonda measure-ptnop`, which runs `sondactl debug ptnop`.
 
 Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `internal/common/testable/`.
 

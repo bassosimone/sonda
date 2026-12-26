@@ -10,25 +10,13 @@ spool for later analysis.
 
 You need the go version specified in [go.mod](go.mod).
 
-### From source
+Installing via `go install github.com/bassosimone/sonda@latest` is
+currently not supported. You should not do that: sonda is a set
+of daemons and needs the Debian package layout.
 
-For local development, build using `make`. This command compiles
-`sonda` and its plugins in the top-level directory. The
-compiled `sonda` binary will report its version as `(devel)`.
+The only supported installation path is via the Debian package.
 
-To run the compiled `sonda` binary use:
-
-```sh
-./bin/sonda
-```
-
-It is a development-only launcher that sets the correct environment
-variables so that `sonda` can find its plugins.
-
-Installing via `go install github.com/bassosimone/sonda@latest` yields
-a binary without working subcommands, since they are all plugins.
-
-### As a Debian package
+### Debian package
 
 On Debian/Ubuntu, you can build a `.deb` from a source checkout and
 install it with `dpkg`. There is no public APT repository; the
@@ -41,23 +29,33 @@ cd sonda
 sudo dpkg -i sonda_*.deb
 ```
 
-The package installs a daemon (`sonda-scand.service`) that
-periodically runs scans and removes old spool entries. If `dpkg -i`
-complains about missing runtime dependencies, run `sudo apt-get -f install`
-to pull them in.
+The package installs a main daemon (`sonda-scand.service`) that
+periodically runs scans and removes old spool entries; it also installs
+a set of supporting daemons. If `dpkg -i` complains about missing
+runtime dependencies, run `sudo apt-get -f install` to pull them in.
 
-## Quick Start
+## Local Development (Linux)
 
-```bash
-sonda --help                # interactive help
-sonda measure-ptnop --help  # measurement-specific help
+You need the go version specified in [go.mod](go.mod).
+
+Build using `make`. This command compiles `sondactl` and the sonda
+daemons inside the `./dist/systemd` development tree.
+
+To start the sonda daemons for local development, use:
+
+```sh
+./bin/sondarc start
 ```
 
-## Subcommands
+To interact with the locally running daemons, use:
 
-- `measure-ptnop` — run a measurement pipeline using the ptnop engine.
+```sh
+./bin/sondactl
+```
 
-- `spool` — manage the measurement spool directory.
+Use `./bin/sondactl --help` to get help.
+
+Use `./bin/sondarc stop` to stop the running daemons.
 
 ## Metrics Explorer
 
