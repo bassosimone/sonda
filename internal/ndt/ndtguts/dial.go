@@ -34,11 +34,7 @@ type ServerEndpoint struct {
 
 	// Path is the mandatory URL path to use.
 	//
-	// Valid values:
-	//
-	// - "ndt/v7/download" for the download subtest
-	//
-	// - "ndt/v7/upload" for the upload subtest
+	// Valid values: [DownloadPath] and [UploadPath].
 	Path string
 
 	// Port is the optional port to use.

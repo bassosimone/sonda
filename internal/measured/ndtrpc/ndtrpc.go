@@ -41,7 +41,7 @@ type Request struct {
 	CCA string `json:"cca"`
 
 	// HostHeaderOverride is the HTTP host header to use. The
-	// default is to use the Address.
+	// default is to use the Address. Only used with Address.
 	HostHeaderOverride string `json:"hostHeaderOverride"`
 
 	// LocateCountry restricts the locate query to the given country.
@@ -67,16 +67,18 @@ type Request struct {
 	LocateStrict bool `json:"locateStrict"`
 
 	// Port is the server port. Zero means deducing it from the Scheme.
+	// Only used with Address: locate results carry their own port.
 	Port uint16 `json:"port"`
 
 	// SNIOverride is the TLS SNI to use. The default is to use the Address.
+	// Only used with Address.
 	SNIOverride string `json:"sniOverride"`
 
 	// Scheme is the WebSocket URL scheme: "ws" (cleartext) or
 	// "wss" (TLS). The default (empty) is "wss".
 	Scheme string `json:"scheme"`
 
-	// SkipVerify skips the TLS certificate verification.
+	// SkipVerify skips the TLS certificate verification. Only used with Address.
 	SkipVerify bool `json:"skipVerify"`
 
 	// SpanID is the span ID to add to each event as "spanId". An empty value

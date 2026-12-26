@@ -82,7 +82,8 @@ func debugNdtMain(ctx context.Context, args []string) error {
 
 	fset.StringVar(&opts.HostHeaderOverride, 0, "host-header-override",
 		"Use `HOSTNAME` as the HTTP host header.",
-		"The default is to use the value of `--address`.")
+		"The default is to use the value of `--address`.",
+		"Only used with `--address`.")
 
 	fset.StringVar(&opts.LocateCountry, 0, "locate-country",
 		"Restrict locate query to the given `COUNTRY`.")
@@ -116,18 +117,21 @@ func debugNdtMain(ctx context.Context, args []string) error {
 
 	fset.Uint16Var(&opts.Port, 'p', "port",
 		"Set the server `PORT` to use.",
-		"Zero means deducing the port from the scheme.")
+		"Zero means deducing the port from the scheme.",
+		"Only used with `--address`.")
 
 	fset.StringVar(&opts.Scheme, 's', "scheme",
 		"Use `SCHEME` as the WebSocket URL scheme.",
 		"Valid values: `ws` (cleartext) and `wss` (TLS, the default).")
 
 	fset.BoolVar(&opts.SkipVerify, 'k', "skip-verify",
-		"Skip TLS certificate verification.")
+		"Skip TLS certificate verification.",
+		"Only used with `--address`.")
 
 	fset.StringVar(&opts.SNIOverride, 0, "sni-override",
 		"Use `HOSTNAME` as the TLS handshake SNI.",
-		"The default is to use the value of `--address`.")
+		"The default is to use the value of `--address`.",
+		"Only used with `--address`.")
 
 	fset.StringVar(&opts.UserAgent, 0, "user-agent",
 		"Use `USER_AGENT` as the User-Agent header for locate and ndt7 servers.",
