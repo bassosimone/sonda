@@ -236,6 +236,9 @@ func Dial(
 		conn.Close()
 		return nil, nil, err
 	}
+	if epnt.UserAgent != "" {
+		req.Header.Set("User-Agent", epnt.UserAgent)
+	}
 	wsconn, err := llws.NewClientConn(conn, req)
 	if err != nil {
 		tracer.OnDialWebSocketUpgradeErr(err)
