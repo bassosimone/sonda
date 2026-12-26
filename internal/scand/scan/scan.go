@@ -168,11 +168,12 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		logger.Error("connecting to the ptnop server", slog.Any("err", err))
 		return nil, err
 	}
-	defer uconn.Close()
+	ptnopConn := ptnoprpc.NewClientConn(uconn)
+	defer ptnopConn.Close()
 	measured := &workflowMeasured{
 		env:       env,
 		ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
-		ptnop:     ptnoprpc.NewClientConn(uconn),
+		ptnop:     ptnopConn,
 	}
 
 	// 4. Open the spool, which the runners of all the workflows share.

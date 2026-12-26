@@ -146,8 +146,8 @@ func debugNdtMain(ctx context.Context, args []string) error {
 		logger.Error("unixrpc.DialUnix", slog.Any("err", err))
 		env.Exit(3)
 	}
-	defer uconn.Close()
 	conn := ndtrpc.NewClientConn(uconn)
+	defer conn.Close()
 
 	// 6. Send the request and stream the response.
 	//

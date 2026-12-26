@@ -75,9 +75,10 @@ func gatherRemote(ctx context.Context, env *testable.Environ,
 		logger.Warn("unixrpc.DialUnix", slog.Any("err", err), slog.String("path", metricsSocket))
 		return nil
 	}
-	defer uconn.Close()
+	conn := metricsrpc.NewClientConn(uconn)
+	defer conn.Close()
 
-	families, err := metricsrpc.NewClientConn(uconn).Gather(ctx)
+	families, err := conn.Gather(ctx)
 	if err != nil {
 		logger.Warn("metricsrpc.Gather", slog.Any("err", err))
 		return nil

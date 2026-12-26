@@ -70,10 +70,11 @@ func debugMetricsMain(ctx context.Context, args []string) error {
 		logger.Error("unixrpc.DialUnix", slog.Any("err", err))
 		env.Exit(3)
 	}
-	defer uconn.Close()
+	conn := metricsrpc.NewClientConn(uconn)
+	defer conn.Close()
 
 	// 5. Gather the metrics.
-	families, err := metricsrpc.NewClientConn(uconn).Gather(ctx)
+	families, err := conn.Gather(ctx)
 	if err != nil {
 		logger.Error("metricsrpc.Gather", slog.Any("err", err))
 		env.Exit(4)

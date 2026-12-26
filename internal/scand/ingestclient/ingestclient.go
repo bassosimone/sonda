@@ -68,8 +68,8 @@ func Ingest(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 	if err != nil {
 		return fmt.Errorf("unixrpc.DialUnix: %s: %w", socketPath, err)
 	}
-	defer uconn.Close()
 	conn := ingestrpc.NewClientConn(uconn)
+	defer conn.Close()
 
 	// 3. Send one request per span and pipeline.
 	var errv []error

@@ -46,9 +46,17 @@ type ClientConn struct {
 	cc *unixrpc.ClientConn
 }
 
-// NewClientConn creates a new [*ClientConn].
+// NewClientConn takes ownership of the [*unixrpc.ClientConn] and returns a [*ClientConn].
+//
+// You must not use the [*unixrpc.ClientConn] after invoking this function.
+// Use [*ClientConn.Close] to close it.
 func NewClientConn(cc *unixrpc.ClientConn) *ClientConn {
 	return &ClientConn{cc: cc}
+}
+
+// Close closes the underlying [*unixrpc.ClientConn].
+func (cc *ClientConn) Close() error {
+	return cc.cc.Close()
 }
 
 // RoundTrip sends the [*Request] and reads the [*Response].

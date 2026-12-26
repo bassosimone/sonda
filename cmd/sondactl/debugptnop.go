@@ -303,8 +303,8 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 		logger.Error("unixrpc.DialUnix", slog.Any("err", err))
 		env.Exit(3)
 	}
-	defer uconn.Close()
 	conn := ptnoprpc.NewClientConn(uconn)
+	defer conn.Close()
 
 	// 7. Send the request and stream the response.
 	//
