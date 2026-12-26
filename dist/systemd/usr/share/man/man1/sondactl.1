@@ -11,6 +11,11 @@ sends requests to the sonda daemons over their Unix sockets.
 .PP
 The commands are:
 .TP
+.B debug metrics
+Ask
+.BR sonda\-scand (8)
+for the Prometheus metrics and print them in the text format.
+.TP
 .B debug ptnop
 Send a ptnop measurement request to
 .BR sonda\-measured (8)
@@ -29,5 +34,13 @@ Socket used by
 Only root and members of the
 .B _sonda
 group can connect to it.
+.TP
+.I @runstatedir@/sonda/scand/metrics.sock
+Socket used by
+.BR "debug metrics" .
+Only root and members of the
+.B _sonda
+group can connect to it.
 .SH SEE ALSO
-.BR sonda\-measured (8)
+.BR sonda\-measured (8),
+.BR sonda\-scand (8)
