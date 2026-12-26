@@ -15,7 +15,6 @@ Environment=SONDA_ETC_PATH=/etc/sonda
 WorkingDirectory=/
 ExecStart=/usr/libexec/sonda/sonda-scand \
 	--etld-runtime-dir=/run/sonda/etld \
-	--http=127.0.0.1:9774 \
 	--measured-runtime-dir=/run/sonda/measured \
 	--scheduler-state=/var/lib/sonda/scan/sched.json \
 	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \

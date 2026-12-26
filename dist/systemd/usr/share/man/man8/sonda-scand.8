@@ -8,7 +8,7 @@ sonda\-scand \- sonda scan daemon
 .B sonda\-scand
 runs the
 .B sonda
-workflows when they are due and exports the
+workflows when they are due and, optionally, exports the
 .B sonda
 metrics.
 The system service manager (e.g., systemd on Linux) starts it.
@@ -34,9 +34,14 @@ from the spool the measurements older than
 .B spool.gc.max\-age
 (six hours by default), including incomplete ones.
 .PP
-The daemon serves Prometheus metrics at
-.I http://127.0.0.1:9774/metrics
-by default.
+When
+.B metrics.http.address
+is not empty (it is empty by default), the daemon serves Prometheus
+metrics at
+.I /metrics
+on that address.
+Only loopback addresses work, because the service definition
+restricts the daemon to localhost.
 At each request, it fetches the ptnop metrics from
 .BR sonda\-etld (8)
 and, on Linux, merges them with the resource usage of the
@@ -55,6 +60,8 @@ For the options, run:
 .TP
 .I @sysconfdir@/sonda/config.toml
 Configuration file, from which the daemon reads
+.B metrics.http.address
+and
 .BR spool.gc.max\-age .
 .TP
 .I @sysconfdir@/sonda/scan/*.yml

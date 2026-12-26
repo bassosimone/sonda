@@ -12,6 +12,14 @@
 ## Days after which daily archive files are removed. Zero means never.
 #max-days = 90
 
+[metrics.http]
+## TCP address at which `sonda-scand` exports Prometheus metrics
+## (e.g., `127.0.0.1:9774`). Empty means not exporting.
+##
+## Only loopback addresses work, because `sonda-scand.service`
+## restricts the daemon to localhost.
+#address = ""
+
 [spool.gc]
 ## Age after which measurements are removed from the spool.
 ##

@@ -89,6 +89,7 @@ func (d *Duration) UnmarshalText(text []byte) error {
 // Settings contains `sonda` settings.
 type Settings struct {
 	Archive Archive `toml:"archive"`
+	Metrics Metrics `toml:"metrics"`
 	Spool   Spool   `toml:"spool"`
 }
 
@@ -101,6 +102,17 @@ type Archive struct {
 type ArchivePtnop struct {
 	// MaxDays is the number of days to keep. Zero means forever.
 	MaxDays int `toml:"max-days"`
+}
+
+// Metrics contains the metrics settings.
+type Metrics struct {
+	HTTP MetricsHTTP `toml:"http"`
+}
+
+// MetricsHTTP contains the `sonda-scand` settings for serving metrics over HTTP.
+type MetricsHTTP struct {
+	// Address is the TCP address to listen at. Empty means not serving.
+	Address string `toml:"address"`
 }
 
 // Spool contains the spool settings.

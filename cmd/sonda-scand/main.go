@@ -58,7 +58,7 @@ func mainMain(ctx context.Context, args []string) error {
 	configErr := config.ReadDefaultsInto(env, presets)
 	var (
 		cfg           = scan.NewConfig()
-		httpEpnt      = "127.0.0.1:9774"
+		httpAddress   = presets.Metrics.HTTP.Address
 		sliceDir      = promhandler.DefaultSliceDir
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
@@ -78,8 +78,8 @@ func mainMain(ctx context.Context, args []string) error {
 			"listening in `--measured-runtime-dir`, and stores the results in the spool. "+
 			"After each workflow, ask the `sonda-etld` server listening in "+
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
-		"Export sonda Prometheus metrics at `--http <endpoint>`. "+
-			"Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
+		"When `--metrics-http-address` is not empty, export sonda Prometheus "+
+			"metrics at that address. Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
 			"read the resource usage of the sonda slice from `--slice-dir`.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
@@ -91,12 +91,13 @@ func mainMain(ctx context.Context, args []string) error {
 		"Runtime `DIR` containing the `sonda-etld` unix sockets.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringVar(&httpEpnt, 0, "http",
-		"Export Prometheus metrics at the given `EPNT`.",
-		"Default: `@DEFAULT_VALUE@`.")
-
 	fset.StringVar(&cfg.MeasuredRuntimeDir, 0, "measured-runtime-dir",
 		"Runtime `DIR` containing the `sonda-measured` unix sockets.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&httpAddress, 0, "metrics-http-address",
+		"Export Prometheus metrics at the given TCP `ADDR`.",
+		"An empty value disables serving the metrics.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SchedulerStateFile, 0, "scheduler-state",
@@ -151,60 +152,63 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Create the listener for HTTP
-	listener, err := env.ListenConfig.Listen(ctx, "tcp", httpEpnt)
-	if err != nil {
-		logger.Error("env.ListenConfig.Listen", slog.Any("err", err))
-		env.Exit(1)
-	}
-	defer listener.Close()
-	logger.Info("listening", slog.String("addr", httpEpnt))
-
-	// Setup the HTTP mux exporting metrics and the server
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhandler.New(ctx, env, logger, metricsSocket, sliceDir))
-	srvr := &http.Server{
-		Handler:             validateHostHandler(mux),
-		ReadTimeout:         30 * time.Second,
-		ReadHeaderTimeout:   30 * time.Second,
-		WriteTimeout:        30 * time.Second,
-		IdleTimeout:         30 * time.Second,
-		MaxHeaderBytes:      1 << 20,
-		MaxHeaderValueCount: 1 << 10,
-	}
-
-	// Run the HTTP server, the scan loop, and the gc loop in the background. When
-	// the server fails, cancel the context, so that the loops stop.
+	// Prepare for managing a pool of goroutines.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stop := context.AfterFunc(ctx, func() {
-		srvr.Close()
-	})
-	defer stop()
-	var serveErr error
 	wg := &sync.WaitGroup{}
 
-	wg.Go(func() {
-		serveErr = srvr.Serve(listener)
-		if errors.Is(serveErr, http.ErrServerClosed) {
-			serveErr = nil
-			return
+	// Serve the /metrics endpoint if needed.
+	var httpServeErr error
+	if httpAddress != "" {
+		listener, err := env.ListenConfig.Listen(ctx, "tcp", httpAddress)
+		if err != nil {
+			logger.Error("env.ListenConfig.Listen", slog.Any("err", err))
+			env.Exit(1)
 		}
-		logger.Error("srvr.Serve", slog.Any("err", serveErr))
-		cancel()
-	})
+		defer listener.Close()
+		logger.Info("listening", slog.String("addr", httpAddress))
 
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", promhandler.New(ctx, env, logger, metricsSocket, sliceDir))
+		srvr := &http.Server{
+			Handler:             validateHostHandler(mux),
+			ReadTimeout:         30 * time.Second,
+			ReadHeaderTimeout:   30 * time.Second,
+			WriteTimeout:        30 * time.Second,
+			IdleTimeout:         30 * time.Second,
+			MaxHeaderBytes:      1 << 20,
+			MaxHeaderValueCount: 1 << 10,
+		}
+
+		stop := context.AfterFunc(ctx, func() {
+			srvr.Close()
+		})
+		defer stop()
+
+		wg.Go(func() {
+			httpServeErr = srvr.Serve(listener)
+			if errors.Is(httpServeErr, http.ErrServerClosed) {
+				httpServeErr = nil
+				return
+			}
+			logger.Error("srvr.Serve", slog.Any("err", httpServeErr))
+			cancel() // only if it failed
+		})
+	}
+
+	// Run the scan service in the background.
 	wg.Go(func() {
 		scanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
 	})
 
+	// Run the gc service in the background.
 	wg.Go(func() {
 		gcLoop(ctx, logger.With(slog.String("service", "gc")), spoolRootDir, spoolGCMaxAge)
 	})
 
-	// Wait for the goroutines to stop.
+	// Wait for the background goroutines to stop.
 	wg.Wait()
-	if serveErr != nil {
+	if httpServeErr != nil {
 		env.Exit(1)
 	}
 	return nil
