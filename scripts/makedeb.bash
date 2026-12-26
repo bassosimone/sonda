@@ -25,7 +25,7 @@ set -x
 # CGO_ENABLED=0 keeps libc out (see the Debian packaging design doc).
 export CGO_ENABLED=0
 install -d "$stage/usr/bin"
-install -m755 ./dist/unix/bin/sonda "$stage/usr/bin/sonda"
+install -m755 ./dist/systemd/bin/sonda "$stage/usr/bin/sonda"
 
 install -d "$stage/usr/libexec/sonda"
 ldflags_buildcfg="github.com/bassosimone/sonda/internal/common/buildcfg"
@@ -53,37 +53,37 @@ chmod 755 "$stage/usr/libexec/sonda/sonda-scand"
 # Install manpages.
 install -d "$stage/usr/share/man/man1"
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/unix/usr/share/man/man1/sonda.1 > "$stage/usr/share/man/man1/sonda.1"
+    dist/systemd/usr/share/man/man1/sonda.1 > "$stage/usr/share/man/man1/sonda.1"
 gzip -9n "$stage/usr/share/man/man1/sonda.1"
 chmod 644 "$stage/usr/share/man/man1/sonda.1.gz"
 
 install -d "$stage/usr/share/man/man8"
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/unix/usr/share/man/man8/sonda-etld.8 > "$stage/usr/share/man/man8/sonda-etld.8"
+    dist/systemd/usr/share/man/man8/sonda-etld.8 > "$stage/usr/share/man/man8/sonda-etld.8"
 gzip -9n "$stage/usr/share/man/man8/sonda-etld.8"
 chmod 644 "$stage/usr/share/man/man8/sonda-etld.8.gz"
 
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/unix/usr/share/man/man8/sonda-measured.8 > "$stage/usr/share/man/man8/sonda-measured.8"
+    dist/systemd/usr/share/man/man8/sonda-measured.8 > "$stage/usr/share/man/man8/sonda-measured.8"
 gzip -9n "$stage/usr/share/man/man8/sonda-measured.8"
 chmod 644 "$stage/usr/share/man/man8/sonda-measured.8.gz"
 
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/unix/usr/share/man/man8/sonda-scand.8 > "$stage/usr/share/man/man8/sonda-scand.8"
+    dist/systemd/usr/share/man/man8/sonda-scand.8 > "$stage/usr/share/man/man8/sonda-scand.8"
 gzip -9n "$stage/usr/share/man/man8/sonda-scand.8"
 chmod 644 "$stage/usr/share/man/man8/sonda-scand.8.gz"
 
 # Install systemd units.
 install -d "$stage/usr/lib/systemd/system"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-etld.service "$stage/usr/lib/systemd/system/"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-measured.service "$stage/usr/lib/systemd/system/"
-install -m 644 dist/unix/usr/lib/systemd/system/sonda-scand.service "$stage/usr/lib/systemd/system/"
-install -m 644 dist/unix/usr/lib/systemd/system/system-sonda.slice "$stage/usr/lib/systemd/system/"
+install -m 644 dist/systemd/usr/lib/systemd/system/sonda-etld.service "$stage/usr/lib/systemd/system/"
+install -m 644 dist/systemd/usr/lib/systemd/system/sonda-measured.service "$stage/usr/lib/systemd/system/"
+install -m 644 dist/systemd/usr/lib/systemd/system/sonda-scand.service "$stage/usr/lib/systemd/system/"
+install -m 644 dist/systemd/usr/lib/systemd/system/system-sonda.slice "$stage/usr/lib/systemd/system/"
 
 # Install config files.
 install -d "$stage/etc/sonda/scan"
-install -m 644 dist/unix/etc/sonda/scan/*.yml "$stage/etc/sonda/scan/"
-install -m 644 dist/unix/etc/sonda/config.toml "$stage/etc/sonda"
+install -m 644 dist/systemd/etc/sonda/scan/*.yml "$stage/etc/sonda/scan/"
+install -m 644 dist/systemd/etc/sonda/config.toml "$stage/etc/sonda"
 
 # Install copyright.
 install -d "$stage/usr/share/doc/sonda"
@@ -95,13 +95,13 @@ install -m 644 dist/debian/lintian-overrides "$stage/usr/share/lintian/overrides
 
 # Install the `/usr/share/sonda/plugins` directory.
 install -d "$stage/usr/share/sonda/plugins"
-for p in dist/unix/usr/share/sonda/plugins/*.txt; do
+for p in dist/systemd/usr/share/sonda/plugins/*.txt; do
 	install -m 644 "$p" "$stage/usr/share/sonda/plugins"
 done
 
 # Install `tmpfiles.d` files configuration.
 install -d "$stage/usr/lib/tmpfiles.d"
-install -m 644 dist/unix/usr/lib/tmpfiles.d/sonda.conf "$stage/usr/lib/tmpfiles.d"
+install -m 644 dist/systemd/usr/lib/tmpfiles.d/sonda.conf "$stage/usr/lib/tmpfiles.d"
 
 # Install control file with substitutions.
 #
