@@ -62,38 +62,32 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 chmod 755 "$stage/usr/libexec/sonda/sondactl"
 
 # Install manpages.
-install -d "$stage/usr/share/man/man1"
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man1/sonda.1 > "$stage/usr/share/man/man1/sonda.1"
-gzip -9n "$stage/usr/share/man/man1/sonda.1"
-chmod 644 "$stage/usr/share/man/man1/sonda.1.gz"
-
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man1/sondactl.1 > "$stage/usr/share/man/man1/sondactl.1"
-gzip -9n "$stage/usr/share/man/man1/sondactl.1"
-chmod 644 "$stage/usr/share/man/man1/sondactl.1.gz"
-
-install -d "$stage/usr/share/man/man7"
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man7/sonda.7 > "$stage/usr/share/man/man7/sonda.7"
-gzip -9n "$stage/usr/share/man/man7/sonda.7"
-chmod 644 "$stage/usr/share/man/man7/sonda.7.gz"
-
-install -d "$stage/usr/share/man/man8"
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man8/sonda-etld.8 > "$stage/usr/share/man/man8/sonda-etld.8"
-gzip -9n "$stage/usr/share/man/man8/sonda-etld.8"
-chmod 644 "$stage/usr/share/man/man8/sonda-etld.8.gz"
-
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man8/sonda-measured.8 > "$stage/usr/share/man/man8/sonda-measured.8"
-gzip -9n "$stage/usr/share/man/man8/sonda-measured.8"
-chmod 644 "$stage/usr/share/man/man8/sonda-measured.8.gz"
-
-sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
-    dist/systemd/usr/share/man/man8/sonda-scand.8 > "$stage/usr/share/man/man8/sonda-scand.8"
-gzip -9n "$stage/usr/share/man/man8/sonda-scand.8"
-chmod 644 "$stage/usr/share/man/man8/sonda-scand.8.gz"
+#
+# The manpages use placeholders named after the GNU directory variables, plus
+# `@statedir@` for the systemd `StateDirectory=` base (see systemd.exec(5)).
+mandate="$(date -u +%Y-%m-%d)"
+install_man() {
+	local section="$1" name="$2"
+	local dest="$stage/usr/share/man/man$section/$name.$section"
+	install -d "$stage/usr/share/man/man$section"
+	sed -e "s|@VERSION@|$ver|g" \
+	    -e "s|@DATE@|$mandate|g" \
+	    -e "s|@bindir@|/usr/bin|g" \
+	    -e "s|@libexecdir@|/usr/libexec|g" \
+	    -e "s|@localstatedir@|/var|g" \
+	    -e "s|@runstatedir@|/run|g" \
+	    -e "s|@statedir@|/var/lib|g" \
+	    -e "s|@sysconfdir@|/etc|g" \
+	    "dist/systemd/usr/share/man/man$section/$name.$section" > "$dest"
+	gzip -9n "$dest"
+	chmod 644 "$dest.gz"
+}
+install_man 1 sonda
+install_man 1 sondactl
+install_man 7 sonda
+install_man 8 sonda-etld
+install_man 8 sonda-measured
+install_man 8 sonda-scand
 
 # Install systemd units.
 install -d "$stage/usr/lib/systemd/system"

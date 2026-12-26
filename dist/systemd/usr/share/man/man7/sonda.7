@@ -24,7 +24,7 @@ Daemon	Role
 .PP
 .BR sonda\-scand (8)
 runs the workflows in
-.I /etc/sonda/scan/
+.I @sysconfdir@/sonda/scan/
 when they are due according to their cadence.
 Each workflow step asks
 .BR sonda\-measured (8)
@@ -53,28 +53,28 @@ uses the same sockets to control and debug the daemons.
 This tool is under active development and its interface may change.
 .SH FILES
 .TP
-.I /etc/sonda/config.toml
+.I @sysconfdir@/sonda/config.toml
 Settings for the daemons, such as the maximum age of spool entries.
 The commented\-out values are the defaults.
 .TP
-.I /etc/sonda/scan/*.yml
+.I @sysconfdir@/sonda/scan/*.yml
 Workflows that
 .BR sonda\-scand (8)
 runs.
 .TP
-.I /run/sonda/
+.I @runstatedir@/sonda/
 Runtime state of the daemons, such as sockets,
 with one subdirectory each.
 The daemon manual pages document their own subdirectories.
 .TP
-.I /usr/bin/sondactl
+.I @bindir@/sondactl
 Command to control and debug the daemons; see
 .BR sondactl (1).
 .TP
-.I /usr/libexec/sonda/
+.I @libexecdir@/sonda/
 The daemon executables.
 .TP
-.I /var/lib/sonda/archive/
+.I @statedir@/sonda/archive/
 Archive of the measurement events, written by
 .BR sonda\-etld (8)
 as daily files and removed after a configurable retention period.
@@ -82,12 +82,12 @@ Members of the
 .B _sonda
 group can read them.
 .TP
-.I /var/lib/sonda/scan/
+.I @statedir@/sonda/scan/
 State of
 .BR sonda\-scand (8),
 such as when each workflow last ran and when it is next due.
 .TP
-.I /var/spool/sonda/
+.I @localstatedir@/spool/sonda/
 Spool with one directory per measurement, containing its results.
 Entries older than six hours are removed by default.
 Members of the
@@ -101,6 +101,6 @@ group can read it.
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
-GPL\-3.0\-or\-later. See
-.I /usr/share/common-licenses/GPL-3
-for the full text.
+GPL\-3.0\-or\-later.
+On Debian systems, the full text is in
+.IR /usr/share/common\-licenses/GPL\-3 .

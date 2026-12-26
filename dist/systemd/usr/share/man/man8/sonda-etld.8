@@ -2,7 +2,7 @@
 .SH NAME
 sonda\-etld \- sonda ETL daemon
 .SH SYNOPSIS
-.B /usr/libexec/sonda/sonda\-etld
+.B @libexecdir@/sonda/sonda\-etld
 .RI [ options ]
 .SH DESCRIPTION
 .B sonda\-etld
@@ -30,36 +30,36 @@ The metrics socket returns them in the Prometheus text format.
 For the options, run:
 .PP
 .RS 4
-.B /usr/libexec/sonda/sonda\-etld \-\-help
+.B @libexecdir@/sonda/sonda\-etld \-\-help
 .RE
 .SH FILES
 .TP
-.I /etc/sonda/config.toml
+.I @sysconfdir@/sonda/config.toml
 Configuration file.
 The
 .B archive.ptnop.max\-days
 setting is the retention period of the daily archive files.
 .TP
-.I /run/sonda/etld/
+.I @runstatedir@/sonda/etld/
 Runtime directory containing the sockets, created when
 the daemon starts and removed when it stops.
 .TP
-.I /run/sonda/etld/ptnop\-ingest.sock
+.I @runstatedir@/sonda/etld/ptnop\-ingest.sock
 Socket accepting ptnop ingest requests.
 Members of the
 .B _sonda
 group can connect to it.
 .TP
-.I /run/sonda/etld/ptnop\-metrics.sock
+.I @runstatedir@/sonda/etld/ptnop\-metrics.sock
 Socket accepting Prometheus metrics requests.
 Members of the
 .B _sonda
 group can connect to it.
 .TP
-.I /var/lib/sonda/archive/ptnop/
+.I @statedir@/sonda/archive/ptnop/
 Directory containing the daily archive files.
 .TP
-.I /var/spool/sonda/ptnop/
+.I @localstatedir@/spool/sonda/ptnop/
 Spool directory from which the pipelines read the spans.
 .SH SEE ALSO
 .BR sonda (7),
@@ -67,6 +67,6 @@ Spool directory from which the pipelines read the spans.
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
-GPL\-3.0\-or\-later. See
-.I /usr/share/common-licenses/GPL-3
-for the full text.
+GPL\-3.0\-or\-later.
+On Debian systems, the full text is in
+.IR /usr/share/common\-licenses/GPL\-3 .

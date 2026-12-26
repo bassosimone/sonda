@@ -2,7 +2,7 @@
 .SH NAME
 sonda\-measured \- sonda network measurement daemon
 .SH SYNOPSIS
-.B /usr/libexec/sonda/sonda\-measured
+.B @libexecdir@/sonda/sonda\-measured
 .RI [ options ]
 .SH DESCRIPTION
 .B sonda\-measured
@@ -20,15 +20,15 @@ DNS, HTTP, HTTPS, STUN, TCP, and TLS.
 For the options, run:
 .PP
 .RS 4
-.B /usr/libexec/sonda/sonda\-measured \-\-help
+.B @libexecdir@/sonda/sonda\-measured \-\-help
 .RE
 .SH FILES
 .TP
-.I /run/sonda/measured/
+.I @runstatedir@/sonda/measured/
 Runtime directory containing the sockets, created when
 the daemon starts and removed when it stops.
 .TP
-.I /run/sonda/measured/ptnop.sock
+.I @runstatedir@/sonda/measured/ptnop.sock
 Socket accepting ptnop measurement requests.
 Members of the
 .B _sonda
@@ -38,6 +38,6 @@ group can connect to it.
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
-GPL\-3.0\-or\-later. See
-.I /usr/share/common-licenses/GPL-3
-for the full text.
+GPL\-3.0\-or\-later.
+On Debian systems, the full text is in
+.IR /usr/share/common\-licenses/GPL\-3 .

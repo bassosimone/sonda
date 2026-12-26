@@ -2,7 +2,7 @@
 .SH NAME
 sonda\-scand \- sonda scan daemon
 .SH SYNOPSIS
-.B /usr/libexec/sonda/sonda\-scand
+.B @libexecdir@/sonda/sonda\-scand
 .RI [ options ]
 .SH DESCRIPTION
 .B sonda\-scand
@@ -49,23 +49,23 @@ loopback interface.
 For the options, run:
 .PP
 .RS 4
-.B /usr/libexec/sonda/sonda\-scand \-\-help
+.B @libexecdir@/sonda/sonda\-scand \-\-help
 .RE
 .SH FILES
 .TP
-.I /etc/sonda/config.toml
+.I @sysconfdir@/sonda/config.toml
 Configuration file, from which the daemon reads
 .BR spool.gc.max\-age .
 .TP
-.I /etc/sonda/scan/*.yml
+.I @sysconfdir@/sonda/scan/*.yml
 Workflows that the service definition passes to the daemon.
 .TP
-.I /run/sonda/etld/
+.I @runstatedir@/sonda/etld/
 Runtime directory of
 .BR sonda\-etld (8)
 containing the ingest and metrics sockets.
 .TP
-.I /run/sonda/measured/
+.I @runstatedir@/sonda/measured/
 Runtime directory of
 .BR sonda\-measured (8)
 containing the ptnop socket.
@@ -74,13 +74,13 @@ containing the ptnop socket.
 On Linux, the cgroup v2 directory from which the daemon reads the
 resource usage.
 .TP
-.I /var/lib/sonda/scan/sched.json
+.I @statedir@/sonda/scan/sched.json
 Scheduler state recording when each workflow last ran and
 when it is next due.
 The daemon reads it before running the due workflows, and
 writes it before and after each workflow.
 .TP
-.I /var/spool/sonda/
+.I @localstatedir@/spool/sonda/
 Spool in which the daemon stores the measurement results.
 .SH SEE ALSO
 .BR sonda (7),
@@ -89,6 +89,6 @@ Spool in which the daemon stores the measurement results.
 .SH AUTHOR
 Simone Basso <bassosimone@gmail.com>
 .SH LICENSE
-GPL\-3.0\-or\-later. See
-.I /usr/share/common-licenses/GPL-3
-for the full text.
+GPL\-3.0\-or\-later.
+On Debian systems, the full text is in
+.IR /usr/share/common\-licenses/GPL\-3 .
