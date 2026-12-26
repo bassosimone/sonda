@@ -5,6 +5,7 @@ package ndtguts
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -100,6 +101,7 @@ type DialTracer interface {
 	OnDialTCPDialErr(err error)
 	OnDialTCPDialDone(conn net.Conn)
 	OnDialSetConnCCAStart(cca string)
+	OnDialSetConnCCAWarn(err error) // not fatal
 	OnDialSetConnCCAErr(err error)
 	OnDialSetConnCCADone()
 	OnDialSetConnDeadlineStart(deadline time.Time)
@@ -167,9 +169,16 @@ func Dial(
 	// 5. Enable BBR
 	tracer.OnDialSetConnCCAStart("bbr")
 	if err := MaybeSetConnCCA(conn, "bbr"); err != nil {
-		conn.Close()
-		tracer.OnDialSetConnCCAErr(err)
-		return nil, nil, fmt.Errorf("Dial: %w", err)
+		switch {
+		case errors.Is(err, ErrCCANotRegistered):
+			fallthrough
+		case errors.Is(err, ErrCCANotAllowed): // tolerated
+			tracer.OnDialSetConnCCAWarn(err)
+		default:
+			tracer.OnDialSetConnCCAErr(err)
+			conn.Close()
+			return nil, nil, fmt.Errorf("Dial: %w", err)
+		}
 	}
 	tracer.OnDialSetConnCCADone()
 

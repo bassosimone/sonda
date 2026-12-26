@@ -22,10 +22,19 @@ func CloseReset(conn net.Conn) error {
 	return conn.Close()
 }
 
+// ErrCCANotRegistered indicates that the required CCA algorithm is not registered.
+var ErrCCANotRegistered = errors.New("cca: algorithm not registered")
+
+// ErrCCANotAllowed indicates that /proc/sys/net/ipv4/tcp_allowed_congestion_control
+// does not include the algorithm name and we lack CAP_NET_ADMIN.
+var ErrCCANotAllowed = errors.New("cca: algorithm not in /proc/sys/net/ipv4/tcp_allowed_congestion_control")
+
 // MaybeSetConnCCA attempts to set the connection congestion-control
 // algorithm to the given value. See [CloseReset] for the caveats regarding
 // accessing the underlying [*net.TCPConn]. This function is only useful
-// on Linux and is a no-op returning nil on other systems.
+// on Linux and is a no-op returning nil on other systems. We return
+// [ErrCCANotRegistered] and [ErrCCANotAllowed] in two
+// common cases in which the CCA cannot be used.
 func MaybeSetConnCCA(conn net.Conn, cca string) error {
 	err := setConnCCA(conn, cca)
 	if errors.Is(err, errors.ErrUnsupported) {
