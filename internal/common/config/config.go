@@ -26,10 +26,10 @@ func DefaultConfigFilePath(env *testable.Environ) string {
 	return filepath.Join(etcPath, "config.toml")
 }
 
-// ScanSchedulerState is the scheduler state used by `sonda-scand`.
+// ScanStateDir is the `sonda-scand` state directory.
 //
 // Not configurable: it must match the value in `sonda-scand.service`.
-const ScanSchedulerState = "/var/lib/sonda/scan/sched.json"
+const ScanStateDir = "/var/lib/sonda/scan"
 
 // MeasuredRuntimeDir is the `sonda-measured` runtime directory.
 //

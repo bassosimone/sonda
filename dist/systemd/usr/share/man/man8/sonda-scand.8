@@ -81,11 +81,9 @@ containing the ptnop socket.
 On Linux, the cgroup v2 directory from which the daemon reads the
 resource usage, which the service definition passes to the daemon.
 .TP
-.I @statedir@/sonda/scan/sched.json
-Scheduler state recording when each workflow last ran and
-when it is next due.
-The daemon reads it before running the due workflows, and
-writes it before and after each workflow.
+.I @statedir@/sonda/scan/
+State directory, containing the scheduler state, which records
+when each workflow last ran and when it is next due.
 .TP
 .I @localstatedir@/spool/sonda/
 Spool in which the daemon stores the measurement results.

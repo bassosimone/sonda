@@ -32,11 +32,11 @@ type Config struct {
 	// MeasuredRuntimeDir is the runtime directory containing the `sonda-measured` unix sockets.
 	MeasuredRuntimeDir string
 
-	// SchedulerStateFile is the file in which to write the scheduler state.
-	SchedulerStateFile string
-
 	// SpoolDir is the top-level spool directory containing the data type directories.
 	SpoolDir string
+
+	// StateDir is the state directory containing the scheduler state.
+	StateDir string
 
 	// WorkflowFiles contains the paths of the workflow files to load.
 	WorkflowFiles []string
@@ -47,8 +47,8 @@ func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
-		SchedulerStateFile: config.ScanSchedulerState,
 		SpoolDir:           config.SpoolDir,
+		StateDir:           config.ScanStateDir,
 		WorkflowFiles:      []string{},
 	}
 }
@@ -77,14 +77,15 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	result := &Result{}
 
 	// 1. Load the scheduler state.
-	state, err := scheduler.LoadState(env, cfg.SchedulerStateFile)
+	statePath := filepath.Join(cfg.StateDir, "sched.json")
+	state, err := scheduler.LoadState(env, statePath)
 	runtimex.Assert(!(err == nil && state == nil)) // assert LoadState contract
 	switch {
 	case err != nil && state == nil:
 		logger.Error(
 			"opening scheduler state",
 			slog.Any("err", err),
-			slog.String("path", cfg.SchedulerStateFile),
+			slog.String("path", statePath),
 		)
 		return nil, err
 
@@ -92,7 +93,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		logger.Warn(
 			"opening scheduler state",
 			slog.Any("err", err),
-			slog.String("path", cfg.SchedulerStateFile),
+			slog.String("path", statePath),
 		)
 		// continue like we succeeded
 	}

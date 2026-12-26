@@ -100,10 +100,6 @@ func mainMain(ctx context.Context, args []string) error {
 		"An empty value disables serving the metrics.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringVar(&cfg.SchedulerStateFile, 0, "scheduler-state",
-		"File `PATH` in which to write the scheduler state.",
-		"Default: `@DEFAULT_VALUE@`.")
-
 	fset.StringVar(&sliceDir, 0, "slice-dir",
 		"Read the slice resource usage from the cgroup v2 `DIR`.",
 		"An empty value disables reading the slice resource usage.",
@@ -111,6 +107,10 @@ func mainMain(ctx context.Context, args []string) error {
 
 	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",
 		"Top-level spool `DIR` containing the data type directories.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&cfg.StateDir, 0, "state-dir",
+		"State `DIR` in which to write the scheduler state.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.DurationVar(&spoolGCMaxAge, 0, "spool-gc-max-age",
