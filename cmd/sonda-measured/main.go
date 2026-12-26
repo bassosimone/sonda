@@ -6,12 +6,16 @@ import (
 	"context"
 	"log/slog"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
+	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
+	"github.com/bassosimone/sonda/internal/measured/ndtserver"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnopserver"
 	"github.com/bassosimone/vflag"
@@ -27,8 +31,8 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Set the command defaults.
 	var (
-		maxConns   = int64(unixrpc.DefaultMaxConns)
-		runtimeDir = config.MeasuredRuntimeDir
+		ptnopMaxConns = int64(unixrpc.DefaultMaxConns)
+		runtimeDir    = config.MeasuredRuntimeDir
 	)
 
 	// Parse command line flags.
@@ -45,8 +49,8 @@ func mainMain(ctx context.Context, args []string) error {
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
-	fset.Int64Var(&maxConns, 0, "max-conns",
-		"Refuse serving more than `N` concurrent conns.",
+	fset.Int64Var(&ptnopMaxConns, 0, "ptnop-max-conns",
+		"Refuse serving more than `N` concurrent ptnop conns.",
 		"Default: @DEFAULT_VALUE@.")
 
 	fset.StringVar(&runtimeDir, 0, "runtime-dir",
@@ -59,24 +63,58 @@ func mainMain(ctx context.Context, args []string) error {
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
 	// Make sure the flags make sense.
-	if maxConns <= 0 {
-		logger.Error("invalid --max-conns", slog.Int64("maxConns", maxConns))
+	if ptnopMaxConns <= 0 {
+		logger.Error("invalid --ptnop-max-conns", slog.Int64("ptnopMaxConns", ptnopMaxConns))
 		env.Exit(1)
 	}
 
-	// Create the ptnop listening socket.
-	server, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ptnoprpc.SocketName))
+	// Create the ndt listening socket.
+	//
+	// We serve a single conn because concurrent ndt tests would
+	// compete for the bandwidth and disturb each other.
+	ndtServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ndtrpc.SocketName))
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)
 	}
-	server.Logger = logger.With(slog.String("service", "ptnop"))
-	server.MaxConns = int(maxConns)
+	ndtServer.Logger = logger.With(slog.String("service", "ndt"))
+	ndtServer.MaxConns = 1
 
-	// Serve until the context is done.
-	handler := ptnoprpc.NewUnixRPCHandler(ptnopserver.NewHandler(env))
-	if err := server.Serve(ctx, handler); err != nil {
-		// note: log message already printed
+	// Create the ptnop listening socket.
+	ptnopServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ptnoprpc.SocketName))
+	if err != nil {
+		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
+		env.Exit(1)
+	}
+	ptnopServer.Logger = logger.With(slog.String("service", "ptnop"))
+	ptnopServer.MaxConns = int(ptnopMaxConns)
+
+	// Run the servers in the background until the context is done. When
+	// a server fails, cancel the context, so that all the servers stop.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	failed := &atomic.Bool{}
+	wg := &sync.WaitGroup{}
+
+	wg.Go(func() {
+		if err := ndtServer.Serve(ctx, ndtrpc.NewUnixRPCHandler(ndtserver.NewHandler(env))); err != nil {
+			// note: log message already printed
+			failed.Store(true)
+			cancel()
+		}
+	})
+
+	wg.Go(func() {
+		if err := ptnopServer.Serve(ctx, ptnoprpc.NewUnixRPCHandler(ptnopserver.NewHandler(env))); err != nil {
+			// note: log message already printed
+			failed.Store(true)
+			cancel()
+		}
+	})
+
+	// Wait for the servers to stop.
+	wg.Wait()
+	if failed.Load() {
 		env.Exit(1)
 	}
 	return nil

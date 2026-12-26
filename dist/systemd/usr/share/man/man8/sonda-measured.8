@@ -14,7 +14,8 @@ It is not meant to be run by hand, except for debugging.
 .PP
 It serves each measurement service on its own Unix socket
 inside the runtime directory.
-Currently, the only service is ptnop, which measures
+Currently, the services are ndt, which runs ndt7
+download and upload tests, and ptnop, which measures
 DNS, HTTP, HTTPS, STUN, TCP, and TLS.
 .PP
 For the options, run:
@@ -27,6 +28,13 @@ For the options, run:
 .I @runstatedir@/sonda/measured/
 Runtime directory containing the sockets, created when
 the daemon starts and removed when it stops.
+.TP
+.I @runstatedir@/sonda/measured/ndt.sock
+Socket accepting ndt measurement requests,
+one at a time.
+Members of the
+.B _sonda
+group can connect to it.
 .TP
 .I @runstatedir@/sonda/measured/ptnop.sock
 Socket accepting ptnop measurement requests.
