@@ -54,8 +54,8 @@ func mainMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(
-		"Sonda ETL daemon. Serve ptnop ingest and metrics requests on Unix sockets in the `--runtime-dir`",
-		"(i.e., `$runtimeDir/ptnop-ingest.sock` and `$runtimeDir/ptnop-metrics.sock`).",
+		"Sonda ETL daemon. Serve ingest and metrics requests on Unix sockets in the `--runtime-dir`",
+		"(i.e., `$runtimeDir/ptnop-ingest.sock` and `$runtimeDir/metrics.sock`).",
 		"Read the ptnop data from `$spoolDir/ptnop`.",
 		"Archive the ptnop data to `$archiveDir/ptnop`.",
 	)
@@ -130,15 +130,10 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Compute the socket paths.
+	// Compute the ingest socket path.
 	ingestSocket, err := ingestrpc.SocketPath(runtimeDir, "ptnop")
 	if err != nil {
 		logger.Error("ingestrpc.SocketPath", slog.Any("err", err))
-		env.Exit(1)
-	}
-	metricsSocket, err := metricsrpc.SocketPath(runtimeDir, "ptnop")
-	if err != nil {
-		logger.Error("metricsrpc.SocketPath", slog.Any("err", err))
 		env.Exit(1)
 	}
 
@@ -152,7 +147,7 @@ func mainMain(ctx context.Context, args []string) error {
 	ingestServer.MaxConns = int(maxConns)
 
 	// Create the metrics listening socket.
-	metricsServer, err := unixrpc.ListenUnix(ctx, env, metricsSocket)
+	metricsServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, metricsrpc.SocketName))
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)

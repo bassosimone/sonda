@@ -3,8 +3,7 @@
 // Package metricsrpc contains the metrics RPC definitions and adapters.
 //
 // Each request asks the server for its Prometheus metrics. The server sends
-// them as the [unixrpc] "body", using the Prometheus text format. The socket
-// path selects the data type (e.g., `/run/sonda/etld/ptnop-metrics.sock`).
+// them as the [unixrpc] "body", using the Prometheus text format.
 package metricsrpc
 
 import (
@@ -15,29 +14,19 @@ import (
 	"io"
 	"log/slog"
 	"maps"
-	"path/filepath"
 	"slices"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
-	"github.com/bassosimone/sonda/internal/scand/spool"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 )
 
-// SocketPath returns the path of the dataType metrics socket inside
-// runtimeDir (e.g., `/run/sonda/etld/ptnop-metrics.sock`).
-//
-// Returns an error if dataType does not match [spool.NamePattern], which
-// prevents dataType from selecting a path outside runtimeDir.
-func SocketPath(runtimeDir, dataType string) (string, error) {
-	if err := spool.ValidateName(dataType); err != nil {
-		return "", err
-	}
-	return filepath.Join(runtimeDir, dataType+"-metrics.sock"), nil
-}
+// SocketName is the metrics socket name inside the `sonda-etld`
+// runtime directory (e.g., `/run/sonda/etld/metrics.sock`).
+const SocketName = "metrics.sock"
 
 // Request is the RPC request sent as the [unixrpc] "header".
 type Request struct{}

@@ -3,7 +3,7 @@
 // Package promhandler implements the gatherer and the HTTP handler
 // exporting the sonda Prometheus metrics.
 //
-// At each scrape, the gatherer fetches the ptnop metrics from the
+// At each scrape, the gatherer fetches the metrics from the
 // `sonda-etld` metrics socket and merges them with the resource usage
 // of the sonda cgroup v2 slice.
 package promhandler
@@ -26,7 +26,7 @@ import (
 // inside its runtime directory.
 const SocketName = "metrics.sock"
 
-// NewGatherer returns a [prometheus.Gatherer] gathering the ptnop metrics
+// NewGatherer returns a [prometheus.Gatherer] gathering the `sonda-etld` metrics
 // fetched from metricsSocket merged with the resource usage of the cgroup
 // v2 sliceDir (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
 //

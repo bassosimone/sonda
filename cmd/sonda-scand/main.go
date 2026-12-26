@@ -147,13 +147,6 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(2)
 	}
 
-	// Compute the path of the etld metrics socket.
-	etldMetricsSocket, err := metricsrpc.SocketPath(cfg.EtldRuntimeDir, "ptnop")
-	if err != nil {
-		logger.Error("metricsrpc.SocketPath", slog.Any("err", err))
-		env.Exit(1)
-	}
-
 	// Create the metrics listening socket.
 	metricsServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, promhandler.SocketName))
 	if err != nil {
@@ -177,7 +170,8 @@ func mainMain(ctx context.Context, args []string) error {
 	wg := &sync.WaitGroup{}
 
 	// Create the gatherer shared by the metrics socket and the HTTP server.
-	gatherer := promhandler.NewGatherer(ctx, env, logger, etldMetricsSocket, sliceDir)
+	gatherer := promhandler.NewGatherer(ctx, env, logger,
+		filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName), sliceDir)
 
 	// Serve the metrics on the Unix socket.
 	wg.Go(func() {
