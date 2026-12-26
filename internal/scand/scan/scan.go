@@ -18,6 +18,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
+	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
@@ -168,7 +169,11 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		return nil, err
 	}
 	defer uconn.Close()
-	measured := &workflowMeasured{ptnop: ptnoprpc.NewClientConn(uconn)}
+	measured := &workflowMeasured{
+		env:       env,
+		ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
+		ptnop:     ptnoprpc.NewClientConn(uconn),
+	}
 
 	// 4. Open the spool, which the runners of all the workflows share.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)

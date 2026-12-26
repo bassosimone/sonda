@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -239,8 +240,17 @@ func (r *WorkflowRunner) tags() []string {
 
 // WorkflowMeasured abstracts over the sonda-measured RPCs.
 type WorkflowMeasured interface {
+	// DialNDT dials a new NDT connection, which the caller owns and must close.
+	DialNDT(ctx context.Context) (WorkflowNDTConn, error)
+
 	// Ptnop returns the ptnop connection, which all the steps share.
 	Ptnop() WorkflowPtnopConn
+}
+
+// WorkflowNDTConn abstracts over a [*ndtrpc.ClientConn].
+type WorkflowNDTConn interface {
+	Close() error
+	RoundTrip(ctx context.Context, req *ndtrpc.Request) (*ndtrpc.ResponseReader, error)
 }
 
 // WorkflowPtnopConn abstracts over a [*ptnoprpc.ClientConn].
