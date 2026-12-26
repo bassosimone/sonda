@@ -59,7 +59,7 @@ func mainMain(ctx context.Context, args []string) error {
 	var (
 		cfg           = scan.NewConfig()
 		httpAddress   = presets.Metrics.HTTP.Address
-		sliceDir      = promhandler.DefaultSliceDir
+		sliceDir      = ""
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
 
@@ -80,7 +80,7 @@ func mainMain(ctx context.Context, args []string) error {
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
 		"When `--metrics-http-address` is not empty, export sonda Prometheus "+
 			"metrics at that address. Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
-			"read the resource usage of the sonda slice from `--slice-dir`.",
+			"when `--slice-dir` is not empty, read the resource usage of the sonda slice from it.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
 	)
@@ -106,6 +106,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	fset.StringVar(&sliceDir, 0, "slice-dir",
 		"Read the slice resource usage from the cgroup v2 `DIR`.",
+		"An empty value disables reading the slice resource usage.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",

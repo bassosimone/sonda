@@ -24,7 +24,9 @@ import (
 
 // New returns an [http.Handler] serving the ptnop metrics fetched from
 // metricsSocket merged with the resource usage of the cgroup v2 sliceDir
-// (e.g., [DefaultSliceDir]).
+// (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
+//
+// When sliceDir is empty, the handler does not export the resource usage.
 //
 // When fetching or reading fails, the handler logs and omits the
 // corresponding metrics, rather than failing the scrape, to avoid
@@ -34,7 +36,9 @@ import (
 func New(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 	metricsSocket, sliceDir string) http.Handler {
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
+	if sliceDir != "" {
+		reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
+	}
 	gatherers := prometheus.Gatherers{
 		prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
 			return gatherRemote(ctx, env, logger, metricsSocket), nil

@@ -12,9 +12,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// DefaultSliceDir is the cgroup v2 directory of `system-sonda.slice`.
-const DefaultSliceDir = "/sys/fs/cgroup/system.slice/system-sonda.slice"
-
 // cgroupCollector exports the resource usage of the sonda slice.
 //
 // It reads the cgroup v2 interface files of the slice at each scrape, so it
