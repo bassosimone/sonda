@@ -86,7 +86,7 @@ type WriteConn interface {
 // Being the write-path owner for tests that send data, this sidecar is also
 // responsible for responding to PINGs received by the peer.
 //
-// The error is frequently [net.ErrClosed] or [net.ErrDeadlineExceeded] when the
+// The error is frequently [net.ErrClosed] or [os.ErrDeadlineExceeded] when the
 // connection is closed via the context or the conn deadline expires.
 func WriteLoop(conn WriteConn,
 	flags WriteFlags, gen MLabUUIDGenerator, timeStarted time.Time) error {

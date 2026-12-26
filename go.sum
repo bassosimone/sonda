@@ -24,8 +24,8 @@ github.com/bassosimone/iotest v0.0.0-20261113074532-6d185f8c8be6 h1:vBDNTe5qsXu3
 github.com/bassosimone/iotest v0.0.0-20261113074532-6d185f8c8be6/go.mod h1:YircvutkeNiJ3UxskdMvPfUFzrciokF4/RK9I32nVBk=
 github.com/bassosimone/iox v0.0.0-20261113075046-97a1ebf465fd h1:8P1vk/R7kBgLfou2kR1IIHAriVRzzzYWk6hr5iHKqA8=
 github.com/bassosimone/iox v0.0.0-20261113075046-97a1ebf465fd/go.mod h1:BPxoADo0Vzy/xnNXRAP2BGUrzgDudASk1bDHAvNUUFc=
-github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54 h1:WOfLoZYqXhA+KfOucAlMqOPQdubKUMmnVCD9+m8YZ6I=
-github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54/go.mod h1:fwqjeB8EOH1h4hnk9MnIztWSnS6SOQEdT7lv6suXJGc=
+github.com/bassosimone/llws v0.0.0-20261226163210-cc20eb6e5815 h1:1G9+SCGlu3X5LW8VV2DNhtTkcnlgpzxTZQD2QEp5GTo=
+github.com/bassosimone/llws v0.0.0-20261226163210-cc20eb6e5815/go.mod h1:fwqjeB8EOH1h4hnk9MnIztWSnS6SOQEdT7lv6suXJGc=
 github.com/bassosimone/minest v0.0.0-20261217125835-e28911e188a2 h1:cHtnZdCK4h0JHtTpFyAkdy+UDlSfJ82XvgJHnOWnQnI=
 github.com/bassosimone/minest v0.0.0-20261217125835-e28911e188a2/go.mod h1:/Rq5juUG0aF88Djrmy9nRnNxBYlwqwYBb5ATANztja4=
 github.com/bassosimone/must v0.0.0-20261113075119-642b5cfdf519 h1:RnQtqN+98SzdmBRuCbRavFw/73BsPFD7GtzfHh2fUXI=

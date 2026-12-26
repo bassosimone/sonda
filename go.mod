@@ -7,7 +7,7 @@ require (
 	github.com/bassosimone/closepool v0.0.0-20261113073844-a5fdb4ddf987
 	github.com/bassosimone/deferexit v0.0.0-20261113073924-4d2da5f0d17e
 	github.com/bassosimone/dnscodec v0.0.0-20261217100112-e98b9bdec5d3
-	github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54
+	github.com/bassosimone/llws v0.0.0-20261226163210-cc20eb6e5815
 	github.com/bassosimone/ptnop v0.0.0-20261217131156-aafb035f4c3a
 	github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877
 	github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb
