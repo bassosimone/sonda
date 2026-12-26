@@ -31,9 +31,6 @@ func DefaultConfigFilePath(env *testable.Environ) string {
 // Not configurable: it must match the value in `sonda-scand.service`.
 const ScanStateDir = "/var/lib/sonda/scan"
 
-// ScanWorkflowDir is the directory containing the `sonda-scand` workflows.
-const ScanWorkflowDir = "/etc/sonda/scan"
-
 // MeasuredRuntimeDir is the `sonda-measured` runtime directory.
 //
 // Not configurable: it must match the value in `sonda-measured.service`.

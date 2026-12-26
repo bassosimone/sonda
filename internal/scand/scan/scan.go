@@ -8,7 +8,9 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,18 +41,20 @@ type Config struct {
 	// StateDir is the state directory containing the scheduler state.
 	StateDir string
 
-	// WorkflowDir is the directory containing the `*.yml` workflow files.
-	WorkflowDir string
+	// WorkflowDirs contains the directories containing the `*.yml` workflow
+	// files. When a file name appears in more than one directory, the file
+	// in the last directory wins.
+	WorkflowDirs []string
 }
 
-// NewConfig returns a [*Config] using the default paths.
+// NewConfig returns a [*Config] using the default paths and no workflow directories.
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
 		SpoolDir:           config.SpoolDir,
 		StateDir:           config.ScanStateDir,
-		WorkflowDir:        config.ScanWorkflowDir,
+		WorkflowDirs:       []string{},
 	}
 }
 
@@ -66,13 +70,14 @@ type Result struct {
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
-// workflow directory, sorted by name, runs the due workflows in order,
+// workflow directories, sorted by name, runs the due workflows in order,
 // and asks `sonda-etld` to ingest the results of each workflow.
 //
-// It skips, with a warning, each workflow file that it cannot load.
+// It skips, with a warning, each workflow directory that does not exist
+// and each workflow file that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot read the workflow directory, when it cannot load
+// state, when it cannot read a workflow directory that exists, when it cannot load
 // any workflow file (including when there is none), when it cannot connect to
 // `sonda-measured`, or when it cannot persist the scheduler state. Otherwise,
 // returns a [*Result] and no error.
@@ -103,22 +108,38 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 
 	// 2. Load the workflow files, skipping those we cannot load.
 	//
-	// Note that [os.ReadDir] returns the entries sorted by name.
-	entries, err := env.ReadDir(cfg.WorkflowDir)
-	if err != nil {
-		logger.Error(
-			"reading workflow dir",
-			slog.Any("err", err),
-			slog.String("path", cfg.WorkflowDir),
-		)
-		return nil, err
-	}
-	var specs []*scheduler.WorkflowSpec
-	for _, dentry := range entries {
-		if dentry.IsDir() || !strings.HasSuffix(dentry.Name(), ".yml") {
+	// We first map each file name to its path, so that, when a file name
+	// appears in more than one directory, the last directory wins. Then,
+	// we load the files sorted by name.
+	paths := map[string]string{}
+	for _, dir := range cfg.WorkflowDirs {
+		entries, err := env.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			logger.Warn(
+				"reading workflow dir",
+				slog.Any("err", err),
+				slog.String("path", dir),
+			)
 			continue
 		}
-		entry := filepath.Join(cfg.WorkflowDir, dentry.Name())
+		if err != nil {
+			logger.Error(
+				"reading workflow dir",
+				slog.Any("err", err),
+				slog.String("path", dir),
+			)
+			return nil, err
+		}
+		for _, dentry := range entries {
+			if dentry.IsDir() || !strings.HasSuffix(dentry.Name(), ".yml") {
+				continue
+			}
+			paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
+		}
+	}
+	var specs []*scheduler.WorkflowSpec
+	for _, name := range slices.Sorted(maps.Keys(paths)) {
+		entry := paths[name]
 		spec, err := state.LoadWorkflowSpec(env, entry)
 		if err != nil {
 			logger.Warn(

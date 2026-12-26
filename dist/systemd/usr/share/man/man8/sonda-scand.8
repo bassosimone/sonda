@@ -65,7 +65,7 @@ and
 .BR spool.gc.max\-age .
 .TP
 .I @sysconfdir@/sonda/scan/*.yml
-Workflows that the daemon runs, in name order.
+Default workflows.
 .TP
 .I @runstatedir@/sonda/etld/
 Runtime directory of
@@ -83,7 +83,9 @@ resource usage, which the service definition passes to the daemon.
 .TP
 .I @statedir@/sonda/scan/
 State directory, containing the scheduler state, which records
-when each workflow last ran and when it is next due.
+when each workflow last ran and when it is next due, and additional
+workflows (\fI*.yml\fR).
+A workflow here replaces the default workflow with the same file name.
 .TP
 .I @localstatedir@/spool/sonda/
 Spool in which the daemon stores the measurement results.
