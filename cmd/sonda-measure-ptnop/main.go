@@ -288,13 +288,7 @@ func mainMain(ctx context.Context, args []string) error {
 	// 4. Create the structured logger.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
-	// 5. Refuse to run inside `sonda spool-run`.
-	if env.Getenv("SONDA_SPAN_ID") != "" {
-		logger.Error("cannot run inside `sonda spool-run`")
-		env.Exit(2)
-	}
-
-	// 6. Open the body file, if needed.
+	// 5. Open the body file, if needed.
 	var filep testable.File
 	body := io.Writer(io.Discard)
 	if bodyFile != "" {
@@ -308,7 +302,7 @@ func mainMain(ctx context.Context, args []string) error {
 		body = filep
 	}
 
-	// 7. Create the connection with `sonda-measured`.
+	// 6. Create the connection with `sonda-measured`.
 	uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 	if err != nil {
 		logger.Error("unixrpc.DialUnix", slog.Any("err", err))
@@ -317,7 +311,7 @@ func mainMain(ctx context.Context, args []string) error {
 	defer uconn.Close()
 	conn := ptnoprpc.NewClientConn(uconn)
 
-	// 8. Send the request and stream the response.
+	// 7. Send the request and stream the response.
 	//
 	// The events go to the stdout while the measurement runs.
 	rr, err := conn.RoundTrip(ctx, opts)
@@ -333,7 +327,7 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(4)
 	}
 
-	// Close the body file explicitly to check the error.
+	// 8. Close the body file explicitly to check the error.
 	if filep != nil {
 		if err := filep.Close(); err != nil {
 			logger.Error("filep.Close", slog.Any("err", err))

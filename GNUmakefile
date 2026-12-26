@@ -2,8 +2,7 @@ sonda_plugins = \
 	sonda-etld \
 	sonda-measure-ptnop \
 	sonda-measured \
-	sonda-scand \
-	sonda-spool-run
+	sonda-scand
 
 .PHONY: all
 all: sonda $(sonda_plugins)

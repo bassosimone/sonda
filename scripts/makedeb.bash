@@ -50,10 +50,6 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-scand" ./cmd/sonda-scand
 chmod 755 "$stage/usr/libexec/sonda/sonda-scand"
 
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda-spool-run" ./cmd/sonda-spool-run
-chmod 755 "$stage/usr/libexec/sonda/sonda-spool-run"
-
 # Install manpages.
 install -d "$stage/usr/share/man/man1"
 sed -e "s/@VERSION@/$ver/g" -e "s/@DATE@/$(date -u +%Y-%m-%d)/g" \
