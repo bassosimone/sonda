@@ -107,6 +107,7 @@ func SenderSubtest(
 		tracer.OnSenderPeerMessages(messages)
 		ReadLoop(conn, messages)
 		conn.SetDeadline(time.Unix(0, 1)) // terminate the sender
+		cancel()                          // interrupt sidecars
 		tracer.OnSenderSidecarDone("counterFlowReadSidecar")
 	})
 

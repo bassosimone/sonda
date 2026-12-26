@@ -113,6 +113,7 @@ func ReceiverSubtest(
 	tracer.OnReceiverPeerMessages(messages)
 	err := ReadLoop(conn, messages)
 	conn.SetDeadline(time.Unix(0, 1)) // terminate the sender
+	cancel()                          // interrupt sidecars
 	if isNormalTermination(err) {
 		err = nil
 	}
