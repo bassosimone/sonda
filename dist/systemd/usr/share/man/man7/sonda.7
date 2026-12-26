@@ -1,0 +1,105 @@
+'\" t
+.TH SONDA 7 "@DATE@" "sonda @VERSION@" "Miscellaneous Information Manual"
+.SH NAME
+sonda \- overview of the sonda network probe
+.SH DESCRIPTION
+.B sonda
+is an experimental network probe.
+It periodically runs measurement workflows, stores the raw results
+in a local spool, archives the raw events into daily files for later
+analysis, and exports Prometheus metrics.
+.PP
+.B sonda
+consists of these daemons, which the system service manager starts:
+.PP
+.TS
+lb lb
+l l.
+Daemon	Role
+\fBsonda\-etld\fR(8)	Archives spool entries and computes metrics.
+\fBsonda\-measured\fR(8)	Runs the measurements.
+\fBsonda\-scand\fR(8)	Runs the due workflows and exports the metrics.
+.TE
+.PP
+.BR sonda\-scand (8)
+runs the workflows in
+.I /etc/sonda/scan/
+when they are due according to their cadence.
+Each workflow step asks
+.BR sonda\-measured (8)
+to run a measurement, and stores the results in the spool.
+After each workflow,
+.BR sonda\-scand (8)
+asks
+.BR sonda\-etld (8)
+to archive the events of the new spool entries and to update the
+metrics, depending on the pipelines that the workflow lists among
+its triggers.
+.BR sonda\-scand (8)
+also removes the old spool entries.
+.PP
+Splitting
+.B sonda
+into several daemons separates concerns, and allows the service
+manager to restrict each daemon to what its role needs.
+For example, only
+.BR sonda\-measured (8)
+needs to reach the internet.
+The daemons communicate over Unix domain sockets.
+.BR sondactl (1)
+uses the same sockets to control and debug the daemons.
+.PP
+This tool is under active development and its interface may change.
+.SH FILES
+.TP
+.I /etc/sonda/config.toml
+Settings for the daemons, such as the maximum age of spool entries.
+The commented\-out values are the defaults.
+.TP
+.I /etc/sonda/scan/*.yml
+Workflows that
+.BR sonda\-scand (8)
+runs.
+.TP
+.I /run/sonda/
+Runtime state of the daemons, such as sockets,
+with one subdirectory each.
+The daemon manual pages document their own subdirectories.
+.TP
+.I /usr/bin/sondactl
+Command to control and debug the daemons; see
+.BR sondactl (1).
+.TP
+.I /usr/libexec/sonda/
+The daemon executables.
+.TP
+.I /var/lib/sonda/archive/
+Archive of the measurement events, written by
+.BR sonda\-etld (8)
+as daily files and removed after a configurable retention period.
+Members of the
+.B _sonda
+group can read them.
+.TP
+.I /var/lib/sonda/scan/
+State of
+.BR sonda\-scand (8),
+such as when each workflow last ran and when it is next due.
+.TP
+.I /var/spool/sonda/
+Spool with one directory per measurement, containing its results.
+Entries older than six hours are removed by default.
+Members of the
+.B _sonda
+group can read it.
+.SH SEE ALSO
+.BR sondactl (1),
+.BR sonda\-etld (8),
+.BR sonda\-measured (8),
+.BR sonda\-scand (8)
+.SH AUTHOR
+Simone Basso <bassosimone@gmail.com>
+.SH LICENSE
+GPL\-3.0\-or\-later. See
+.I /usr/share/common-licenses/GPL-3
+for the full text.
