@@ -14,8 +14,9 @@ It is not meant to be run by hand, except for debugging.
 .PP
 It serves each service on its own Unix socket
 inside the runtime directory.
-Each request to the ingest socket names a pipeline and a span
-of the spool.
+Each request to the ingest socket names a data type, a pipeline,
+and a span of the spool.
+An error is returned when no pipeline with that name exists for the data type.
 The pipelines are:
 .TP
 .B etl\-ptnop\-archive
@@ -44,8 +45,8 @@ setting is the retention period of the daily archive files.
 Runtime directory containing the sockets, created when
 the daemon starts and removed when it stops.
 .TP
-.I @runstatedir@/sonda/etld/ptnop\-ingest.sock
-Socket accepting ptnop ingest requests.
+.I @runstatedir@/sonda/etld/ingest.sock
+Socket accepting ingest requests.
 Members of the
 .B _sonda
 group can connect to it.

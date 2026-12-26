@@ -2,9 +2,8 @@
 
 // Package ingestrpc contains the ingest RPC definitions and adapters.
 //
-// Each request asks a pipeline to ingest a span, and the client waits for the
-// pipeline to finish. The socket path selects the data type (e.g.,
-// `/run/sonda/etld/ptnop-ingest.sock`), and the request selects the pipeline.
+// Each request asks a pipeline to ingest a span of a data type, and the client
+// waits for the pipeline to finish.
 package ingestrpc
 
 import (
@@ -13,27 +12,20 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
-	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
-	"github.com/bassosimone/sonda/internal/scand/spool"
 )
 
-// SocketPath returns the path of the dataType ingest socket inside
-// runtimeDir (e.g., `/run/sonda/etld/ptnop-ingest.sock`).
-//
-// Returns an error if dataType does not match [spool.NamePattern], which
-// prevents dataType from selecting a path outside runtimeDir.
-func SocketPath(runtimeDir, dataType string) (string, error) {
-	if err := spool.ValidateName(dataType); err != nil {
-		return "", err
-	}
-	return filepath.Join(runtimeDir, dataType+"-ingest.sock"), nil
-}
+// SocketName is the ingest socket name inside the `sonda-etld`
+// runtime directory (e.g., `/run/sonda/etld/ingest.sock`).
+const SocketName = "ingest.sock"
 
 // Request is the RPC request sent as the [unixrpc] "header".
 type Request struct {
+	// DataType is the data type of the span (e.g., "ptnop").
+	DataType string `json:"dataType"`
+
 	// Pipeline is the name of the pipeline to use (e.g., "archive").
 	Pipeline string `json:"pipeline"`
 

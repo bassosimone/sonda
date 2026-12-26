@@ -11,7 +11,8 @@ import (
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 )
 
-// ErrNoSuchPipeline indicates that the requested pipeline does not exist.
+// ErrNoSuchPipeline indicates that no pipeline exists for the requested
+// data type and pipeline name.
 var ErrNoSuchPipeline = errors.New("ingestserver: no such pipeline")
 
 // Pipeline models a pipeline for ingesting a data type.
@@ -22,21 +23,31 @@ type Pipeline interface {
 	Ingest(spanID string) error
 }
 
-// Handler handles requests for ingesting a data type.
+// pipelineKey is the key of the [Handler] pipelines map.
+type pipelineKey struct {
+	dataType string
+	pipeline string
+}
+
+// Handler routes the ingest requests to the [Pipeline] registered
+// for the requested data type and pipeline name.
 type Handler struct {
-	pm map[string]Pipeline
+	pm map[pipelineKey]Pipeline
 }
 
 // NewHandler constructs a [*Handler] associated with no [Pipeline].
 func NewHandler() *Handler {
 	return &Handler{
-		pm: map[string]Pipeline{},
+		pm: map[pipelineKey]Pipeline{},
 	}
 }
 
-// AddPipeline binds a [Pipeline] to a handler using the [Pipeline] name.
-func (h *Handler) AddPipeline(name string, p Pipeline) {
-	h.pm[name] = p
+// AddPipeline registers p as the pipeline named pipeline for dataType.
+//
+// The [Pipeline] opens the spans of dataType on its own: the [Handler]
+// uses dataType only to route the requests.
+func (h *Handler) AddPipeline(dataType, pipeline string, p Pipeline) {
+	h.pm[pipelineKey{dataType: dataType, pipeline: pipeline}] = p
 }
 
 var _ ingestrpc.Handler = &Handler{}
@@ -45,9 +56,9 @@ var _ ingestrpc.Handler = &Handler{}
 //
 // This method is concurrency safe.
 func (h *Handler) Handle(ctx context.Context, req *ingestrpc.Request) error {
-	p, ok := h.pm[req.Pipeline]
+	p, ok := h.pm[pipelineKey{dataType: req.DataType, pipeline: req.Pipeline}]
 	if !ok {
-		return fmt.Errorf("%w: %q", ErrNoSuchPipeline, req.Pipeline)
+		return fmt.Errorf("%w: dataType %q, pipeline %q", ErrNoSuchPipeline, req.DataType, req.Pipeline)
 	}
 	return p.Ingest(req.SpanID)
 }

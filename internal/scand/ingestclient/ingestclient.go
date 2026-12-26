@@ -8,8 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
+	"path/filepath"
 
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
@@ -44,13 +43,11 @@ func ValidName(value string) bool {
 // Ingest asks `sonda-etld` to ingest each span created by runner into each
 // of the given pipelines, using one request per span and pipeline.
 //
-// For each data type, in sorted order, it dials the socket returned by
-// [ingestrpc.SocketPath] for runtimeDir, sends the requests, and
-// closes the connection. When it cannot compute the socket path or dial,
-// it moves on to the next data type. When a request fails at the transport
-// level, it also moves on to the next data type, since [unixrpc] closes the
-// connection on such errors. When a pipeline returns an error, it continues
-// with the next request.
+// It dials the [ingestrpc.SocketName] socket inside runtimeDir, sends the
+// requests in span creation order, and closes the connection. When a request
+// fails at the transport level, it stops, since [unixrpc] closes the connection
+// on such errors. When a pipeline returns an error, it continues with the next
+// request.
 //
 // Returns nil when there are no pipelines or no spans. Otherwise, returns
 // the joined errors, and nil if everything succeeded.
@@ -65,32 +62,8 @@ func Ingest(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 		return nil
 	}
 
-	// 2. Group the spans by data type, keeping the creation order.
-	byDataType := make(map[string][]string)
-	for _, entry := range created {
-		byDataType[entry.DataType] = append(byDataType[entry.DataType], entry.SpanID)
-	}
-
-	// 3. Ingest each data type, in sorted order to have stable logs.
-	var errv []error
-	for _, dataType := range slices.Sorted(maps.Keys(byDataType)) {
-		if err := ingestDataType(ctx, env, logger, runtimeDir, dataType, byDataType[dataType], pipelines); err != nil {
-			errv = append(errv, err)
-		}
-	}
-	return errors.Join(errv...)
-}
-
-// ingestDataType ingests the spanIDs of the given dataType into the pipelines.
-func ingestDataType(ctx context.Context, env *testable.Environ, logger *slog.Logger,
-	runtimeDir, dataType string, spanIDs, pipelines []string) error {
-	// 1. Compute the socket path, which validates the data type.
-	socketPath, err := ingestrpc.SocketPath(runtimeDir, dataType)
-	if err != nil {
-		return fmt.Errorf("ingestrpc.SocketPath: %w", err)
-	}
-
 	// 2. Connect to the ingest server.
+	socketPath := filepath.Join(runtimeDir, ingestrpc.SocketName)
 	uconn, err := unixrpc.DialUnix(ctx, env, socketPath)
 	if err != nil {
 		return fmt.Errorf("unixrpc.DialUnix: %s: %w", socketPath, err)
@@ -100,30 +73,34 @@ func ingestDataType(ctx context.Context, env *testable.Environ, logger *slog.Log
 
 	// 3. Send one request per span and pipeline.
 	var errv []error
-	for _, spanID := range spanIDs {
+	for _, span := range created {
 		for _, pipeline := range pipelines {
-			resp, err := conn.RoundTrip(ctx, &ingestrpc.Request{Pipeline: pipeline, SpanID: spanID})
+			resp, err := conn.RoundTrip(ctx, &ingestrpc.Request{
+				DataType: span.DataType,
+				Pipeline: pipeline,
+				SpanID:   span.SpanID,
+			})
 			if err != nil {
-				// The connection is closed: give up on this data type.
+				// The connection is closed: give up.
 				errv = append(errv, fmt.Errorf("ingestrpc.RoundTrip: %w", err))
 				return errors.Join(errv...)
 			}
 			if resp.Error != "" {
 				logger.Warn(
 					"ingest failed",
-					slog.String("dataType", dataType),
+					slog.String("dataType", span.DataType),
 					slog.String("err", resp.Error),
 					slog.String("pipeline", pipeline),
-					slog.String("spanId", spanID),
+					slog.String("spanId", span.SpanID),
 				)
-				errv = append(errv, fmt.Errorf("%s: %s: %s", pipeline, spanID, resp.Error))
+				errv = append(errv, fmt.Errorf("%s: %s: %s", pipeline, span.SpanID, resp.Error))
 				continue
 			}
 			logger.Info(
 				"ingested",
-				slog.String("dataType", dataType),
+				slog.String("dataType", span.DataType),
 				slog.String("pipeline", pipeline),
-				slog.String("spanId", spanID),
+				slog.String("spanId", span.SpanID),
 			)
 		}
 	}

@@ -55,7 +55,7 @@ func mainMain(ctx context.Context, args []string) error {
 	fset.UsagePrinter = upr
 	upr.AddDescription(
 		"Sonda ETL daemon. Serve ingest and metrics requests on Unix sockets in the `--runtime-dir`",
-		"(i.e., `$runtimeDir/ptnop-ingest.sock` and `$runtimeDir/metrics.sock`).",
+		"(i.e., `$runtimeDir/ingest.sock` and `$runtimeDir/metrics.sock`).",
 		"Read the ptnop data from `$spoolDir/ptnop`.",
 		"Archive the ptnop data to `$archiveDir/ptnop`.",
 	)
@@ -130,15 +130,8 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
-	// Compute the ingest socket path.
-	ingestSocket, err := ingestrpc.SocketPath(runtimeDir, "ptnop")
-	if err != nil {
-		logger.Error("ingestrpc.SocketPath", slog.Any("err", err))
-		env.Exit(1)
-	}
-
 	// Create the ingest listening socket.
-	ingestServer, err := unixrpc.ListenUnix(ctx, env, ingestSocket)
+	ingestServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ingestrpc.SocketName))
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)
@@ -155,10 +148,10 @@ func mainMain(ctx context.Context, args []string) error {
 	metricsServer.Logger = logger.With(slog.String("service", "metrics"))
 	metricsServer.MaxConns = int(maxConns)
 
-	// Register the pipelines using the names that the workflows list.
+	// Register the pipelines for each data type using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
-	ingestHandler.AddPipeline("etl-ptnop-archive", archive)
-	ingestHandler.AddPipeline("etl-ptnop-prom", prom)
+	ingestHandler.AddPipeline("ptnop", "etl-ptnop-archive", archive)
+	ingestHandler.AddPipeline("ptnop", "etl-ptnop-prom", prom)
 
 	// Run the servers and the maintenance in the background. When a server
 	// fails, cancel the context, so that all the goroutines stop.
