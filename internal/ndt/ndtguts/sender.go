@@ -106,6 +106,7 @@ func SenderSubtest(
 		messages := make(chan *WireMessage, ExpectedNumSamples)
 		tracer.OnSenderPeerMessages(messages)
 		ReadLoop(conn, messages)
+		conn.SetDeadline(time.Unix(0, 1)) // terminate the sender
 		tracer.OnSenderSidecarDone("counterFlowReadSidecar")
 	})
 

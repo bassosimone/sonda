@@ -112,6 +112,7 @@ func ReceiverSubtest(
 	messages := make(chan *WireMessage, ExpectedNumSamples)
 	tracer.OnReceiverPeerMessages(messages)
 	err := ReadLoop(conn, messages)
+	conn.SetDeadline(time.Unix(0, 1)) // terminate the sender
 	if isNormalTermination(err) {
 		err = nil
 	}
