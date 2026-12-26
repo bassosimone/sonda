@@ -24,6 +24,8 @@ github.com/bassosimone/iotest v0.0.0-20261113074532-6d185f8c8be6 h1:vBDNTe5qsXu3
 github.com/bassosimone/iotest v0.0.0-20261113074532-6d185f8c8be6/go.mod h1:YircvutkeNiJ3UxskdMvPfUFzrciokF4/RK9I32nVBk=
 github.com/bassosimone/iox v0.0.0-20261113075046-97a1ebf465fd h1:8P1vk/R7kBgLfou2kR1IIHAriVRzzzYWk6hr5iHKqA8=
 github.com/bassosimone/iox v0.0.0-20261113075046-97a1ebf465fd/go.mod h1:BPxoADo0Vzy/xnNXRAP2BGUrzgDudASk1bDHAvNUUFc=
+github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54 h1:WOfLoZYqXhA+KfOucAlMqOPQdubKUMmnVCD9+m8YZ6I=
+github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54/go.mod h1:fwqjeB8EOH1h4hnk9MnIztWSnS6SOQEdT7lv6suXJGc=
 github.com/bassosimone/minest v0.0.0-20261217125835-e28911e188a2 h1:cHtnZdCK4h0JHtTpFyAkdy+UDlSfJ82XvgJHnOWnQnI=
 github.com/bassosimone/minest v0.0.0-20261217125835-e28911e188a2/go.mod h1:/Rq5juUG0aF88Djrmy9nRnNxBYlwqwYBb5ATANztja4=
 github.com/bassosimone/must v0.0.0-20261113075119-642b5cfdf519 h1:RnQtqN+98SzdmBRuCbRavFw/73BsPFD7GtzfHh2fUXI=
@@ -38,6 +40,8 @@ github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877 h1:bf/g4kHzmI
 github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877/go.mod h1:ZPlomTmASo7JAfSnY4hBxzLul6apx3QJn15Z7Kg5o3k=
 github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb h1:YQ476xihyBKwuQYG467UTG6bj+sYP5vB4Xbxta6hXcg=
 github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb/go.mod h1:ZuN6hPyZZMzwEundE2IeZrv5m78VCTmJZWay3JfgsoI=
+github.com/bassosimone/sockopt v0.0.0-20261113074122-e88b60c060d8 h1:2wqKuwoz/OyV2roOQVMBbbgW7ksCgDnl2B3QB3gdsVw=
+github.com/bassosimone/sockopt v0.0.0-20261113074122-e88b60c060d8/go.mod h1:n+Fo6jRYweDRw3ki5/wUvHLsTDHugO6pqo29qiWdeqM=
 github.com/bassosimone/sud v0.0.0-20261113074154-f31c13b4a6bb h1:yRTLoAeIyxAW7QduEC4dlc1AV16pf3qLLvTid8MYQwQ=
 github.com/bassosimone/sud v0.0.0-20261113074154-f31c13b4a6bb/go.mod h1:xdmgJDbxevhgcco4wYVBW5hE53P7VBx9RjGX9Y3H4lg=
 github.com/bassosimone/textwrap v0.0.0-20261005145027-6e50b1e009a9 h1:dh6PMPVtd+3V6D82Y+y82PV6rPPwGbJb92lTUV4JThA=

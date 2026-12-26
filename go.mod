@@ -7,8 +7,11 @@ require (
 	github.com/bassosimone/closepool v0.0.0-20261113073844-a5fdb4ddf987
 	github.com/bassosimone/deferexit v0.0.0-20261113073924-4d2da5f0d17e
 	github.com/bassosimone/dnscodec v0.0.0-20261217100112-e98b9bdec5d3
+	github.com/bassosimone/llws v0.0.0-20261113074703-d646df9ccd54
 	github.com/bassosimone/ptnop v0.0.0-20261217131156-aafb035f4c3a
 	github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877
+	github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb
+	github.com/bassosimone/sockopt v0.0.0-20261113074122-e88b60c060d8
 	github.com/bassosimone/vclip v0.0.0-20261113081147-52846deedfc8
 	github.com/bassosimone/vflag v0.0.0-20261113075946-01007884c6cc
 	github.com/goccy/go-yaml v1.19.2
@@ -30,7 +33,6 @@ require (
 	github.com/bassosimone/iox v0.0.0-20261113075046-97a1ebf465fd // indirect
 	github.com/bassosimone/minest v0.0.0-20261217125835-e28911e188a2 // indirect
 	github.com/bassosimone/must v0.0.0-20261113075119-642b5cfdf519 // indirect
-	github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb // indirect
 	github.com/bassosimone/sud v0.0.0-20261113074154-f31c13b4a6bb // indirect
 	github.com/bassosimone/textwrap v0.0.0-20261005145027-6e50b1e009a9 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
