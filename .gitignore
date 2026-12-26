@@ -7,8 +7,8 @@ __pycache__/
 /sonda-etld.exe
 /sonda-measured
 /sonda-measured.exe
-/sonda-measure-ptnop
-/sonda-measure-ptnop.exe
 /sonda-scand
 /sonda-scand.exe
+/sondactl
+/sondactl.exe
 /.venv/

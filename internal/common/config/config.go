@@ -36,6 +36,16 @@ const ScanSchedulerState = "/var/lib/sonda/scan/sched.json"
 // Not configurable: it must match the value in `sonda-measured.service`.
 const MeasuredRuntimeDir = "/run/sonda/measured"
 
+// DefaultMeasuredRuntimeDir returns `$SONDA_RUN_PATH/measured`, or
+// [MeasuredRuntimeDir] when `SONDA_RUN_PATH` is empty.
+func DefaultMeasuredRuntimeDir(env *testable.Environ) string {
+	runPath := env.Getenv("SONDA_RUN_PATH")
+	if runPath == "" {
+		return MeasuredRuntimeDir
+	}
+	return filepath.Join(runPath, "measured")
+}
+
 // EtldRuntimeDir is the `sonda-etld` runtime directory.
 //
 // Not configurable: it must match the value in `sonda-etld.service`.

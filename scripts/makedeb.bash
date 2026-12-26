@@ -38,9 +38,8 @@ go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-etld" ./cmd/sonda-etld
 chmod 755 "$stage/usr/libexec/sonda/sonda-etld"
 
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda-measure-ptnop" ./cmd/sonda-measure-ptnop
-chmod 755 "$stage/usr/libexec/sonda/sonda-measure-ptnop"
+install -m755 "./dist/systemd/usr/libexec/sonda/sonda-measure-ptnop" \
+	"$stage/usr/libexec/sonda/sonda-measure-ptnop"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-measured" ./cmd/sonda-measured
@@ -49,6 +48,10 @@ chmod 755 "$stage/usr/libexec/sonda/sonda-measured"
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-scand" ./cmd/sonda-scand
 chmod 755 "$stage/usr/libexec/sonda/sonda-scand"
+
+go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
+	-o "$stage/usr/libexec/sonda/sondactl" ./cmd/sondactl
+chmod 755 "$stage/usr/libexec/sonda/sondactl"
 
 # Install manpages.
 install -d "$stage/usr/share/man/man1"

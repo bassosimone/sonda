@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
@@ -22,13 +21,9 @@ import (
 	"github.com/bassosimone/vflag"
 )
 
-func main() {
-	command.Main(mainMain)
-}
+const debugPtnopShortDescr = "Run a measurement pipeline using the ptnop engine."
 
-const shortDescr = "Run a measurement pipeline using the ptnop engine."
-
-func mainMain(ctx context.Context, args []string) error {
+func debugPtnopMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
@@ -37,10 +32,10 @@ func mainMain(ctx context.Context, args []string) error {
 	var (
 		bodyFile    = ""
 		dryRun      = false
-		ptnopSocket = filepath.Join(config.MeasuredRuntimeDir, ptnoprpc.SocketName)
+		ptnopSocket = filepath.Join(config.DefaultMeasuredRuntimeDir(env), ptnoprpc.SocketName)
 		timeout     = 30 * time.Second
 	)
-	fset := vflag.NewFlagSet("sonda-measure-ptnop", vflag.ExitOnError)
+	fset := vflag.NewFlagSet("sondactl debug ptnop", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -48,7 +43,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
-	upr.AddDescription(shortDescr,
+	upr.AddDescription(debugPtnopShortDescr,
 		"The measurement runs in the remote `sonda-measured` process, with "+
 			"which we communicate using a Unix domain socket.",
 		"Output",
@@ -125,7 +120,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	upr.AddExamples(
 		"dns-over-https",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline dns-over-https \\\n"+
 			"          --addr-port 8.8.8.8:443 \\\n"+
 			"          --sni dns.google \\\n"+
@@ -137,13 +132,13 @@ func mainMain(ctx context.Context, args []string) error {
 			"          --dns-query-type A \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"dns-over-tcp",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline dns-over-tcp \\\n"+
 			"          --addr-port 8.8.8.8:53 \\\n"+
 			"          --dns-query-name www.example.com \\\n"+
 			"          --dns-query-type A",
 		"dns-over-tls",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline dns-over-tls \\\n"+
 			"          --addr-port 8.8.8.8:853 \\\n"+
 			"          --sni dns.google \\\n"+
@@ -151,13 +146,13 @@ func mainMain(ctx context.Context, args []string) error {
 			"          --dns-query-type A \\\n"+
 			"          --alpn dot",
 		"dns-over-udp",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline dns-over-udp \\\n"+
 			"          --addr-port 8.8.8.8:53 \\\n"+
 			"          --dns-query-name www.example.com \\\n"+
 			"          --dns-query-type A",
 		"http",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline http \\\n"+
 			"          --addr-port 1.1.1.1:80 \\\n"+
 			"          --http-method GET \\\n"+
@@ -165,7 +160,7 @@ func mainMain(ctx context.Context, args []string) error {
 			"          --http-host 1.1.1.1 \\\n"+
 			"          --url-path /",
 		"https",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline https \\\n"+
 			"          --addr-port 1.1.1.1:443 \\\n"+
 			"          --sni 1.1.1.1 \\\n"+
@@ -175,17 +170,17 @@ func mainMain(ctx context.Context, args []string) error {
 			"          --url-path / \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"tcp",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline tcp \\\n"+
 			"          --addr-port 1.1.1.1:443",
 		"tls",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline tls \\\n"+
 			"          --addr-port 1.1.1.1:443 \\\n"+
 			"          --sni 1.1.1.1 \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"stun",
-		"    sonda-measure-ptnop \\\n"+
+		"    sondactl debug ptnop \\\n"+
 			"          --pipeline stun \\\n"+
 			"          --addr-port 74.125.250.129:19302",
 	)
