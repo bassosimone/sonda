@@ -116,10 +116,14 @@ type DialTracer interface {
 }
 
 // Dial connects to the [*ServerEndpoint] and negotiates a ndt7 subtest.
+//
+// The cca is the TCP congestion control algorithm (e.g., "bbr"). When
+// it is empty, we use the system default. See [MaybeSetConnCCA].
 func Dial(
 	ctx context.Context,
 	dialer Dialer,
 	epnt *ServerEndpoint,
+	cca string,
 	tracer DialTracer,
 ) (*llws.Conn, *SamplingConn, error) {
 	// 1. Let the tracer know that the dial started and terminated.
@@ -166,21 +170,23 @@ func Dial(
 	}
 	tracer.OnDialTCPDialDone(conn)
 
-	// 5. Enable BBR
-	tracer.OnDialSetConnCCAStart("bbr")
-	if err := MaybeSetConnCCA(conn, "bbr"); err != nil {
-		switch {
-		case errors.Is(err, ErrCCANotRegistered):
-			fallthrough
-		case errors.Is(err, ErrCCANotAllowed): // tolerated
-			tracer.OnDialSetConnCCAWarn(err)
-		default:
-			tracer.OnDialSetConnCCAErr(err)
-			conn.Close()
-			return nil, nil, fmt.Errorf("Dial: %w", err)
+	// 5. Maybe set the congestion control algorithm
+	if cca != "" {
+		tracer.OnDialSetConnCCAStart(cca)
+		if err := MaybeSetConnCCA(conn, cca); err != nil {
+			switch {
+			case errors.Is(err, ErrCCANotRegistered):
+				fallthrough
+			case errors.Is(err, ErrCCANotAllowed): // tolerated
+				tracer.OnDialSetConnCCAWarn(err)
+			default:
+				tracer.OnDialSetConnCCAErr(err)
+				conn.Close()
+				return nil, nil, fmt.Errorf("Dial: %w", err)
+			}
 		}
+		tracer.OnDialSetConnCCADone()
 	}
-	tracer.OnDialSetConnCCADone()
 
 	// 6. Set handshake+upgrade deadline
 	tracer.OnDialSetConnDeadlineStart(deadline)

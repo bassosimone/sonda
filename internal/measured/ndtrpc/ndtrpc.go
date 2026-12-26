@@ -36,6 +36,10 @@ type Request struct {
 	// use locate and the Locate* fields have no effect.
 	Address string `json:"address"`
 
+	// CCA is the TCP congestion control algorithm (e.g., "bbr"). The
+	// default (empty) is the system default. Only works on Linux.
+	CCA string `json:"cca"`
+
 	// HostHeaderOverride is the HTTP host header to use. The
 	// default is to use the Address.
 	HostHeaderOverride string `json:"hostHeaderOverride"`

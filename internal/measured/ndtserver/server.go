@@ -96,8 +96,8 @@ func (h *Handler) Handle(ctx context.Context, req *ndtrpc.Request,
 	// 5. Run the subtests.
 	//
 	// TODO(bassosimone): try the next locate result on failure.
-	download, downloadErr := subtestDownload(ctx, h.env.Dialer, downloads[0], logger)
-	upload, uploadErr := subtestUpload(ctx, h.env.Dialer, uploads[0], logger)
+	download, downloadErr := subtestDownload(ctx, h.env.Dialer, downloads[0], req.CCA, logger)
+	upload, uploadErr := subtestUpload(ctx, h.env.Dialer, uploads[0], req.CCA, logger)
 	return download, upload, errors.Join(downloadErr, uploadErr)
 }
 
@@ -144,9 +144,9 @@ func newHTTPClient(dialer testable.Dialer) *http.Client {
 
 // subtestDownload runs the download subtest and returns its result, which
 // is nil when we could not connect, and the error that occurred, if any.
-func subtestDownload(ctx context.Context, dialer ndtguts.Dialer,
-	epnt *ndtguts.ServerEndpoint, logger *slog.Logger) (*ndtarchival.Result, error) {
-	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, newDialTracer(logger, "download"))
+func subtestDownload(ctx context.Context, dialer ndtguts.Dialer, epnt *ndtguts.ServerEndpoint,
+	cca string, logger *slog.Logger) (*ndtarchival.Result, error) {
+	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, cca, newDialTracer(logger, "download"))
 	if err != nil {
 		return nil, fmt.Errorf("download: %w", err)
 	}
@@ -166,9 +166,9 @@ func subtestDownload(ctx context.Context, dialer ndtguts.Dialer,
 }
 
 // subtestUpload is like [subtestDownload] but for the upload subtest.
-func subtestUpload(ctx context.Context, dialer ndtguts.Dialer,
-	epnt *ndtguts.ServerEndpoint, logger *slog.Logger) (*ndtarchival.Result, error) {
-	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, newDialTracer(logger, "upload"))
+func subtestUpload(ctx context.Context, dialer ndtguts.Dialer, epnt *ndtguts.ServerEndpoint,
+	cca string, logger *slog.Logger) (*ndtarchival.Result, error) {
+	conn, samplingConn, err := ndtguts.Dial(ctx, dialer, epnt, cca, newDialTracer(logger, "upload"))
 	if err != nil {
 		return nil, fmt.Errorf("upload: %w", err)
 	}

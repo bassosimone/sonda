@@ -15,6 +15,9 @@ steps:
   - name: "NDT"
     run: ndt
     with: {}
+    # To use BBR, when available, replace the line above with:
+    #with:
+    #  cca: "bbr"
 
 triggers:
   # Uncomment to archive at /var/lib/sonda/archive.

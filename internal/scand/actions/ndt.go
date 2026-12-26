@@ -33,6 +33,7 @@ func newNDTAction(measured WorkflowMeasured, runner *WorkflowRunner) workflowAct
 
 // NDTWith contains the "with" block parsed by ndt.
 type NDTWith struct {
+	CCA            string `yaml:"cca"`
 	LocateHostname string `yaml:"locate_hostname"`
 	Scheme         string `yaml:"scheme"`
 }
@@ -63,6 +64,7 @@ func (a *ndtAction) Run(
 
 	// 3. Run the test and save its results.
 	req := &ndtrpc.Request{
+		CCA:            withData.CCA,
 		LocateHostname: withData.LocateHostname,
 		Scheme:         withData.Scheme,
 	}

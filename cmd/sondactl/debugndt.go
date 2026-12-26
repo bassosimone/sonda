@@ -72,6 +72,10 @@ func debugNdtMain(ctx context.Context, args []string) error {
 		"The `ADDR` may be an IP address or a domain name.",
 		"If unset, we use locate to select a suitable server.")
 
+	fset.StringVar(&opts.CCA, 0, "cca",
+		"Use `CCA` as the TCP congestion control algorithm (e.g., `bbr`).",
+		"The default is the system default. Only works on Linux.")
+
 	fset.BoolVar(&dryRun, 'n', "dry-run", "Print RPC request to the stdout and exit.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
