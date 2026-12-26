@@ -25,7 +25,7 @@ IOSchedulingClass=idle
 
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/sonda/archive/ptnop
+ReadWritePaths=/var/lib/sonda/archive
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

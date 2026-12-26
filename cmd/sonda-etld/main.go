@@ -19,6 +19,7 @@ import (
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
+	"github.com/bassosimone/sonda/internal/etld/ndtarchive"
 	"github.com/bassosimone/sonda/internal/etld/ptnoparchive"
 	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
 	"github.com/bassosimone/vflag"
@@ -37,12 +38,13 @@ func mainMain(ctx context.Context, args []string) error {
 	presets := config.Defaults()
 	configErr := config.ReadDefaultsInto(env, presets)
 	var (
-		archiveDir = config.ArchiveDir
-		maxConns   = int64(unixrpc.DefaultMaxConns)
-		maxDays    = presets.Archive.Ptnop.MaxDays
-		maxSpanAge = 24 * time.Hour
-		runtimeDir = config.EtldRuntimeDir
-		spoolDir   = config.SpoolDir
+		archiveDir   = config.ArchiveDir
+		maxConns     = int64(unixrpc.DefaultMaxConns)
+		maxSpanAge   = 24 * time.Hour
+		ndtMaxDays   = presets.Archive.NDT.MaxDays
+		ptnopMaxDays = presets.Archive.Ptnop.MaxDays
+		runtimeDir   = config.EtldRuntimeDir
+		spoolDir     = config.SpoolDir
 	)
 
 	// Parse command line flags.
@@ -57,8 +59,8 @@ func mainMain(ctx context.Context, args []string) error {
 	upr.AddDescription(
 		"Sonda ETL daemon. Serve ingest and metrics requests on Unix sockets in the `--runtime-dir`",
 		"(i.e., `$runtimeDir/ingest.sock` and `$runtimeDir/metrics.sock`).",
-		"Read the ptnop data from `$spoolDir/ptnop`.",
-		"Archive the ptnop data to `$archiveDir/ptnop`.",
+		"Read the data of each data type (`ndt`, `ptnop`) from `$spoolDir/$dataType`.",
+		"Archive the data of each data type to `$archiveDir/$dataType`.",
 	)
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -71,12 +73,16 @@ func mainMain(ctx context.Context, args []string) error {
 		"Refuse serving more than `N` concurrent conns per socket.",
 		"Default: @DEFAULT_VALUE@.")
 
-	fset.IntVar(&maxDays, 0, "max-days",
-		"Remove the daily archive files older than `DAYS`. Zero means never.",
-		"Default: `@DEFAULT_VALUE@`.")
-
 	fset.DurationVar(&maxSpanAge, 0, "max-span-age",
 		"Ignore spans older than `DURATION`.")
+
+	fset.IntVar(&ndtMaxDays, 0, "ndt-max-days",
+		"Remove the ndt daily archive files older than `DAYS`. Zero means never.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.IntVar(&ptnopMaxDays, 0, "ptnop-max-days",
+		"Remove the ptnop daily archive files older than `DAYS`. Zero means never.",
+		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&runtimeDir, 0, "runtime-dir",
 		"Runtime `DIR` containing the unix sockets.",
@@ -102,22 +108,38 @@ func mainMain(ctx context.Context, args []string) error {
 		logger.Error("invalid --max-conns", slog.Int64("maxConns", maxConns))
 		env.Exit(1)
 	}
-	if maxDays < 0 {
-		logger.Error("invalid --max-days", slog.Int("maxDays", maxDays))
+	if ndtMaxDays < 0 {
+		logger.Error("invalid --ndt-max-days", slog.Int("ndtMaxDays", ndtMaxDays))
+		env.Exit(2)
+	}
+	if ptnopMaxDays < 0 {
+		logger.Error("invalid --ptnop-max-days", slog.Int("ptnopMaxDays", ptnopMaxDays))
 		env.Exit(2)
 	}
 
-	// Make sure the archive directory exists.
+	// Make sure the archive directories exist.
+	ndtArchiveDir := filepath.Join(archiveDir, "ndt")
+	if err := env.MkdirAll(ndtArchiveDir, 0750); err != nil {
+		logger.Error("env.MkdirAll", slog.Any("err", err))
+		env.Exit(1)
+	}
 	ptnopArchiveDir := filepath.Join(archiveDir, "ptnop")
 	if err := env.MkdirAll(ptnopArchiveDir, 0750); err != nil {
 		logger.Error("env.MkdirAll", slog.Any("err", err))
 		env.Exit(1)
 	}
 
-	// Create the archive pipeline.
+	// Create the archive pipelines.
+	ndtArchive, err := archive.NewPipeline(env,
+		logger.With(slog.String("dataType", "ndt"), slog.String("pipeline", "archive")),
+		spoolDir, ndtArchiveDir, ndtarchive.NewExtractor(), maxSpanAge, ndtMaxDays)
+	if err != nil {
+		logger.Error("archive.NewPipeline", slog.Any("err", err))
+		env.Exit(1)
+	}
 	ptnopArchive, err := archive.NewPipeline(env,
 		logger.With(slog.String("dataType", "ptnop"), slog.String("pipeline", "archive")),
-		spoolDir, ptnopArchiveDir, ptnoparchive.NewExtractor(), maxSpanAge, maxDays)
+		spoolDir, ptnopArchiveDir, ptnoparchive.NewExtractor(), maxSpanAge, ptnopMaxDays)
 	if err != nil {
 		logger.Error("archive.NewPipeline", slog.Any("err", err))
 		env.Exit(1)
@@ -153,6 +175,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Register the pipelines for each data type using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler()
+	ingestHandler.AddPipeline("ndt", "archive", ndtArchive)
 	ingestHandler.AddPipeline("ptnop", "archive", ptnopArchive)
 	ingestHandler.AddPipeline("ptnop", "prom", prom)
 
@@ -180,7 +203,7 @@ func mainMain(ctx context.Context, args []string) error {
 	})
 
 	wg.Go(func() {
-		maintain(ctx, ptnopArchive)
+		maintain(ctx, ndtArchive, ptnopArchive)
 	})
 
 	// Wait for the goroutines to stop.

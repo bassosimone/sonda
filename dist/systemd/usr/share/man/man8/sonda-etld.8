@@ -20,7 +20,9 @@ An error is returned when no pipeline with that name exists for the data type.
 The pipelines are:
 .TP
 .B archive
+For ndt spans, appends the result of the test to the daily archive file.
 For ptnop spans, appends the events of the span to the daily archive file.
+Each data type has its own archive directory.
 At startup and then every hour, it compresses the days to which no span can be appended
 anymore, and removes the days older than the retention period.
 .TP
@@ -38,8 +40,10 @@ For the options, run:
 .I @sysconfdir@/sonda/config.toml
 Configuration file.
 The
+.B archive.ndt.max\-days
+and
 .B archive.ptnop.max\-days
-setting is the retention period of the daily archive files.
+settings are the retention periods of the daily archive files.
 .TP
 .I @runstatedir@/sonda/etld/
 Runtime directory containing the sockets, created when
@@ -57,11 +61,15 @@ Members of the
 .B _sonda
 group can connect to it.
 .TP
+.I @statedir@/sonda/archive/ndt/
+.TQ
 .I @statedir@/sonda/archive/ptnop/
-Directory containing the daily archive files.
+Directories containing the daily archive files.
 .TP
+.I @localstatedir@/spool/sonda/ndt/
+.TQ
 .I @localstatedir@/spool/sonda/ptnop/
-Spool directory from which the pipelines read the spans.
+Spool directories from which the pipelines read the spans.
 .SH SEE ALSO
 .BR sonda (7),
 .BR sonda\-measured (8)

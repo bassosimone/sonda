@@ -110,7 +110,14 @@ type Settings struct {
 
 // Archive contains the archive settings.
 type Archive struct {
+	NDT   ArchiveNDT   `toml:"ndt"`
 	Ptnop ArchivePtnop `toml:"ptnop"`
+}
+
+// ArchiveNDT contains the `sonda-etld` settings for the ndt archive.
+type ArchiveNDT struct {
+	// MaxDays is the number of days to keep. Zero means forever.
+	MaxDays int `toml:"max-days"`
 }
 
 // ArchivePtnop contains the `sonda-etld` settings for the ptnop archive.
@@ -144,6 +151,9 @@ type SpoolGC struct {
 func Defaults() *Settings {
 	return &Settings{
 		Archive: Archive{
+			NDT: ArchiveNDT{
+				MaxDays: 90,
+			},
 			Ptnop: ArchivePtnop{
 				MaxDays: 90,
 			},
