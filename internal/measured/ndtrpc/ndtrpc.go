@@ -111,6 +111,11 @@ func NewClientConn(cc *unixrpc.ClientConn) *ClientConn {
 	return &ClientConn{cc: cc}
 }
 
+// Close closes the underlying [*unixrpc.ClientConn].
+func (cc *ClientConn) Close() error {
+	return cc.cc.Close()
+}
+
 // RoundTrip sends the [*Request] and returns a [*ResponseReader].
 func (cc *ClientConn) RoundTrip(ctx context.Context, req *Request) (*ResponseReader, error) {
 	resp, err := cc.cc.WriteRequest(ctx, unixrpc.NewClientRequest(
