@@ -38,7 +38,8 @@ that communicate over Unix domain sockets, plus `cmd/sondactl`, the client that 
 and debugs them. See `sonda(7)` in `dist/systemd/usr/share/man/man7/`.
 
 The root `main.go` is `sonda`, an experimental single binary for systems other than
-Linux. It is not part of the Linux package. Its `serve` subcommand is not implemented yet.
+Linux. It is not part of the Linux package. Its `serve` subcommand runs all the daemons in
+a single process, using a root directory whose layout mirrors the Linux package.
 
 Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `internal/common/testable/`.
 
@@ -47,4 +48,5 @@ Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `intern
 - `len(x) <= 0` rather than `== 0` for emptiness checks.
 - `dist/generic/etc/sonda` holds the defaults for `sonda serve`. Keep its
   workflow steps, cadences, triggers, and config keys in sync with `dist/systemd/etc/sonda`;
-  only the comments differ, because they describe a different layout.
+  only the comments differ, because they describe a different layout. Likewise, the
+  directories that `serve.go` creates mirror `dist/systemd/usr/lib/tmpfiles.d/sonda.conf`.
