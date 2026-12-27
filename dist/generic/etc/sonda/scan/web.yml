@@ -1,10 +1,11 @@
 # Default workflow: hourly lightweight DNS-over-HTTPS and HTTPS measurements.
 #
-# To add workflows, or to replace this one, write files in
-# /var/lib/sonda/scan. A file there with the same name as this
-# one replaces it. See sonda-workflow(5).
+# `sonda serve` overwrites this file at every start. To add workflows,
+# or to replace this one, write files in `var/lib/sonda/scan` inside the
+# sonda root directory. A file there with the same name as this one
+# replaces it.
 
-name: "hourly"
+name: "web"
 
 cadence: "@hourly"
 
@@ -31,7 +32,7 @@ steps:
       url_path: /generate_204
 
 triggers:
-  # Uncomment to archive at /var/lib/sonda/archive.
+  # Uncomment to archive at `var/lib/sonda/archive`.
   #- "archive"
 
   # Comment out to stop updating the Prometheus exporter.

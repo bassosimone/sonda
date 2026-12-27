@@ -123,9 +123,9 @@ install -m 755 dist/debian/prerm "$stage/DEBIAN/"
 
 # Declare conffiles so dpkg preserves local edits on upgrade.
 cat > "$stage/DEBIAN/conffiles" <<'CONFFILES'
-/etc/sonda/scan/daily.yml
-/etc/sonda/scan/frequent.yml
-/etc/sonda/scan/hourly.yml
+/etc/sonda/scan/dns.yml
+/etc/sonda/scan/ndt.yml
+/etc/sonda/scan/web.yml
 /etc/sonda/config.toml
 CONFFILES
 chmod 644 "$stage/DEBIAN/conffiles"

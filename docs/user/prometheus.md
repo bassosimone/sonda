@@ -113,5 +113,5 @@ Grafana makes the metrics easier to read, and sonda ships a dashboard
 - Import `/usr/share/sonda/grafana/sonda.json` (Dashboards, New, Import), and
   select the Prometheus data source in the `Data source` variable.
 
-- The ndt panels stay empty until the daily workflow runs an ndt
+- The ndt panels stay empty until the `ndt` workflow runs an ndt
   test: `sondactl debug ndt` does not update the metrics.

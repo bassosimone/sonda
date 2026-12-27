@@ -3,12 +3,11 @@
 # The test transfers data for 10 s in each direction, so the amount
 # of data grows with the access speed.
 #
-# `sonda serve` overwrites this file at every start. To add workflows,
-# or to replace this one, write files in `var/lib/sonda/scan` inside the
-# sonda root directory. A file there with the same name as this one
-# replaces it.
+# To add workflows, or to replace this one, write files in
+# /var/lib/sonda/scan. A file there with the same name as this
+# one replaces it. See sonda-workflow(5).
 
-name: "daily"
+name: "ndt"
 
 cadence: "@daily"
 
@@ -16,9 +15,12 @@ steps:
   - name: "NDT"
     run: ndt
     with: {}
+    # To use BBR, when available, replace the line above with:
+    #with:
+    #  cca: "bbr"
 
 triggers:
-  # Uncomment to archive at `var/lib/sonda/archive`.
+  # Uncomment to archive at /var/lib/sonda/archive.
   #- "archive"
 
   # Comment out to stop updating the Prometheus exporter.

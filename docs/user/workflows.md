@@ -6,8 +6,8 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 ## Where the Workflows Are
 
-- `/etc/sonda/scan` holds the default workflows (`daily.yml`,
-  `frequent.yml`, and `hourly.yml`). Do not edit them: the package
+- `/etc/sonda/scan` holds the default workflows (`dns.yml`,
+  `ndt.yml`, and `web.yml`). Do not edit them: the package
   owns them, and they may change at the next upgrade.
 
 - `/var/lib/sonda/scan` holds your workflows. A file there with the
@@ -19,13 +19,13 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
   ```sh
   sudo install -o _sonda -g _sonda -m 0640 \
-      /etc/sonda/scan/frequent.yml /var/lib/sonda/scan/frequent.yml
+      /etc/sonda/scan/dns.yml /var/lib/sonda/scan/dns.yml
   ```
 
 - Edit the copy. `sudoedit` keeps the owner of the file:
 
   ```sh
-  sudoedit /var/lib/sonda/scan/frequent.yml
+  sudoedit /var/lib/sonda/scan/dns.yml
   ```
 
 - To add a workflow, create a file with a new name in the same way.
@@ -37,7 +37,7 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 - Scan reads the workflow files each time it wakes up to run a
   workflow, so a change takes effect at the next run (e.g., within
-  about 12 minutes with the default `@frequent` workflow).
+  about 12 minutes, since the default `dns` workflow is `@frequent`).
 
 - To apply a change at once, restart scan:
 
