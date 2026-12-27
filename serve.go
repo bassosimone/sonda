@@ -81,7 +81,7 @@ func serveMain(ctx context.Context, args []string) error {
 	fset.UsagePrinter = upr
 	upr.AddDescription(serveShortDescr,
 		"The sonda root directory is `$SONDA_ROOT_PATH` or, when it is empty, "+
-			"the `sonda` directory inside the user config directory. "+
+			"`.sonda` inside the user home directory. "+
 			"Its layout mirrors the Linux package: `etc/sonda` contains the config "+
 			"and the default workflows, `run/sonda` the sockets, `var/lib/sonda` "+
 			"the archive and the scheduler state, and `var/spool/sonda` the spool.",
@@ -105,12 +105,12 @@ func serveMain(ctx context.Context, args []string) error {
 	// the socket paths are relative and short (see unix(7) for the `sun_path` limit).
 	rootDir := env.Getenv("SONDA_ROOT_PATH")
 	if rootDir == "" {
-		configDir, err := env.UserConfigDir()
+		homeDir, err := env.UserHomeDir()
 		if err != nil {
-			logger.Error("env.UserConfigDir", slog.Any("err", err))
+			logger.Error("env.UserHomeDir", slog.Any("err", err))
 			env.Exit(1)
 		}
-		rootDir = filepath.Join(configDir, "sonda")
+		rootDir = filepath.Join(homeDir, ".sonda")
 	}
 	if err := env.MkdirAll(rootDir, 0700); err != nil {
 		logger.Error("env.MkdirAll", slog.Any("err", err))

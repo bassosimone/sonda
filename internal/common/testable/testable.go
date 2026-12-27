@@ -61,7 +61,7 @@ type Environ struct {
 	Rename           func(oldpath, newpath string) error
 	Stdin            io.Reader
 	Stderr           io.Writer
-	UserConfigDir    func() (string, error)
+	UserHomeDir      func() (string, error)
 	WriteFile        func(name string, data []byte, perm fs.FileMode) error
 
 	// OpenFile is like [os.OpenFile] but abstract in the returned file type, to accommodate
@@ -96,16 +96,16 @@ func NewEnvironOS() *Environ {
 				deferexit.Panic(1)
 			}
 		},
-		MkdirAll:      os.MkdirAll,
-		ReadDir:       os.ReadDir,
-		ReadFile:      os.ReadFile,
-		Remove:        os.Remove,
-		RemoveAll:     os.RemoveAll,
-		Rename:        os.Rename,
-		Stdin:         os.Stdin,
-		Stderr:        os.Stderr,
-		UserConfigDir: os.UserConfigDir,
-		WriteFile:     os.WriteFile,
+		MkdirAll:    os.MkdirAll,
+		ReadDir:     os.ReadDir,
+		ReadFile:    os.ReadFile,
+		Remove:      os.Remove,
+		RemoveAll:   os.RemoveAll,
+		Rename:      os.Rename,
+		Stdin:       os.Stdin,
+		Stderr:      os.Stderr,
+		UserHomeDir: os.UserHomeDir,
+		WriteFile:   os.WriteFile,
 		OpenFile: func(name string, flag int, perm fs.FileMode) (File, error) {
 			return os.OpenFile(name, flag, perm)
 		},
@@ -137,7 +137,7 @@ func (e *Environ) Clone() *Environ {
 		Rename:           e.Rename,
 		Stdin:            e.Stdin,
 		Stderr:           e.Stderr,
-		UserConfigDir:    e.UserConfigDir,
+		UserHomeDir:      e.UserHomeDir,
 		WriteFile:        e.WriteFile,
 		OpenFile:         e.OpenFile,
 		Stdout:           e.Stdout,
