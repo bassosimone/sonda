@@ -3,8 +3,9 @@
 [![Go](https://github.com/bassosimone/sonda/actions/workflows/go.yml/badge.svg)](https://github.com/bassosimone/sonda/actions) [![Python](https://github.com/bassosimone/sonda/actions/workflows/python.yml/badge.svg)](https://github.com/bassosimone/sonda/actions) [![codecov](https://codecov.io/gh/bassosimone/sonda/branch/main/graph/badge.svg)](https://codecov.io/gh/bassosimone/sonda)
 
 `sonda` is an experimental network probe that periodically measures DNS,
-STUN, and other network properties, storing structured results in a local
-spool for later analysis.
+STUN, ndt7 download and upload speed, and other network properties. It
+stores the results in a local spool, archives them into daily files for
+later analysis, and exports Prometheus metrics.
 
 ## Install
 
@@ -84,8 +85,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 - [github.com/bassosimone/closepool](https://pkg.go.dev/github.com/bassosimone/closepool)
 - [github.com/bassosimone/deferexit](https://pkg.go.dev/github.com/bassosimone/deferexit)
 - [github.com/bassosimone/dnscodec](https://pkg.go.dev/github.com/bassosimone/dnscodec)
+- [github.com/bassosimone/llws](https://pkg.go.dev/github.com/bassosimone/llws)
 - [github.com/bassosimone/ptnop](https://pkg.go.dev/github.com/bassosimone/ptnop)
 - [github.com/bassosimone/runtimex](https://pkg.go.dev/github.com/bassosimone/runtimex)
+- [github.com/bassosimone/safeconn](https://pkg.go.dev/github.com/bassosimone/safeconn)
+- [github.com/bassosimone/sockopt](https://pkg.go.dev/github.com/bassosimone/sockopt)
 - [github.com/bassosimone/vclip](https://pkg.go.dev/github.com/bassosimone/vclip)
 - [github.com/bassosimone/vflag](https://pkg.go.dev/github.com/bassosimone/vflag)
 - [github.com/BurntSushi/toml](https://pkg.go.dev/github.com/BurntSushi/toml)
@@ -95,6 +99,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 - [github.com/miekg/dns](https://pkg.go.dev/github.com/miekg/dns)
 - [github.com/pion/stun/v3](https://pkg.go.dev/github.com/pion/stun/v3)
 - [github.com/prometheus/client_golang](https://pkg.go.dev/github.com/prometheus/client_golang)
+- [github.com/prometheus/client_model](https://pkg.go.dev/github.com/prometheus/client_model)
+- [github.com/prometheus/common](https://pkg.go.dev/github.com/prometheus/common)
+- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys)
 
 ### Python (research)
 

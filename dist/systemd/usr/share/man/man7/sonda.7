@@ -6,7 +6,7 @@ sonda \- overview of the sonda network probe
 .B sonda
 is an experimental network probe.
 It periodically runs measurement workflows, stores the raw results
-in a local spool, archives the raw events into daily files for later
+in a local spool, archives them into daily files for later
 analysis, and exports Prometheus metrics.
 .PP
 .B sonda
@@ -35,7 +35,7 @@ After each workflow,
 .BR sonda\-scand (8)
 asks
 .BR sonda\-etld (8)
-to archive the events of the new spool entries and to update the
+to archive the results of the new spool entries and to update the
 metrics, depending on the pipelines that the workflow lists among
 its triggers.
 .BR sonda\-scand (8)
@@ -81,7 +81,7 @@ Command to control and debug the daemons; see
 The daemon executables.
 .TP
 .I @statedir@/sonda/archive/
-Archive of the measurement events, written by
+Archive of the measurement results, written by
 .BR sonda\-etld (8)
 as daily files and removed after a configurable retention period.
 Members of the
