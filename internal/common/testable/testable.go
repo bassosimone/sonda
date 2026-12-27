@@ -12,7 +12,6 @@ import (
 	"maps"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -60,8 +59,6 @@ type Environ struct {
 	Remove           func(path string) error
 	RemoveAll        func(path string) error
 	Rename           func(oldpath, newpath string) error
-	RunCommand       func(cmd *exec.Cmd) error
-	SignalProcess    func(proc *os.Process, sig os.Signal) error
 	Stdin            io.Reader
 	Stderr           io.Writer
 	UserConfigDir    func() (string, error)
@@ -99,18 +96,12 @@ func NewEnvironOS() *Environ {
 				deferexit.Panic(1)
 			}
 		},
-		MkdirAll:  os.MkdirAll,
-		ReadDir:   os.ReadDir,
-		ReadFile:  os.ReadFile,
-		Remove:    os.Remove,
-		RemoveAll: os.RemoveAll,
-		Rename:    os.Rename,
-		RunCommand: func(cmd *exec.Cmd) error {
-			return cmd.Run()
-		},
-		SignalProcess: func(proc *os.Process, sig os.Signal) error {
-			return proc.Signal(sig)
-		},
+		MkdirAll:      os.MkdirAll,
+		ReadDir:       os.ReadDir,
+		ReadFile:      os.ReadFile,
+		Remove:        os.Remove,
+		RemoveAll:     os.RemoveAll,
+		Rename:        os.Rename,
 		Stdin:         os.Stdin,
 		Stderr:        os.Stderr,
 		UserConfigDir: os.UserConfigDir,
@@ -144,8 +135,6 @@ func (e *Environ) Clone() *Environ {
 		Remove:           e.Remove,
 		RemoveAll:        e.RemoveAll,
 		Rename:           e.Rename,
-		RunCommand:       e.RunCommand,
-		SignalProcess:    e.SignalProcess,
 		Stdin:            e.Stdin,
 		Stderr:           e.Stderr,
 		UserConfigDir:    e.UserConfigDir,
