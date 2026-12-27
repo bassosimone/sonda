@@ -16,7 +16,8 @@ spans, and exports the metrics over HTTP.
   and writes the results to the spool.
 
 - After each workflow, scan asks ETL to ingest the new spans into the
-  ETL pipelines that the workflow lists among its triggers.
+  ETL pipelines that the workflow lists among its triggers. The
+  default workflows trigger only `prom`, so archiving is opt-in.
 
 - Scan also removes old spans from the spool (see [spool](spool.md)),
   and may serve the metrics over HTTP.

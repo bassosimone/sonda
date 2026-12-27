@@ -45,11 +45,16 @@ Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `intern
 
 ## Conventions
 
-- `len(x) <= 0` rather than `== 0` for emptiness checks.
-- `dist/generic/etc/sonda` holds the defaults for `sonda serve`. Keep its
-  workflow steps, cadences, triggers, and config keys in sync with `dist/systemd/etc/sonda`;
-  only the comments differ, because they describe a different layout. Likewise, the
-  directories that `serve.go` creates mirror `dist/systemd/usr/lib/tmpfiles.d/sonda.conf`.
+Follow `docs/developer/conventions.md`.
+
+## Writing Style
+
+- Write commit messages, comments, and documentation in simple technical English:
+  short sentences, common words, one term per concept, active voice.
+- Prefer short bullet points to elaborate prose in documentation.
+- Be factual: claims need a source (code, man page, measurement) unless they are
+  common knowledge. Do not use sales language.
+- Avoid em-dashes: use periods, commas, colons, or parentheses.
 
 ## Design Documents
 
@@ -58,7 +63,4 @@ Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `intern
 - They MUST NOT state what the code contradicts.
 - `docs/design/README.md` is the index: keep it in sync when adding, removing, or
   renaming a design document.
-- Before changing code, read the design documents that cover it. When a change alters
-  what a design document says, update the document in the same change.
-- Comments in code and in `dist/` refer to design documents by path (e.g.,
-  `docs/design/config.md`), so a search finds them when a document is renamed.
+- `docs/developer/conventions.md` says when to read and update them.
