@@ -13,12 +13,11 @@ import (
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
-	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/vflag"
 	"github.com/prometheus/common/expfmt"
 )
 
-const debugMetricsShortDescr = "Print the Prometheus metrics gathered by sonda-scand."
+const debugMetricsShortDescr = "Print the Prometheus metrics gathered by sonda-etld."
 
 func debugMetricsMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
@@ -26,7 +25,7 @@ func debugMetricsMain(ctx context.Context, args []string) error {
 
 	// 2. Parse command line flags.
 	var (
-		metricsSocket = filepath.Join(config.DefaultScandRuntimeDir(env), promhandler.SocketName)
+		metricsSocket = filepath.Join(config.DefaultEtldRuntimeDir(env), metricsrpc.SocketName)
 		timeout       = 10 * time.Second
 	)
 	fset := vflag.NewFlagSet("sondactl debug metrics", vflag.ExitOnError)
@@ -38,7 +37,7 @@ func debugMetricsMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(debugMetricsShortDescr,
-		"We communicate with `sonda-scand` using a Unix domain socket.",
+		"We communicate with `sonda-etld` using a Unix domain socket.",
 		"Output",
 		"    The metrics in the Prometheus text format.",
 		"Exit Code",
@@ -50,7 +49,7 @@ func debugMetricsMain(ctx context.Context, args []string) error {
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
 	fset.StringVar(&metricsSocket, 0, "metrics-socket",
-		"Unix domain socket `PATH` of the `sonda-scand` metrics service.",
+		"Unix domain socket `PATH` of the `sonda-etld` metrics service.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.DurationVar(&timeout, 0, "timeout",
@@ -62,7 +61,7 @@ func debugMetricsMain(ctx context.Context, args []string) error {
 	// 3. Create the structured logger.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
-	// 4. Create the connection with `sonda-scand`.
+	// 4. Create the connection with `sonda-etld`.
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	uconn, err := unixrpc.DialUnix(ctx, env, metricsSocket)

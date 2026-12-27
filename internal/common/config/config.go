@@ -51,19 +51,14 @@ func DefaultMeasuredRuntimeDir(env *testable.Environ) string {
 // Not configurable: it must match the value in `sonda-etld.service`.
 const EtldRuntimeDir = "/run/sonda/etld"
 
-// ScandRuntimeDir is the `sonda-scand` runtime directory.
-//
-// Not configurable: it must match the value in `sonda-scand.service`.
-const ScandRuntimeDir = "/run/sonda/scand"
-
-// DefaultScandRuntimeDir returns `$SONDA_RUN_PATH/scand`, or
-// [ScandRuntimeDir] when `SONDA_RUN_PATH` is empty.
-func DefaultScandRuntimeDir(env *testable.Environ) string {
+// DefaultEtldRuntimeDir returns `$SONDA_RUN_PATH/etld`, or
+// [EtldRuntimeDir] when `SONDA_RUN_PATH` is empty.
+func DefaultEtldRuntimeDir(env *testable.Environ) string {
 	runPath := env.Getenv("SONDA_RUN_PATH")
 	if runPath == "" {
-		return ScandRuntimeDir
+		return EtldRuntimeDir
 	}
-	return filepath.Join(runPath, "scand")
+	return filepath.Join(runPath, "etld")
 }
 
 // ArchiveDir is the top-level archive directory.

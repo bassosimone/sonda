@@ -17,7 +17,6 @@ import (
 	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
@@ -62,7 +61,6 @@ func mainMain(ctx context.Context, args []string) error {
 	var (
 		cfg           = scan.NewConfig()
 		httpAddress   = presets.Metrics.HTTP.Address
-		runtimeDir    = config.ScandRuntimeDir
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
 
@@ -81,8 +79,7 @@ func mainMain(ctx context.Context, args []string) error {
 			"listening in `--measured-runtime-dir`, and stores the results in the spool. "+
 			"After each workflow, ask the `sonda-etld` server listening in "+
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
-		"Serve sonda Prometheus metrics on the `metrics.sock` Unix socket in "+
-			"`--runtime-dir` and, when `--metrics-http-address` is not empty, "+
+		"When `--metrics-http-address` is not empty, serve sonda Prometheus metrics "+
 			"over HTTP at that address. Fetch the metrics from `sonda-etld` at each scrape.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
@@ -101,10 +98,6 @@ func mainMain(ctx context.Context, args []string) error {
 	fset.StringVar(&httpAddress, 0, "metrics-http-address",
 		"Export Prometheus metrics at the given TCP `ADDR`.",
 		"An empty value disables serving the metrics.",
-		"Default: `@DEFAULT_VALUE@`.")
-
-	fset.StringVar(&runtimeDir, 0, "runtime-dir",
-		"Runtime `DIR` containing the unix socket.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",
@@ -140,14 +133,6 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(2)
 	}
 
-	// Create the metrics listening socket.
-	metricsServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, promhandler.SocketName))
-	if err != nil {
-		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
-		env.Exit(1)
-	}
-	metricsServer.Logger = logger.With(slog.String("service", "metrics"))
-
 	// Open the spool for garbage collection.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
 	if err != nil {
@@ -162,19 +147,6 @@ func mainMain(ctx context.Context, args []string) error {
 	failed := &atomic.Bool{}
 	wg := &sync.WaitGroup{}
 
-	// Create the gatherer shared by the metrics socket and the HTTP server.
-	gatherer := promhandler.NewGatherer(ctx, env, logger,
-		filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName))
-
-	// Serve the metrics on the Unix socket.
-	wg.Go(func() {
-		if err := metricsServer.Serve(ctx, metricsrpc.NewUnixRPCHandler(gatherer)); err != nil {
-			// note: log message already printed
-			failed.Store(true)
-			cancel()
-		}
-	})
-
 	// Serve the /metrics endpoint if needed.
 	if httpAddress != "" {
 		listener, err := env.ListenConfig.Listen(ctx, "tcp", httpAddress)
@@ -186,6 +158,8 @@ func mainMain(ctx context.Context, args []string) error {
 		logger.Info("listening", slog.String("addr", httpAddress))
 
 		mux := http.NewServeMux()
+		gatherer := promhandler.NewGatherer(ctx, env, logger,
+			filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName))
 		mux.Handle("/metrics", promhandler.New(gatherer))
 		srvr := &http.Server{
 			Handler:             validateHostHandler(mux),

@@ -21,10 +21,6 @@ import (
 	dto "github.com/prometheus/client_model/go"
 )
 
-// SocketName is the name of the `sonda-scand` metrics socket
-// inside its runtime directory.
-const SocketName = "metrics.sock"
-
 // NewGatherer returns a [prometheus.Gatherer] gathering the `sonda-etld` metrics
 // fetched from metricsSocket.
 //

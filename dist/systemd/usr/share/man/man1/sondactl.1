@@ -13,7 +13,7 @@ The commands are:
 .TP
 .B debug metrics
 Ask
-.BR sonda\-scand (8)
+.BR sonda\-etld (8)
 for the Prometheus metrics and print them in the text format.
 .TP
 .B debug ndt
@@ -47,12 +47,12 @@ Only root and members of the
 .B _sonda
 group can connect to it.
 .TP
-.I @runstatedir@/sonda/scand/metrics.sock
+.I @runstatedir@/sonda/etld/metrics.sock
 Socket used by
 .BR "debug metrics" .
 Only root and members of the
 .B _sonda
 group can connect to it.
 .SH SEE ALSO
-.BR sonda\-measured (8),
-.BR sonda\-scand (8)
+.BR sonda\-etld (8),
+.BR sonda\-measured (8)
