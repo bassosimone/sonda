@@ -5,7 +5,6 @@ package testable
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -46,7 +45,6 @@ type File interface {
 type Environ struct {
 	Abs              func(path string) (string, error)
 	Args             []string
-	AsExitCode       func(err error) int
 	Chdir            func(dir string) error
 	Dialer           Dialer
 	Environ          func() []string
@@ -73,12 +71,6 @@ type Environ struct {
 	// testing and hosting in a library, where the [File] could be memory or a pipe.
 	OpenFile func(name string, flag int, perm fs.FileMode) (File, error)
 
-	// ReExec allows to re-execute `sonda` with the given command
-	// line arguments. By default, this function does not allow
-	// re-execution of sonda. The `main.go` should configure this
-	// functionality when/if it wants to enable it.
-	ReExec func(ctx context.Context, args []string) error
-
 	// Stdout carries a command's output and UsageStdout carries its
 	// usage, help, and version text. Both are os.Stdout by default.
 	// Keeping them separate lets a caller hosting commands in-process
@@ -88,20 +80,11 @@ type Environ struct {
 	UsageStdout io.Writer
 }
 
-// ErrNoReExec indicates that re-execution is not enabled.
-var ErrNoReExec = errors.New("sonda: re-execution not enabled")
-
 // NewEnvironOS returns an [*Environ] wired to real OS operations.
 func NewEnvironOS() *Environ {
 	return &Environ{
-		Abs:  filepath.Abs,
-		Args: os.Args,
-		AsExitCode: func(err error) int {
-			if err != nil {
-				return 1
-			}
-			return 0
-		},
+		Abs:          filepath.Abs,
+		Args:         os.Args,
 		Chdir:        os.Chdir,
 		Dialer:       newDialer(),
 		Environ:      os.Environ,
@@ -135,9 +118,6 @@ func NewEnvironOS() *Environ {
 		OpenFile: func(name string, flag int, perm fs.FileMode) (File, error) {
 			return os.OpenFile(name, flag, perm)
 		},
-		ReExec: func(ctx context.Context, args []string) error {
-			return ErrNoReExec
-		},
 		Stdout:      os.Stdout,
 		UsageStdout: os.Stdout,
 	}
@@ -149,7 +129,6 @@ func (e *Environ) Clone() *Environ {
 	return &Environ{
 		Abs:              e.Abs,
 		Args:             append([]string{}, e.Args...),
-		AsExitCode:       e.AsExitCode,
 		Chdir:            e.Chdir,
 		Dialer:           e.Dialer,
 		Environ:          e.Environ,
@@ -172,7 +151,6 @@ func (e *Environ) Clone() *Environ {
 		UserConfigDir:    e.UserConfigDir,
 		WriteFile:        e.WriteFile,
 		OpenFile:         e.OpenFile,
-		ReExec:           e.ReExec,
 		Stdout:           e.Stdout,
 		UsageStdout:      e.UsageStdout,
 	}
