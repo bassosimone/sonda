@@ -1,0 +1,263 @@
+.TH SONDA-WORKFLOW 5 "@DATE@" "sonda @VERSION@" "File Formats"
+.SH NAME
+sonda\-workflow \- sonda measurement workflow files
+.SH SYNOPSIS
+.I @sysconfdir@/sonda/scan/*.yml
+.br
+.I @statedir@/sonda/scan/*.yml
+.SH DESCRIPTION
+A workflow is a YAML file that lists measurement steps, how often
+.BR sonda\-scand (8)
+runs them, and which
+.BR sonda\-etld (8)
+pipelines ingest the results.
+.PP
+The daemon reads the files ending in
+.I .yml
+from both directories, sorted by file name.
+When both directories contain a file with the same name, the file in
+.I @statedir@/sonda/scan/
+replaces the default one.
+The daemon reads the files again at each scan, so a change takes
+effect at the next scan.
+To apply a change at once, restart the daemon.
+.PP
+The scheduler state uses the file name to identify a workflow.
+A workflow without a scheduler state, such as a new file, runs at the next scan.
+A file that cannot be loaded is skipped with a warning.
+.SH KEYS
+.TP
+.B name
+Name of the workflow, used in the logs.
+.TP
+.B cadence
+How often the workflow runs.
+The valid values are
+.B @frequent
+(every 5 minutes on average),
+.B @hourly/4
+(15 minutes),
+.B @hourly
+(one hour),
+.B @daily/4
+(six hours), and
+.B @daily
+(24 hours).
+An empty or unknown value means
+.BR @daily .
+When a workflow starts, the daemon sets its next run time by adding a
+random delay drawn from an exponential distribution whose mean is the
+cadence, limited to between 10% and 250% of the mean.
+.TP
+.B steps
+List of steps, which run in order.
+The file fails to load when the list is empty.
+A failed step does not stop the following steps.
+Each step has these keys:
+.RS
+.TP
+.B name
+Name of the step, used in the logs.
+.TP
+.B run
+Action to run (see
+.BR ACTIONS ).
+An unknown action is skipped with a warning.
+.TP
+.B with
+Mapping with the parameters of the action.
+Use
+.B {}
+for no parameters.
+.RE
+.TP
+.B triggers
+List of the
+.BR sonda\-etld (8)
+pipelines that ingest the results of the workflow when it ends:
+.B archive
+and
+.BR prom .
+The file fails to load when the list contains another name.
+.SH ACTIONS
+The
+.BR dns\-over\-https ,
+.BR dns\-over\-udp ,
+.BR https ,
+and
+.B stun
+actions first resolve the server name using DNS over UDP with
+.IR 8.8.8.8:53 ,
+for both A and AAAA records, and then measure each resolved address.
+The name resolution is itself a measurement and is stored in the spool.
+They also accept the
+.B optimize
+parameter, which reduces the amount of events stored:
+empty (the default) stores all the events,
+.B size
+stores only the most important events, and
+.B speed
+is like
+.B size
+but also keeps the read and write events.
+.SS dns\-over\-https
+Sends a DNS query for the A records of
+.B query_name
+using POST to
+.I /dns\-query
+on the server.
+.TP
+.B server
+Server name (required).
+.TP
+.B port
+Server port (default: 443).
+.TP
+.B query_name
+Name to query (required).
+.TP
+.B user_agent
+User\-Agent header to send.
+.SS dns\-over\-udp
+Sends a DNS query for the A records of
+.B query_name
+to the server.
+.TP
+.B server
+Server name (required).
+.TP
+.B port
+Server port (default: 53).
+.TP
+.B query_name
+Name to query (required).
+.SS https
+Sends a GET request to the host.
+.TP
+.B host
+Host name (required).
+.TP
+.B port
+Server port (default: 443).
+.TP
+.B url_path
+URL path (default:
+.IR / ).
+.TP
+.B timeout
+Timeout of each measurement, as a duration string such as
+.B """30s"""
+(default: 30 seconds).
+.TP
+.B max_body_size
+Maximum number of response body bytes to read.
+Zero (the default) means no limit.
+.TP
+.B response_body_timeout_is_ok
+When true, a timeout while reading the response body is not an error.
+This is useful to measure the download speed until the timeout.
+.TP
+.B stop_on_first_success
+When true, stop after the first address whose measurement succeeds.
+.TP
+.B user_agent
+User\-Agent header to send.
+.SS ndt
+Runs an ndt7 download and upload test with an M\-Lab server that the
+locate service selects.
+Each subtest tries the next server when it cannot connect.
+The test transfers data for about 10 seconds in each direction.
+.TP
+.B cca
+TCP congestion control algorithm, such as
+.BR bbr .
+Empty (the default) means the system default.
+When the system cannot use the algorithm, the test continues with
+the system default and logs a warning.
+Only works on Linux.
+.TP
+.B locate_hostname
+Hostname of the locate service (default:
+.IR locate.measurementlab.net ).
+.TP
+.B scheme
+WebSocket URL scheme:
+.B ws
+(cleartext) or
+.B wss
+(TLS, the default).
+.SS stun
+Sends a STUN binding request to the server, to discover the
+reflexive (public) addresses.
+.TP
+.B server
+Server name (required).
+.TP
+.B port
+Server port (default: 3478).
+.PP
+The following steps of the same workflow add the reflexive addresses
+to their events.
+When there is no IPv6 reflexive address, the following steps skip the AAAA
+lookups.
+For this reason, a workflow should start with a
+.B stun
+step.
+.SH EXAMPLES
+A workflow that measures DNS over UDP every hour:
+.PP
+.RS 4
+.nf
+name: "example"
+cadence: "@hourly"
+steps:
+  \- name: "STUN lookup"
+    run: stun
+    with:
+      optimize: size
+      port: 19302
+      server: stun.l.google.com
+  \- name: "DNS over UDP via Quad9"
+    run: dns\-over\-udp
+    with:
+      optimize: size
+      query_name: www.example.com
+      server: dns.quad9.net
+triggers:
+  \- "prom"
+.fi
+.RE
+.SH FILES
+.TP
+.I @sysconfdir@/sonda/scan/*.yml
+Default workflows, installed by the package.
+.TP
+.I @statedir@/sonda/scan/*.yml
+Additional workflows, and replacements for the default ones.
+.SH BUGS
+Unknown keys inside
+.B with
+are ignored without a warning, so a misspelled parameter keeps its default value.
+.PP
+A
+.B with
+key without a value, or followed only by comments, is null, and the
+daemon skips the step with a warning.
+Use
+.B {}
+instead.
+.PP
+The
+.B timeout
+parameter does not accept a plain number: use a duration string such as
+.BR """10s""" .
+.SH SEE ALSO
+.BR sonda (7),
+.BR sonda\-etld (8),
+.BR sonda\-scand (8)
+.SH AUTHOR
+Simone Basso <bassosimone@gmail.com>
+.SH LICENSE
+GPL\-3.0\-or\-later.
+On Debian systems, the full text is in
+.IR /usr/share/common\-licenses/GPL\-3 .

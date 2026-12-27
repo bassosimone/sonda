@@ -84,6 +84,7 @@ install_man() {
 }
 install_man 1 sonda
 install_man 1 sondactl
+install_man 5 sonda-workflow
 install_man 7 sonda
 install_man 8 sonda-etld
 install_man 8 sonda-measured
