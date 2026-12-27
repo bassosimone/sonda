@@ -43,26 +43,27 @@ import (
 
 const serveShortDescr = "Run all the sonda daemons in a single process."
 
-// genericEtc contains the default config and workflows.
+// genericFiles contains the default config and workflows.
 //
-//go:embed dist/generic/etc/sonda
-var genericEtc embed.FS
+//go:embed dist/generic/etc/sonda dist/generic/usr/share/sonda/workflows
+var genericFiles embed.FS
 
-// genericEtcRoot is the directory inside [genericEtc] containing the files.
-const genericEtcRoot = "dist/generic/etc/sonda"
+// genericRoot is the directory inside [genericFiles] that maps to the
+// sonda root directory.
+const genericRoot = "dist/generic"
 
 // The paths below are relative to the sonda root directory and mirror the
 // paths of the Linux package (see `dist/systemd/usr/lib/tmpfiles.d/sonda.conf`).
 var (
 	archiveDir     = filepath.Join("var", "lib", "sonda", "archive")
 	configPath     = filepath.Join("etc", "sonda", "config.toml")
-	etcDir         = filepath.Join("etc", "sonda")
 	etldRunDir     = filepath.Join("run", "sonda", "etld")
 	measuredRunDir = filepath.Join("run", "sonda", "measured")
 	runDir         = filepath.Join("run", "sonda")
 	spoolDir       = filepath.Join("var", "spool", "sonda")
 	stateDir       = filepath.Join("var", "lib", "sonda", "scan")
-	workflowDir    = filepath.Join("etc", "sonda", "scan")
+	userWorkflows  = filepath.Join("etc", "sonda", "workflows")
+	workflowsDir   = filepath.Join("usr", "share", "sonda", "workflows")
 )
 
 func serveMain(ctx context.Context, args []string) error {
@@ -83,12 +84,14 @@ func serveMain(ctx context.Context, args []string) error {
 		"The sonda root directory is `$SONDA_ROOT_PATH` or, when it is empty, "+
 			"`.sonda` inside the user home directory. "+
 			"Its layout mirrors the Linux package: `etc/sonda` contains the config "+
-			"and the default workflows, `run/sonda` the sockets, `var/lib/sonda` "+
-			"the archive and the scheduler state, and `var/spool/sonda` the spool.",
-		"At every start, overwrite the default workflows in `etc/sonda/scan` "+
+			"and the user workflows, `usr/share/sonda/workflows` the default workflows, "+
+			"`run/sonda` the sockets, `var/lib/sonda` the archive and the scheduler "+
+			"state, and `var/spool/sonda` the spool.",
+		"At every start, replace the default workflows in `usr/share/sonda/workflows` "+
 			"and create `etc/sonda/config.toml` when it does not exist. "+
 			"To add workflows, or to replace a default one, write files "+
-			"in `var/lib/sonda/scan`.",
+			"in `etc/sonda/workflows`. To disable a workflow, create a file "+
+			"with the same name in `var/lib/sonda/scan/disabled`.",
 		"Any fatal error stops all the daemons.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -160,6 +163,8 @@ func serveMain(ctx context.Context, args []string) error {
 		{filepath.Join(archiveDir, "ndt"), 0750},
 		{filepath.Join(archiveDir, "ptnop"), 0750},
 		{stateDir, 0750},
+		{filepath.Join(stateDir, "disabled"), 0750},
+		{userWorkflows, 0750},
 		{filepath.Join(spoolDir, "ndt"), 0750},
 		{filepath.Join(spoolDir, "ptnop"), 0750},
 	}
@@ -320,7 +325,7 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.MeasuredRuntimeDir = measuredRunDir
 	cfg.SpoolDir = spoolDir
 	cfg.StateDir = stateDir
-	cfg.WorkflowDirs = []string{workflowDir, stateDir}
+	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
 	wg.Go(func() {
 		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
 	})
@@ -350,18 +355,25 @@ func listenUnix(ctx context.Context, env *testable.Environ,
 	return server
 }
 
-// writeDefaults writes the files in [genericEtc] into [etcDir].
+// writeDefaults writes the files in [genericFiles] into the root directory.
 //
-// It overwrites the workflows, so that they follow the binary version, but never
-// overwrites the config file, which the user edits. It writes each file to a
-// temporary file and renames it, so that a crash never leaves a partial file.
+// It removes [workflowsDir] and writes it again, so that it contains exactly
+// the default workflows of this binary, but never overwrites the config
+// file, which the user edits. It writes each file to a temporary file
+// and renames it, so that a crash never leaves a partial file.
 func writeDefaults(env *testable.Environ) error {
-	return fs.WalkDir(genericEtc, genericEtcRoot, func(name string, d fs.DirEntry, err error) error {
+	if err := env.RemoveAll(workflowsDir); err != nil {
+		return err
+	}
+	return fs.WalkDir(genericFiles, genericRoot, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(name, genericEtcRoot), "/")
-		dest := filepath.Join(etcDir, filepath.FromSlash(rel))
+		rel := strings.TrimPrefix(strings.TrimPrefix(name, genericRoot), "/")
+		if rel == "" {
+			return nil // the root directory, which already exists
+		}
+		dest := filepath.FromSlash(rel)
 		if d.IsDir() {
 			return env.MkdirAll(dest, 0750)
 		}
@@ -374,7 +386,7 @@ func writeDefaults(env *testable.Environ) error {
 				return err
 			}
 		}
-		data, err := genericEtc.ReadFile(name)
+		data, err := genericFiles.ReadFile(name)
 		if err != nil {
 			return err
 		}

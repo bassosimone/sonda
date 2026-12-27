@@ -51,11 +51,14 @@ gives up.
 - Edit `$HOME/.sonda/etc/sonda/config.toml`. sonda creates it at the
   first start, and does not overwrite it later.
 
-- Do not edit the default workflows in `$HOME/.sonda/etc/sonda/scan`:
-  sonda overwrites them at every start. Write your workflows in
-  `$HOME/.sonda/var/lib/sonda/scan` instead (see
-  [workflows](workflows.md), without `sudo`). A file there with the
-  same name as a default replaces it.
+- Do not edit the default workflows in
+  `$HOME/.sonda/usr/share/sonda/workflows`: sonda replaces them at
+  every start. Write your workflows in `$HOME/.sonda/etc/sonda/workflows`
+  instead (see [workflows](workflows.md), without `sudo`). A file there
+  with the same name as a default replaces it.
+
+- To disable a workflow, create a file with the same name in
+  `$HOME/.sonda/var/lib/sonda/scan/disabled`.
 
 - The metrics over HTTP are off by default. If you enable them, use
   a loopback address (e.g., `127.0.0.1:9774`): unlike on Linux, no

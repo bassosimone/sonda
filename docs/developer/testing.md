@@ -118,6 +118,6 @@ Then check that (paths relative to the tree, e.g., `dist/systemd`):
 
 - The default workflows do not archive, so `var/lib/sonda/archive/`
   stays empty. To test the archive, copy a workflow from
-  `etc/sonda/scan/` to `var/lib/sonda/scan/` and enable the `archive`
-  trigger in the copy: a file there overrides the file with the same
-  name in `etc/sonda/scan/`, and `git` ignores it.
+  `usr/share/sonda/workflows/` to `etc/sonda/workflows/` and enable
+  the `archive` trigger in the copy: a file there overrides the file
+  with the same name, and `git` ignores it.

@@ -2,9 +2,9 @@
 .SH NAME
 sonda\-workflow \- sonda measurement workflow files
 .SH SYNOPSIS
-.I @sysconfdir@/sonda/scan/*.yml
+.I @datadir@/sonda/workflows/*.yml
 .br
-.I @statedir@/sonda/scan/*.yml
+.I @sysconfdir@/sonda/workflows/*.yml
 .SH DESCRIPTION
 A workflow is a YAML file that lists measurement steps, how often
 .BR sonda\-scand (8)
@@ -16,8 +16,10 @@ The daemon reads the files ending in
 .I .yml
 from both directories, sorted by file name.
 When both directories contain a file with the same name, the file in
-.I @statedir@/sonda/scan/
+.I @sysconfdir@/sonda/workflows/
 replaces the default one.
+A workflow is disabled when a file with the same name exists in
+.IR @statedir@/sonda/scan/disabled/ .
 The daemon reads the files again at each scan, so a change takes
 effect at the next scan.
 To apply a change at once, restart the daemon.
@@ -229,11 +231,17 @@ triggers:
 .RE
 .SH FILES
 .TP
-.I @sysconfdir@/sonda/scan/*.yml
+.I @datadir@/sonda/workflows/*.yml
 Default workflows, installed by the package.
+They are lightweight on purpose, except for the daily NDT test,
+whose amount of data grows with the access speed.
 .TP
-.I @statedir@/sonda/scan/*.yml
-Additional workflows, and replacements for the default ones.
+.I @sysconfdir@/sonda/workflows/*.yml
+Workflows of the administrator, which add to the default ones or
+replace them.
+.TP
+.I @statedir@/sonda/scan/disabled/
+Files named like the workflows to disable.
 .SH BUGS
 Unknown keys inside
 .B with

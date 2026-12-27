@@ -29,7 +29,8 @@ single process, for systems where sonda has no dedicated packaging
   so it cannot be a config directory (e.g., not `$HOME/.config`).
 
 - The layout below the root mirrors the Linux package: `etc/sonda`,
-  `run/sonda`, `var/lib/sonda`, and `var/spool/sonda`. So the other
+  `run/sonda`, `usr/share/sonda`, `var/lib/sonda`, and
+  `var/spool/sonda`. So the other
   design documents apply with these relative paths.
 
 - `sonda serve` changes into the root, so the socket paths are
@@ -37,18 +38,18 @@ single process, for systems where sonda has no dedicated packaging
 
 ## Defaults
 
-- The binary embeds the default config and workflows
-  (`dist/generic/etc/sonda`), which match those of the Linux package
+- The binary embeds the default config and workflows (from
+  `dist/generic`), which match those of the Linux package
   except for the comments.
 
-- At every start, it overwrites the default workflows, so they follow
-  the binary version.
+- At every start, it replaces the default workflows in
+  `usr/share/sonda/workflows`, so they follow the binary version.
 
 - It creates `etc/sonda/config.toml` only when it does not exist,
   since the user edits it.
 
-- To add workflows, or to replace a default one, the user writes files
-  in `var/lib/sonda/scan`, as on Linux.
+- The user's workflows and disabled markers live at the same relative
+  paths as on Linux.
 
 ## Lifecycle
 

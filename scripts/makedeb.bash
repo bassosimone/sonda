@@ -65,6 +65,7 @@ install_man() {
 	sed -e "s|@VERSION@|$ver|g" \
 	    -e "s|@DATE@|$mandate|g" \
 	    -e "s|@bindir@|/usr/bin|g" \
+	    -e "s|@datadir@|/usr/share|g" \
 	    -e "s|@libexecdir@|/usr/libexec|g" \
 	    -e "s|@localstatedir@|/var|g" \
 	    -e "s|@runstatedir@|/run|g" \
@@ -88,10 +89,13 @@ install -m 644 dist/systemd/usr/lib/systemd/system/sonda-measured.service "$stag
 install -m 644 dist/systemd/usr/lib/systemd/system/sonda-scand.service "$stage/usr/lib/systemd/system/"
 install -m 644 dist/systemd/usr/lib/systemd/system/system-sonda.slice "$stage/usr/lib/systemd/system/"
 
-# Install config files.
-install -d "$stage/etc/sonda/scan"
-install -m 644 dist/systemd/etc/sonda/scan/*.yml "$stage/etc/sonda/scan/"
+# Install the config file and the directory for the administrator's workflows.
+install -d "$stage/etc/sonda/workflows"
 install -m 644 dist/systemd/etc/sonda/config.toml "$stage/etc/sonda"
+
+# Install the default workflows.
+install -d "$stage/usr/share/sonda/workflows"
+install -m 644 dist/systemd/usr/share/sonda/workflows/*.yml "$stage/usr/share/sonda/workflows/"
 
 # Install the Grafana dashboard.
 install -d "$stage/usr/share/sonda/grafana"
@@ -123,9 +127,6 @@ install -m 755 dist/debian/prerm "$stage/DEBIAN/"
 
 # Declare conffiles so dpkg preserves local edits on upgrade.
 cat > "$stage/DEBIAN/conffiles" <<'CONFFILES'
-/etc/sonda/scan/dns.yml
-/etc/sonda/scan/ndt.yml
-/etc/sonda/scan/web.yml
 /etc/sonda/config.toml
 CONFFILES
 chmod 644 "$stage/DEBIAN/conffiles"

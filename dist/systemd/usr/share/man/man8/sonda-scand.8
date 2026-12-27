@@ -60,10 +60,8 @@ Configuration file, from which the daemon reads
 and
 .BR spool.gc.max\-age .
 .TP
-.I @sysconfdir@/sonda/scan/*.yml
-Default workflows, lightweight on purpose, except for the daily NDT test,
-whose amount of data grows with the access speed.
-To add workflows, or to replace a default one, use the state directory.
+.I @sysconfdir@/sonda/workflows/*.yml
+Workflows of the administrator.
 See
 .BR sonda\-workflow (5).
 .TP
@@ -79,9 +77,10 @@ containing the ndt and ptnop sockets.
 .TP
 .I @statedir@/sonda/scan/
 State directory, containing the scheduler state, which records
-when each workflow last ran and when it is next due, and additional
-workflows (\fI*.yml\fR).
-A workflow here replaces the default workflow with the same file name.
+when each workflow last ran and when it is next due, and the
+.I disabled
+directory (see
+.BR sonda\-workflow (5)).
 .TP
 .I @localstatedir@/spool/sonda/
 Spool in which the daemon stores the measurement results.

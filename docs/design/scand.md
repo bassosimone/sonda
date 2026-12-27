@@ -25,9 +25,18 @@ spans, and exports the metrics over HTTP.
 ## Workflows
 
 - Scan reads the `*.yml` files of two directories: the defaults in
-  `/etc/sonda/scan` and the additional ones in `/var/lib/sonda/scan`
-  (Linux paths). A file in the second directory replaces the default
-  with the same name. See `sonda-workflow(5)` for the format.
+  `/usr/share/sonda/workflows` and the administrator's ones in
+  `/etc/sonda/workflows` (Linux paths). A file in the second directory
+  replaces the default with the same name. See `sonda-workflow(5)` for
+  the format.
+
+- A workflow is disabled when a file with the same name exists in
+  `/var/lib/sonda/scan/disabled`. Workflows are enabled by default, so
+  a fresh install measures without any configuration.
+
+- The markers are in the state directory, separate from the workflow
+  files, so that a future version of scan will be able to change what
+  is enabled (e.g., through an RPC).
 
 - The format follows GitHub Actions: each step names an action (`run`)
   and its parameters (`with`). The steps are explicit, so the file

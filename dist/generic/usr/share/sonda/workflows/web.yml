@@ -1,9 +1,10 @@
 # Default workflow: hourly lightweight DNS-over-HTTPS and HTTPS measurements.
 #
-# `sonda serve` overwrites this file at every start. To add workflows,
-# or to replace this one, write files in `var/lib/sonda/scan` inside the
-# sonda root directory. A file there with the same name as this one
-# replaces it.
+# `sonda serve` overwrites this directory at every start. To add
+# workflows, or to replace this one, write files in `etc/sonda/workflows`
+# inside the sonda root directory. A file there with the same name as
+# this one replaces it. To disable this workflow, create a file with the
+# same name in `var/lib/sonda/scan/disabled`.
 
 name: "web"
 

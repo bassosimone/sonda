@@ -18,8 +18,8 @@ ExecStart=/usr/libexec/sonda/sonda-scand \
 	--etld-runtime-dir=/run/sonda/etld \
 	--measured-runtime-dir=/run/sonda/measured \
 	--state-dir=/var/lib/sonda/scan \
-	--workflow-dir=/etc/sonda/scan \
-	--workflow-dir=/var/lib/sonda/scan
+	--workflow-dir=/usr/share/sonda/workflows \
+	--workflow-dir=/etc/sonda/workflows
 
 ReadWritePaths=/var/lib/sonda/scan /var/spool/sonda
 

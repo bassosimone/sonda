@@ -39,7 +39,7 @@ type Config struct {
 	// SpoolDir is the top-level spool directory containing the data type directories.
 	SpoolDir string
 
-	// StateDir is the state directory containing the scheduler state.
+	// StateDir is the state directory containing scand's state.
 	StateDir string
 
 	// WorkflowDirs contains the directories containing the `*.yml` workflow
@@ -71,17 +71,19 @@ type Result struct {
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
-// workflow directories, sorted by name, runs the due workflows in order,
-// and asks `sonda-etld` to ingest the results of each workflow.
+// workflow directories, sorted by name, skips the disabled ones (see
+// [Config]), runs the due workflows in order, and asks `sonda-etld` to
+// ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow directory that does not exist
 // and each workflow file that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot read a workflow directory that exists, when it cannot load
-// any workflow file (including when there is none), when it cannot connect to
-// `sonda-measured`, or when it cannot persist the scheduler state. Otherwise,
-// returns a [*Result] and no error.
+// state, when it cannot read a workflow directory or the `disabled`
+// directory that exists, when it cannot load any workflow file (including
+// when there is none), when it cannot connect to `sonda-measured`, or when
+// it cannot persist the scheduler state. Otherwise, returns a [*Result]
+// and no error.
 func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *Config) (*Result, error) {
 	result := &Result{}
 
@@ -111,7 +113,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	//
 	// We first map each file name to its path, so that, when a file name
 	// appears in more than one directory, the last directory wins. Then,
-	// we load the files sorted by name.
+	// we remove the disabled files. Then, we load the files sorted by name.
 	paths := map[string]string{}
 	for _, dir := range cfg.WorkflowDirs {
 		entries, err := env.ReadDir(dir)
@@ -136,6 +138,22 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 				continue
 			}
 			paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
+		}
+	}
+	disabledDir := filepath.Join(cfg.StateDir, "disabled")
+	disabled, err := env.ReadDir(disabledDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		logger.Error(
+			"reading disabled workflows dir",
+			slog.Any("err", err),
+			slog.String("path", disabledDir),
+		)
+		return nil, err
+	}
+	for _, dentry := range disabled {
+		if _, found := paths[dentry.Name()]; found {
+			logger.Info("skipping disabled workflow", slog.String("name", dentry.Name()))
+			delete(paths, dentry.Name())
 		}
 	}
 	var specs []*scheduler.WorkflowSpec

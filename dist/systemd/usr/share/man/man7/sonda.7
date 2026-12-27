@@ -24,9 +24,9 @@ Daemon	Role
 .PP
 .BR sonda\-scand (8)
 runs the workflows in
-.I @sysconfdir@/sonda/scan/
+.I @datadir@/sonda/workflows/
 and
-.I @statedir@/sonda/scan/
+.I @sysconfdir@/sonda/workflows/
 when they are due according to their cadence.
 Each workflow step asks
 .BR sonda\-measured (8)
@@ -59,16 +59,15 @@ This tool is under active development and its interface may change.
 Settings for the daemons, such as the maximum age of spool entries.
 The commented\-out values are the defaults.
 .TP
-.I @sysconfdir@/sonda/scan/*.yml
+.I @sysconfdir@/sonda/workflows/
+Workflows of the administrator.
+See
+.BR sonda\-workflow (5).
+.TP
+.I @datadir@/sonda/workflows/*.yml
 Default workflows that
 .BR sonda\-scand (8)
 runs.
-They are lightweight on purpose, except for the daily NDT test,
-whose amount of data grows with the access speed.
-To add workflows, or to replace a default one, use
-.IR @statedir@/sonda/scan/ .
-See
-.BR sonda\-workflow (5).
 .TP
 .I @runstatedir@/sonda/
 Runtime state of the daemons, such as sockets,
@@ -94,9 +93,8 @@ group can read them.
 State of
 .BR sonda\-scand (8),
 such as when each workflow last ran and when it is next due,
-and additional workflows
-.RI ( *.yml ).
-A workflow here replaces the default workflow with the same file name.
+and the disabled workflows (see
+.BR sonda\-workflow (5)).
 .TP
 .I @localstatedir@/spool/sonda/
 Spool with one directory per measurement, containing its results.

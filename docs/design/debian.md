@@ -14,9 +14,9 @@ removed as a Debian package.
   with `lintian`.
 
 - The package installs the daemons in `/usr/libexec/sonda`, the
-  systemd units (see [systemd](systemd.md)), the config and default
-  workflows in `/etc/sonda`, the manual pages, and a Grafana
-  dashboard in `/usr/share/sonda/grafana`.
+  systemd units (see [systemd](systemd.md)), the config in
+  `/etc/sonda`, the default workflows in `/usr/share/sonda/workflows`,
+  the manual pages, and a Grafana dashboard in `/usr/share/sonda/grafana`.
 
 - `/usr/bin/sondactl` is a shell script that sets `SONDA_ETC_PATH` and
   `SONDA_RUN_PATH` and runs `/usr/libexec/sonda/sondactl`.
@@ -54,8 +54,11 @@ We build with `CGO_ENABLED=0 -buildmode=pie`:
 - On upgrade, `postinst` also stops and forgets the units that older
   versions shipped.
 
-- The config file and the default workflows are conffiles, so dpkg
-  keeps local edits on upgrade.
+- The config file is the only conffile, so dpkg keeps local edits on
+  upgrade. The package ships the default workflows in
+  `/usr/share/sonda/workflows`; `/etc/sonda/workflows`,
+  holds the administrator's workflows, which are not conffiles
+  and can be edited freely.
 
 ## Removing
 

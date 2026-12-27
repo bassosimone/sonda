@@ -47,8 +47,8 @@ start)
 		--measured-runtime-dir="run/sonda/measured" \
 		--spool-dir="var/spool/sonda" \
 		--state-dir="var/lib/sonda/scan" \
-		--workflow-dir="etc/sonda/scan" \
-		--workflow-dir="var/lib/sonda/scan"
+		--workflow-dir="usr/share/sonda/workflows" \
+		--workflow-dir="etc/sonda/workflows"
 	;;
 
 status)
