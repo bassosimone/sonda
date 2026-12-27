@@ -32,22 +32,14 @@ set -x
 # CGO_ENABLED=0 keeps libc out (see the Debian packaging design doc).
 export CGO_ENABLED=0
 install -d "$stage/usr/bin"
-install -m755 ./dist/systemd/usr/bin/sonda "$stage/usr/bin/sonda"
 install -m755 ./dist/systemd/usr/bin/sondactl "$stage/usr/bin/sondactl"
 
 install -d "$stage/usr/libexec/sonda"
 ldflags_buildcfg="github.com/bassosimone/sonda/internal/common/buildcfg"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
-	-o "$stage/usr/libexec/sonda/sonda" .
-chmod 755 "$stage/usr/libexec/sonda/sonda"
-
-go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-etld" ./cmd/sonda-etld
 chmod 755 "$stage/usr/libexec/sonda/sonda-etld"
-
-install -m755 "./dist/systemd/usr/libexec/sonda/sonda-measure-ptnop" \
-	"$stage/usr/libexec/sonda/sonda-measure-ptnop"
 
 go build -buildmode=pie -ldflags="-s -w -X $ldflags_buildcfg.Version=$ver" \
 	-o "$stage/usr/libexec/sonda/sonda-measured" ./cmd/sonda-measured
@@ -82,7 +74,6 @@ install_man() {
 	gzip -9n "$dest"
 	chmod 644 "$dest.gz"
 }
-install_man 1 sonda
 install_man 1 sondactl
 install_man 5 sonda-workflow
 install_man 7 sonda
@@ -109,12 +100,6 @@ install -m 644 dist/debian/copyright "$stage/usr/share/doc/sonda/"
 # Install lintian overrides.
 install -d "$stage/usr/share/lintian/overrides"
 install -m 644 dist/debian/lintian-overrides "$stage/usr/share/lintian/overrides/sonda"
-
-# Install the `/usr/share/sonda/plugins` directory.
-install -d "$stage/usr/share/sonda/plugins"
-for p in dist/systemd/usr/share/sonda/plugins/*.txt; do
-	install -m 644 "$p" "$stage/usr/share/sonda/plugins"
-done
 
 # Install `tmpfiles.d` files configuration.
 install -d "$stage/usr/lib/tmpfiles.d"
