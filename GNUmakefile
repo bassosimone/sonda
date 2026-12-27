@@ -9,11 +9,12 @@ all: sonda $(sonda_plugins)
 
 .PHONY: clean
 clean:
-	cd ./dist/systemd/usr/libexec/sonda && rm -f sonda $(sonda_plugins)
+	rm -f ./sonda
+	cd ./dist/systemd/usr/libexec/sonda && rm -f $(sonda_plugins)
 
 .PHONY: sonda
 sonda:
-	go build -v -o ./dist/systemd/usr/libexec/sonda/sonda .
+	go build -v -o ./sonda .
 
 .PHONY: $(sonda_plugins)
 $(sonda_plugins):
