@@ -47,6 +47,7 @@ type Environ struct {
 	Abs              func(path string) (string, error)
 	Args             []string
 	AsExitCode       func(err error) int
+	Chdir            func(dir string) error
 	Dialer           Dialer
 	Environ          func() []string
 	Executable       func() (string, error)
@@ -100,6 +101,7 @@ func NewEnvironOS() *Environ {
 			}
 			return 0
 		},
+		Chdir:        os.Chdir,
 		Dialer:       newDialer(),
 		Environ:      os.Environ,
 		Executable:   os.Executable,
@@ -146,6 +148,7 @@ func (e *Environ) Clone() *Environ {
 		Abs:              e.Abs,
 		Args:             append([]string{}, e.Args...),
 		AsExitCode:       e.AsExitCode,
+		Chdir:            e.Chdir,
 		Dialer:           e.Dialer,
 		Environ:          e.Environ,
 		Executable:       e.Executable,
