@@ -15,6 +15,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
+	"github.com/bassosimone/sonda/internal/etld"
 	"github.com/bassosimone/sonda/internal/etld/archive"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
@@ -226,7 +227,7 @@ func mainMain(ctx context.Context, args []string) error {
 	})
 
 	wg.Go(func() {
-		maintain(ctx, ndtArchive, ptnopArchive)
+		etld.MaintainLoop(ctx, ndtArchive, ptnopArchive)
 	})
 
 	// Wait for the goroutines to stop.
@@ -235,24 +236,4 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 	return nil
-}
-
-// maintenanceInterval is the interval between two maintenance runs.
-const maintenanceInterval = time.Hour
-
-// maintain runs [*archive.Pipeline.Maintain] for each of the archives at
-// startup and then every [maintenanceInterval], until the context is done.
-func maintain(ctx context.Context, archives ...*archive.Pipeline) {
-	ticker := time.NewTicker(maintenanceInterval)
-	defer ticker.Stop()
-	for {
-		for _, a := range archives {
-			_ = a.Maintain() // note: log messages already printed
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
 }
