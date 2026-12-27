@@ -1,0 +1,8 @@
+#!/bin/bash
+# Execute sonda using `./dist/generic` as the sonda root directory.
+
+set -euo pipefail
+
+toplevel="$(dirname "$(dirname "$(readlink -f "$0")")")"
+
+exec env SONDA_ROOT_PATH="$toplevel/dist/generic" "$toplevel/sonda" "$@"
