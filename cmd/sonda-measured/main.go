@@ -14,6 +14,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
+	"github.com/bassosimone/sonda/internal/measured"
 	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
 	"github.com/bassosimone/sonda/internal/measured/ndtserver"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
@@ -69,16 +70,13 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Create the ndt listening socket.
-	//
-	// We serve a single conn because concurrent ndt tests would
-	// compete for the bandwidth and disturb each other.
 	ndtServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ndtrpc.SocketName))
 	if err != nil {
 		logger.Error("unixrpc.ListenUnix", slog.Any("err", err))
 		env.Exit(1)
 	}
 	ndtServer.Logger = logger.With(slog.String("service", "ndt"))
-	ndtServer.MaxConns = 1
+	ndtServer.MaxConns = measured.NdtMaxConns
 
 	// Create the ptnop listening socket.
 	ptnopServer, err := unixrpc.ListenUnix(ctx, env, filepath.Join(runtimeDir, ptnoprpc.SocketName))
