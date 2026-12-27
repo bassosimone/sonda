@@ -157,8 +157,8 @@ func newListenConfig() *net.ListenConfig {
 	return lc
 }
 
-// Env is the global [*Environ].
-var Env = NewEnvironOS()
+// staticEnv is the static [*Environ].
+var staticEnv = NewEnvironOS()
 
 // contextKey is the key used for binding a [*Environ] to a context.
 type contextKey struct{}
@@ -177,7 +177,7 @@ func WithEnviron(ctx context.Context, env *Environ) context.Context {
 func ContextEnviron(ctx context.Context) *Environ {
 	env, _ := ctx.Value(contextKey{}).(*Environ)
 	if env == nil {
-		env = Env
+		env = staticEnv
 	}
 	return env
 }
