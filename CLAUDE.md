@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 sonda is an experimental Go network probe that periodically measures DNS, STUN, ndt7
 download and upload speed, and other network properties. It stores the results in a local
-spool, archives them into daily files for later analysis, and exports Prometheus metrics.
+spool, can archive them into daily files for later analysis, and exports Prometheus metrics.
 
 ## Build and Test Commands
 

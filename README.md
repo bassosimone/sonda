@@ -4,109 +4,79 @@
 
 `sonda` is an experimental network probe that periodically measures DNS,
 STUN, ndt7 download and upload speed, and other network properties. It
-stores the results in a local spool, archives them into daily files for
-later analysis, and exports Prometheus metrics.
+stores the results in a local spool, can archive them into daily files
+for later analysis, and exports Prometheus metrics.
 
-## Install
+sonda is a prototype: expect breaking changes. On Linux, it is a set
+of daemons that the Debian package installs as `systemd` services. On
+other systems, `sonda serve` is an experimental single binary that
+runs all the daemons in one process.
 
-You need the go version specified in [go.mod](go.mod).
+## Quick Start
 
-Installing via `go install github.com/bassosimone/sonda@latest` is
-currently not supported. You should not do that: sonda is a set
-of daemons and needs the Debian package layout.
+If you are already familiar with building and installing the Debian
+package, here is a quick refresher for the procedure:
 
-The only supported installation path is via the Debian package.
+<!-- keep in sync with docs/developer/building.md, "Prerequisites" and
+"Building the Debian Package", and docs/user/debian.md, "Installing" -->
 
-### Debian package
-
-On Debian/Ubuntu, you can build a `.deb` from a source checkout and
-install it with `dpkg`. There is no public APT repository; the
-package is something you produce locally and install once.
-
-```bash
+```sh
+sudo apt install git lintian make
 git clone https://github.com/bassosimone/sonda
 cd sonda
 ./scripts/makedeb.bash
-sudo dpkg -i sonda_*.deb
+sudo apt install ./sonda_<version>_<arch>.deb
+
+systemctl status 'sonda-*'
 ```
 
-The package installs a main daemon (`sonda-scand.service`) that
-periodically runs scans and removes old spool entries; it also installs
-a set of supporting daemons. If `dpkg -i` complains about missing
-runtime dependencies, run `sudo apt-get -f install` to pull them in.
+You also need Go, at the version that [go.mod](go.mod) requires.
 
-## Local Development (Linux)
+Otherwise, read the [user documentation](docs/user/README.md).
 
-You need the go version specified in [go.mod](go.mod).
+## Documentation
 
-Build using `make`. This command compiles `sondactl` and the sonda
-daemons inside the `./dist/systemd` development tree.
+<!-- keep in sync with docs/README.md -->
 
-To start the sonda daemons for local development, use:
+- *users*: see the [user documentation](docs/user/README.md);
+  on an installed system, see `man 7 sonda`
 
-```sh
-./bin/sondarc start
-```
+- *developers*: see the [developer documentation](docs/developer/README.md)
 
-To interact with the locally running daemons, use:
+- *everyone*: see the [design documents](docs/design/README.md) for how
+  sonda works and why
 
-```sh
-./bin/sondactl
-```
+- *contributors* (including AI agents): see [CLAUDE.md](CLAUDE.md) and
+  the [conventions](docs/developer/conventions.md)
 
-Use `./bin/sondactl --help` to get help.
+## Repository Layout
 
-Use `./bin/sondarc stop` to stop the running daemons.
+- `cmd/`: the daemons (`sonda-etld`, `sonda-measured`, `sonda-scand`)
+  and `sondactl`
 
-## Metrics Explorer
+- `internal/`: the packages that the binaries use
 
-A [Streamlit](https://streamlit.io/) app for browsing collected metrics
-lives in `research/explorer.py`. To run it:
+- `main.go`, `serve.go`: `sonda`, the single binary for other systems
 
-```bash
-uv run streamlit run research/explorer.py [-- [--archive-dir DIR] [--qoe-dir DIR]]
-```
+- `dist/systemd/`: the files of the Debian package, at their installed
+  paths; also the development tree that `make` and `bin/sondarc` use
 
-It reads the ptnop archive (default: `/var/lib/sonda/archive/ptnop`) and
-the historical qoe Parquet files (default: `/var/lib/sonda/metrics/qoe`).
-When both contain a span, it uses the archive. Pass an empty string to
-skip a source.
+- `dist/generic/`: the default files that `sonda serve` writes; also
+  the root directory that `bin/sonda` uses
+
+- `dist/debian/`: Debian packaging (control file, maintainer scripts,
+  lintian overrides)
+
+- `bin/`: wrappers that run sonda from the development tree
+
+- `scripts/`: building the package, the changelog, and the explorer
+
+- `research/`: the metrics explorer
+
+- `docs/`: documentation
 
 ## License
 
 ```
 SPDX-License-Identifier: GPL-3.0-or-later
 ```
-
-## Direct Dependencies
-
-### Go
-
-- [github.com/bassosimone/closepool](https://pkg.go.dev/github.com/bassosimone/closepool)
-- [github.com/bassosimone/deferexit](https://pkg.go.dev/github.com/bassosimone/deferexit)
-- [github.com/bassosimone/dnscodec](https://pkg.go.dev/github.com/bassosimone/dnscodec)
-- [github.com/bassosimone/llws](https://pkg.go.dev/github.com/bassosimone/llws)
-- [github.com/bassosimone/ptnop](https://pkg.go.dev/github.com/bassosimone/ptnop)
-- [github.com/bassosimone/runtimex](https://pkg.go.dev/github.com/bassosimone/runtimex)
-- [github.com/bassosimone/safeconn](https://pkg.go.dev/github.com/bassosimone/safeconn)
-- [github.com/bassosimone/sockopt](https://pkg.go.dev/github.com/bassosimone/sockopt)
-- [github.com/bassosimone/vclip](https://pkg.go.dev/github.com/bassosimone/vclip)
-- [github.com/bassosimone/vflag](https://pkg.go.dev/github.com/bassosimone/vflag)
-- [github.com/BurntSushi/toml](https://pkg.go.dev/github.com/BurntSushi/toml)
-- [github.com/goccy/go-yaml](https://pkg.go.dev/github.com/goccy/go-yaml)
-- [github.com/google/uuid](https://pkg.go.dev/github.com/google/uuid)
-- [github.com/klauspost/compress](https://pkg.go.dev/github.com/klauspost/compress)
-- [github.com/miekg/dns](https://pkg.go.dev/github.com/miekg/dns)
-- [github.com/pion/stun/v3](https://pkg.go.dev/github.com/pion/stun/v3)
-- [github.com/prometheus/client_golang](https://pkg.go.dev/github.com/prometheus/client_golang)
-- [github.com/prometheus/client_model](https://pkg.go.dev/github.com/prometheus/client_model)
-- [github.com/prometheus/common](https://pkg.go.dev/github.com/prometheus/common)
-- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys)
-
-### Python (research)
-
-- [numpy](https://numpy.org/)
-- [pandas](https://pandas.pydata.org/)
-- [plotly](https://plotly.com/python/)
-- [pyarrow](https://arrow.apache.org/docs/python/)
-- [streamlit](https://streamlit.io/)
