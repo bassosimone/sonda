@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"path/filepath"
 	"sync"
@@ -27,29 +26,6 @@ import (
 
 func main() {
 	command.Main(mainMain)
-}
-
-// validHost maps valid host names to true.
-var validHost = map[string]bool{
-	"localhost": true,
-	"127.0.0.1": true,
-	"::1":       true,
-}
-
-// validateHostHandler ensures that the host is localhost-adjacent so that a DNS rebinding
-// attack does not allow a browser to reach out to our service.
-func validateHostHandler(mux http.Handler) http.Handler {
-	return http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		if !validHost[req.Host] {
-			addr, _, err := net.SplitHostPort(req.Host)
-			if err != nil || !validHost[addr] {
-				rw.WriteHeader(http.StatusMisdirectedRequest)
-				return
-			}
-			// fallthrough
-		}
-		mux.ServeHTTP(rw, req)
-	})
 }
 
 func mainMain(ctx context.Context, args []string) error {
@@ -163,7 +139,7 @@ func mainMain(ctx context.Context, args []string) error {
 			filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName))
 		mux.Handle("/metrics", promhandler.New(gatherer))
 		srvr := &http.Server{
-			Handler:             validateHostHandler(mux),
+			Handler:             scand.ValidateHost(mux),
 			ReadTimeout:         30 * time.Second,
 			ReadHeaderTimeout:   30 * time.Second,
 			WriteTimeout:        30 * time.Second,
