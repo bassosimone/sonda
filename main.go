@@ -4,36 +4,21 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"os"
 
-	"github.com/bassosimone/deferexit"
 	"github.com/bassosimone/sonda/internal/common/buildcfg"
+	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/legacy/plugins"
-	"github.com/bassosimone/sonda/internal/legacy/reexec"
 	"github.com/bassosimone/vclip"
 	"github.com/bassosimone/vflag"
 )
 
 func main() {
-	// Transform panics into [os.Exit] calls.
-	defer deferexit.Recover(os.Exit)
-	env := testable.Env
+	command.Main(mainMain)
+}
 
-	// Set `SONDA_COMMAND` so that plugins can invoke `sonda` back.
-	ctx := context.Background()
-	exePath, err := env.Executable()
-	if err != nil {
-		fmt.Fprintf(env.Stderr, "sonda: %s\n", err.Error())
-		env.Exit(1)
-	}
-	env = testable.WithEnvOverrides(env, "SONDA_COMMAND="+exePath)
-	ctx = testable.WithEnviron(ctx, env)
-
-	// Arrange for code re-execution to work as intended.
-	env.ReExec = reexec.Subcommand
-	env.AsExitCode = reexec.AsExitCode
+func mainMain(ctx context.Context, args []string) error {
+	// Inject dependencies using testable.
+	env := testable.ContextEnviron(ctx)
 
 	// Create and init the root dispatcher command.
 	disp := vclip.NewDispatcherCommand("sonda", vflag.ExitOnError)
@@ -41,24 +26,16 @@ func main() {
 	disp.Stderr = env.Stderr
 	disp.Stdout = env.UsageStdout
 	disp.AddDescription(
-		"Experimental network probe. It measures STUN, DNS over UDP, DNS " +
-			"over HTTPS, and HTTPS, and stores the raw results in a local " +
-			"spool. It then archives the raw events into daily files " +
-			"for later analysis.")
+		"Experimental single binary running all the sonda daemons. " +
+			"It targets systems other than Linux, where the sonda package " +
+			"runs each daemon as a separate service.")
 
 	// Wire version reporting.
 	disp.AddVersionHandlers(buildcfg.Version)
 
-	// Plugins subcommands (after builtins so they can't register existing names).
-	if err := plugins.Load(env, disp); err != nil {
-		fmt.Fprintf(env.Stderr, "sonda: cannot load plugins: %s\n", err.Error())
-		env.Exit(1)
-	}
+	// Register the subcommands.
+	disp.AddCommand("serve", vclip.CommandFunc(serveMain), serveShortDescr)
 
-	// Wrap the root dispatcher using `vclip.RootCommand`.
-	root := vclip.NewRootCommand(disp)
-	root.LogFatalOnError0 = env.LogFatalOnError0
-
-	// Execute the dispatcher command wrapper.
-	root.Main(ctx, env.Args[1:])
+	// Dispatch to the selected subcommand.
+	return disp.Main(ctx, args)
 }

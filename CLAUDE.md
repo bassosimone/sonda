@@ -37,8 +37,8 @@ sonda is a set of daemons (`cmd/sonda-etld`, `cmd/sonda-measured`, `cmd/sonda-sc
 that communicate over Unix domain sockets, plus `cmd/sondactl`, the client that controls
 and debugs them. See `sonda(7)` in `dist/systemd/usr/share/man/man7/`.
 
-The root `main.go` is the deprecated `sonda` dispatcher. Its only remaining plugin is
-`sonda measure-ptnop`, which runs `sondactl debug ptnop`.
+The root `main.go` is `sonda`, an experimental single binary for systems other than
+Linux. It is not part of the Linux package. Its `serve` subcommand is not implemented yet.
 
 Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `internal/common/testable/`.
 
