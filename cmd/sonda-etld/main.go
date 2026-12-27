@@ -23,6 +23,7 @@ import (
 	"github.com/bassosimone/sonda/internal/etld/ndtprom"
 	"github.com/bassosimone/sonda/internal/etld/ptnoparchive"
 	"github.com/bassosimone/sonda/internal/etld/ptnopprom"
+	"github.com/bassosimone/sonda/internal/etld/sliceprom"
 	"github.com/bassosimone/vflag"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -45,6 +46,7 @@ func mainMain(ctx context.Context, args []string) error {
 		ndtMaxDays   = presets.Archive.NDT.MaxDays
 		ptnopMaxDays = presets.Archive.Ptnop.MaxDays
 		runtimeDir   = config.EtldRuntimeDir
+		sliceDir     = ""
 		spoolDir     = config.SpoolDir
 	)
 
@@ -62,6 +64,7 @@ func mainMain(ctx context.Context, args []string) error {
 		"(i.e., `$runtimeDir/ingest.sock` and `$runtimeDir/metrics.sock`).",
 		"Read the data of each data type (`ndt`, `ptnop`) from `$spoolDir/$dataType`.",
 		"Archive the data of each data type to `$archiveDir/$dataType`.",
+		"When `--slice-dir` is not empty, also export the resource usage of the sonda slice.",
 	)
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -87,6 +90,11 @@ func mainMain(ctx context.Context, args []string) error {
 
 	fset.StringVar(&runtimeDir, 0, "runtime-dir",
 		"Runtime `DIR` containing the unix sockets.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&sliceDir, 0, "slice-dir",
+		"Read the slice resource usage from the cgroup v2 `DIR`.",
+		"An empty value disables reading the slice resource usage.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&spoolDir, 0, "spool-dir",
@@ -161,6 +169,12 @@ func mainMain(ctx context.Context, args []string) error {
 	if err != nil {
 		logger.Error("ptnopprom.NewPipeline", slog.Any("err", err))
 		env.Exit(1)
+	}
+
+	// Export the slice resource usage if needed.
+	if sliceDir != "" {
+		reg.MustRegister(sliceprom.NewCollector(env,
+			logger.With(slog.String("collector", "slice")), sliceDir))
 	}
 
 	// Create the ingest listening socket.

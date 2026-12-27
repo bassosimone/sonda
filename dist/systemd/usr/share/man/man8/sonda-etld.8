@@ -31,6 +31,11 @@ For ndt spans, updates the Prometheus metrics with the result of the test.
 For ptnop spans, updates the Prometheus metrics with the events of the span.
 The metrics socket returns them in the Prometheus text format.
 .PP
+On Linux, the metrics socket also returns the resource usage of the
+cgroup containing the
+.B sonda
+daemons.
+.PP
 For the options, run:
 .PP
 .RS 4
@@ -61,6 +66,10 @@ Socket accepting Prometheus metrics requests.
 Members of the
 .B _sonda
 group can connect to it.
+.TP
+.I /sys/fs/cgroup/system.slice/system\-sonda.slice/
+On Linux, the cgroup v2 directory from which the daemon reads the
+resource usage, which the service definition passes to the daemon.
 .TP
 .I @statedir@/sonda/archive/ndt/
 .TQ

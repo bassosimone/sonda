@@ -63,7 +63,6 @@ func mainMain(ctx context.Context, args []string) error {
 		cfg           = scan.NewConfig()
 		httpAddress   = presets.Metrics.HTTP.Address
 		runtimeDir    = config.ScandRuntimeDir
-		sliceDir      = ""
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
 
@@ -84,8 +83,7 @@ func mainMain(ctx context.Context, args []string) error {
 			"`--etld-runtime-dir` to ingest the results into the workflow pipelines.",
 		"Serve sonda Prometheus metrics on the `metrics.sock` Unix socket in "+
 			"`--runtime-dir` and, when `--metrics-http-address` is not empty, "+
-			"over HTTP at that address. Fetch the ptnop metrics from `sonda-etld` at each scrape and "+
-			"when `--slice-dir` is not empty, read the resource usage of the sonda slice from it.",
+			"over HTTP at that address. Fetch the metrics from `sonda-etld` at each scrape.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
 	)
@@ -107,11 +105,6 @@ func mainMain(ctx context.Context, args []string) error {
 
 	fset.StringVar(&runtimeDir, 0, "runtime-dir",
 		"Runtime `DIR` containing the unix socket.",
-		"Default: `@DEFAULT_VALUE@`.")
-
-	fset.StringVar(&sliceDir, 0, "slice-dir",
-		"Read the slice resource usage from the cgroup v2 `DIR`.",
-		"An empty value disables reading the slice resource usage.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",
@@ -171,7 +164,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Create the gatherer shared by the metrics socket and the HTTP server.
 	gatherer := promhandler.NewGatherer(ctx, env, logger,
-		filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName), sliceDir)
+		filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName))
 
 	// Serve the metrics on the Unix socket.
 	wg.Go(func() {

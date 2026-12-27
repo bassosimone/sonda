@@ -45,11 +45,7 @@ on that address.
 Only loopback addresses work, because the service definition
 restricts the daemon to localhost.
 At each request, it fetches the metrics from
-.BR sonda\-etld (8)
-and, on Linux, merges them with the resource usage of the
-cgroup containing the
-.B sonda
-daemons.
+.BR sonda\-etld (8).
 It rejects requests whose Host header does not name the
 loopback interface.
 .PP
@@ -92,10 +88,6 @@ Socket accepting Prometheus metrics requests.
 Members of the
 .B _sonda
 group can connect to it.
-.TP
-.I /sys/fs/cgroup/system.slice/system\-sonda.slice/
-On Linux, the cgroup v2 directory from which the daemon reads the
-resource usage, which the service definition passes to the daemon.
 .TP
 .I @statedir@/sonda/scan/
 State directory, containing the scheduler state, which records

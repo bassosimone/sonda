@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package promhandler
+// Package sliceprom exports the resource usage of the sonda cgroup v2
+// slice as Prometheus metrics.
+package sliceprom
 
 import (
 	"log/slog"
@@ -36,9 +38,10 @@ type cgroupCollector struct {
 
 var _ prometheus.Collector = &cgroupCollector{}
 
-// newCgroupCollector creates a [*cgroupCollector] reading from sliceDir.
-func newCgroupCollector(
-	env *testable.Environ, logger *slog.Logger, sliceDir string) *cgroupCollector {
+// NewCollector returns a [prometheus.Collector] reading the resource usage
+// of the cgroup v2 sliceDir (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
+func NewCollector(
+	env *testable.Environ, logger *slog.Logger, sliceDir string) prometheus.Collector {
 
 	return &cgroupCollector{
 		cpuSeconds: prometheus.NewDesc(

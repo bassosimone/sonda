@@ -17,6 +17,7 @@ WorkingDirectory=/
 ExecStart=/usr/libexec/sonda/sonda-etld \
 	--archive-dir=/var/lib/sonda/archive \
 	--runtime-dir=/run/sonda/etld \
+	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \
 	--spool-dir=/var/spool/sonda
 
 # Keep the ETL from competing with the measurements for CPU and I/O.

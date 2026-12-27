@@ -4,8 +4,7 @@
 // exporting the sonda Prometheus metrics.
 //
 // At each scrape, the gatherer fetches the metrics from the
-// `sonda-etld` metrics socket and merges them with the resource usage
-// of the sonda cgroup v2 slice.
+// `sonda-etld` metrics socket.
 package promhandler
 
 import (
@@ -27,28 +26,17 @@ import (
 const SocketName = "metrics.sock"
 
 // NewGatherer returns a [prometheus.Gatherer] gathering the `sonda-etld` metrics
-// fetched from metricsSocket merged with the resource usage of the cgroup
-// v2 sliceDir (e.g., `/sys/fs/cgroup/system.slice/system-sonda.slice`).
+// fetched from metricsSocket.
 //
-// When sliceDir is empty, the gatherer does not export the resource usage.
-//
-// When fetching or reading fails, the gatherer logs and omits the
-// corresponding metrics, rather than failing the scrape, to avoid
-// returning a 500.
+// When fetching fails, the gatherer logs and returns no metrics, rather
+// than failing the scrape, to avoid returning a 500.
 //
 // The ctx bounds the fetches from metricsSocket.
 func NewGatherer(ctx context.Context, env *testable.Environ, logger *slog.Logger,
-	metricsSocket, sliceDir string) prometheus.Gatherer {
-	reg := prometheus.NewRegistry()
-	if sliceDir != "" {
-		reg.MustRegister(newCgroupCollector(env, logger, sliceDir))
-	}
-	return prometheus.Gatherers{
-		prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
-			return gatherRemote(ctx, env, logger, metricsSocket), nil
-		}),
-		reg,
-	}
+	metricsSocket string) prometheus.Gatherer {
+	return prometheus.GathererFunc(func() ([]*dto.MetricFamily, error) {
+		return gatherRemote(ctx, env, logger, metricsSocket), nil
+	})
 }
 
 // New returns an [http.Handler] serving the metrics of the given gatherer.
@@ -63,8 +51,7 @@ const gatherTimeout = 5 * time.Second
 
 // gatherRemote fetches the metrics from the sonda-etld metricsSocket.
 //
-// Like [*cgroupCollector], when fetching fails, it logs and returns no metrics,
-// rather than failing the scrape, to avoid returning a 500.
+// When fetching fails, it logs and returns no metrics.
 func gatherRemote(ctx context.Context, env *testable.Environ,
 	logger *slog.Logger, metricsSocket string) []*dto.MetricFamily {
 	ctx, cancel := context.WithTimeout(ctx, gatherTimeout)

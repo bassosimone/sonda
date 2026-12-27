@@ -20,7 +20,6 @@ ExecStart=/usr/libexec/sonda/sonda-scand \
 	--etld-runtime-dir=/run/sonda/etld \
 	--measured-runtime-dir=/run/sonda/measured \
 	--runtime-dir=/run/sonda/scand \
-	--slice-dir=/sys/fs/cgroup/system.slice/system-sonda.slice \
 	--state-dir=/var/lib/sonda/scan \
 	--workflow-dir=/etc/sonda/scan \
 	--workflow-dir=/var/lib/sonda/scan
