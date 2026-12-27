@@ -1,0 +1,33 @@
+## This is sonda's configuration file.
+
+## We specify options with their default value but leave them
+## commented out. Uncomment and modify them to override.
+
+## All paths are relative to the sonda root directory, which
+## contains this file in `etc/sonda`. The spool directory
+## (`var/spool/sonda`), the archive directory (`var/lib/sonda/archive`),
+## and the socket paths are not configurable here.
+
+[archive.ndt]
+## Days after which daily archive files are removed. Zero means never.
+#max-days = 90
+
+[archive.ptnop]
+## Days after which daily archive files are removed. Zero means never.
+#max-days = 90
+
+[metrics.http]
+## TCP address at which `sonda serve` exports Prometheus metrics
+## (e.g., `127.0.0.1:9774`). Empty means not exporting.
+##
+## Use a loopback address: the server rejects requests whose
+## Host header does not name the loopback interface.
+#address = ""
+
+[spool.gc]
+## Age after which measurements are removed from the spool.
+##
+## The value is a Go time duration string.
+##
+## With the default workflow, the spool grows by about 6 MB/hour.
+#max-age = "6h"

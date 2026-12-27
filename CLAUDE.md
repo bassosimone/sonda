@@ -45,3 +45,6 @@ Side effects (filesystem, exec, stdio, `os.Exit`) are abstracted through `intern
 ## Conventions
 
 - `len(x) <= 0` rather than `== 0` for emptiness checks.
+- `dist/generic/etc/sonda` holds the defaults for `sonda serve`. Keep its
+  workflow steps, cadences, triggers, and config keys in sync with `dist/systemd/etc/sonda`;
+  only the comments differ, because they describe a different layout.

@@ -1,0 +1,3 @@
+# `sonda serve` creates these directories at runtime.
+/run/
+/var/

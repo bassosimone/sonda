@@ -1,0 +1,39 @@
+# Default workflow: hourly lightweight DNS-over-HTTPS and HTTPS measurements.
+#
+# `sonda serve` overwrites this file at every start. To add workflows,
+# or to replace this one, write files in `var/lib/sonda/scan` inside the
+# sonda root directory. A file there with the same name as this one
+# replaces it.
+
+name: "hourly"
+
+cadence: "@hourly"
+
+steps:
+  - name: "STUN lookup"
+    run: stun
+    with:
+      optimize: size
+      port: 19302
+      server: stun.l.google.com
+
+  - name: "DNS over HTTPS via Google"
+    run: dns-over-https
+    with:
+      optimize: size
+      query_name: www.example.com
+      server: dns.google
+
+  - name: "HTTPS GET Google generate_204"
+    run: https
+    with:
+      host: www.google.com
+      optimize: size
+      url_path: /generate_204
+
+triggers:
+  # Uncomment to archive at `var/lib/sonda/archive`.
+  #- "archive"
+
+  # Comment out to stop updating the Prometheus exporter.
+  - "prom"
