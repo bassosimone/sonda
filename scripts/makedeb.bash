@@ -93,6 +93,10 @@ install -d "$stage/etc/sonda/scan"
 install -m 644 dist/systemd/etc/sonda/scan/*.yml "$stage/etc/sonda/scan/"
 install -m 644 dist/systemd/etc/sonda/config.toml "$stage/etc/sonda"
 
+# Install the Grafana dashboard.
+install -d "$stage/usr/share/sonda/grafana"
+install -m 644 dist/systemd/usr/share/sonda/grafana/sonda.json "$stage/usr/share/sonda/grafana/"
+
 # Install copyright.
 install -d "$stage/usr/share/doc/sonda"
 install -m 644 dist/debian/copyright "$stage/usr/share/doc/sonda/"

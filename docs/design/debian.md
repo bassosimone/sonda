@@ -15,7 +15,8 @@ removed as a Debian package.
 
 - The package installs the daemons in `/usr/libexec/sonda`, the
   systemd units (see [systemd](systemd.md)), the config and default
-  workflows in `/etc/sonda`, and the manual pages.
+  workflows in `/etc/sonda`, the manual pages, and a Grafana
+  dashboard in `/usr/share/sonda/grafana`.
 
 - `/usr/bin/sondactl` is a shell script that sets `SONDA_ETC_PATH` and
   `SONDA_RUN_PATH` and runs `/usr/libexec/sonda/sondactl`.

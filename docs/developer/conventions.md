@@ -12,6 +12,11 @@ This file lists the rules that a change to sonda should follow.
 - The directories that `serve.go` creates mirror
   `dist/systemd/usr/lib/tmpfiles.d/sonda.conf`.
 
+- The Grafana dashboard
+  (`dist/systemd/usr/share/sonda/grafana/sonda.json`) queries the
+  metrics by name and label: when a change renames or removes a
+  metric or a label, update the dashboard.
+
 ## Design Documents
 
 - Before changing code, read the design documents that cover it
