@@ -29,7 +29,7 @@ set -x
 # address (ASLR); sonda runs unattended as a network client, so opt
 # into hardening.
 #
-# CGO_ENABLED=0 keeps libc out (see the Debian packaging design doc).
+# CGO_ENABLED=0 keeps libc out (see docs/design/debian.md).
 export CGO_ENABLED=0
 install -d "$stage/usr/bin"
 install -m755 ./dist/systemd/usr/bin/sondactl "$stage/usr/bin/sondactl"

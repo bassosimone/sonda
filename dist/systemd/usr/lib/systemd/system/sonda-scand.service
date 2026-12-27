@@ -1,4 +1,4 @@
-# See docs/design/2026-10-04-01-config-file.md for the flags policy.
+# See docs/design/config.md for the flags policy.
 
 [Unit]
 Description=Sonda scan daemon

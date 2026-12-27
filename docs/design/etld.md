@@ -1,0 +1,134 @@
+---
+status: living
+---
+
+# ETL
+
+This file documents how the ETL role archives the spans and computes
+the metrics.
+
+## Overview
+
+- ETL serves two sockets: `ingest.sock` and `metrics.sock`.
+
+- Each ingest request names a data type, an ETL pipeline, and a
+  spanId. ETL reads the span from the spool, runs the pipeline, and
+  replies when the pipeline is done.
+
+- Each data type (`ndt`, `ptnop`) has two ETL pipelines: `archive`
+  writes the archive, and `prom` updates the metrics.
+
+- ETL only learns about spans through ingest requests, and needs no
+  network.
+
+## Archive
+
+- The archive keeps the results after the spool has removed the spans,
+  for later analysis.
+
+- Each data type has its own directory, with one file per UTC day of
+  the span creation time:
+
+```
+<archive>/<dataType>/YYYYMMDDT000000Z.jsonl
+```
+
+- The `ptnop` pipeline copies the events of each span. The `ndt`
+  pipeline copies the test result. ETL copies only the lines that
+  parse, without changing them.
+
+- Archived lines are at most 512 KiB for ptnop and 4 MiB for ndt,
+  below the 16 MiB default `maximum_object_size` of DuckDB's
+  `read_json`, so DuckDB reads the archive with its defaults.
+
+- ETL appends the lines of a span while holding a lock, so the lines
+  of each span are contiguous in the daily file.
+
+- ETL skips spans older than 24 hours (`--max-span-age`).
+
+## Maintenance
+
+At startup, and then every hour, ETL maintains each archive:
+
+- It compresses with zstd the days that no span can be appended to
+  anymore: a day is closed when it ended more than `--max-span-age`
+  ago. The compressed file is `YYYYMMDDT000000Z.jsonl.zst`.
+
+- We use zstd: in 2026-10, it compressed one day of ptnop events
+  about 19x (30 MB to 1.5 MB), against about 6x for gzip on one hour
+  of spans. DuckDB's `read_json` reads `.zst` files directly.
+
+- It removes the daily files older than `archive.<dataType>.max-days`
+  (default: 90 days; zero means never).
+
+- It removes the old days even when compression fails: a likely cause
+  is a full disk, and removing old days frees space.
+
+- Compression writes a temporary file, fsyncs it, renames it, and only
+  then removes the uncompressed file, so a power loss cannot lose a
+  whole day.
+
+## Failure Modes
+
+- A full disk, a crash, or a power loss during an append may leave a
+  truncated line, with the next line appended to it. ETL does not
+  repair this.
+
+- Readers of the archive should skip lines that do not parse.
+
+- When an ingest fails, nobody retries it: the span stays in the spool
+  until it is removed, but it is not archived.
+
+## Metrics
+
+- The `prom` pipelines update Prometheus metrics kept in memory.
+  Clients fetch them in the Prometheus text format from
+  `metrics.sock`.
+
+- ptnop metrics (`sonda_ptnop_*`): spans by failing stage and error,
+  duration histograms per stage (only for stages that succeeded), I/O
+  bytes, and average speed per connection.
+
+- The I/O bytes are those that ptnop reads and writes on the socket,
+  below TLS: they include the TLS overhead, but not the TCP/IP headers
+  or the retransmissions, so they are a lower bound on the bytes on
+  the wire.
+
+- The average speed of a connection is its bytes times 8, divided by
+  the time from `connectDone` to `closeStart`. This time includes the
+  TLS handshake, the wait for the first byte, and any idle time, so
+  the value is lower than the speed of the transfer itself.
+
+- ptnop labels name the destination (e.g., the address, the SNI, the
+  URL, the DNS query) and the reflexive addresses, so a failure can be
+  attributed to a destination and to a network. The reflexive address
+  labels are empty for spans that run before `stun` or when `stun`
+  fails, and we keep these series, since dropping them would hide the
+  workflows in which STUN failed.
+
+- ndt metrics (`sonda_ndt_*`): tests by exit code, speed, minimum RTT,
+  loss ratio, and timing of the measurements, per direction and per
+  side (client or server). Speed, minimum RTT, and loss ratio follow
+  the definitions of the M-Lab ETL.
+
+- On Linux, ETL also exports the resource usage of the sonda cgroup
+  slice (`sonda_slice_*`), read at each fetch.
+
+## Known Limitations
+
+- The ptnop metrics have no workflow label, so when two workflows
+  measure the same destination (e.g., a large download and a small
+  probe of the same URL), their observations mix in the same series.
+
+- The metrics reset when ETL restarts. Prometheus `rate()` and
+  `increase()` handle resets.
+
+- The metrics never forget a label set, so series for destinations
+  that no longer exist accumulate until ETL restarts.
+
+## See Also
+
+- [architecture](architecture.md)
+- [concepts](concepts.md)
+- [spool](spool.md)
+- [unixrpc](unixrpc.md)

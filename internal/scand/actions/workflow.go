@@ -219,6 +219,9 @@ func (r *WorkflowRunner) supportsV6() *bool {
 }
 
 // setTag sets a tag by key, overwriting any previous value.
+//
+// We use a map rather than a list, so that running `stun` twice in a
+// workflow replaces the reflexive addresses instead of appending them.
 func (r *WorkflowRunner) setTag(key, value string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

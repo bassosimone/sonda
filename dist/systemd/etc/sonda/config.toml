@@ -29,5 +29,6 @@
 ##
 ## The value is a Go time duration string.
 ##
-## With the default workflow, the spool grows by about 6 MB/hour.
+## With the default workflows, the spool grows by about 2-6 MB/hour,
+## so the default max-age keeps about 10-40 MB.
 #max-age = "6h"
