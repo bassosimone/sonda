@@ -66,6 +66,7 @@ type Environ struct {
 	SignalProcess    func(proc *os.Process, sig os.Signal) error
 	Stdin            io.Reader
 	Stderr           io.Writer
+	UserConfigDir    func() (string, error)
 	WriteFile        func(name string, data []byte, perm fs.FileMode) error
 
 	// OpenFile is like [os.OpenFile] but abstract in the returned file type, to accommodate
@@ -127,9 +128,10 @@ func NewEnvironOS() *Environ {
 		SignalProcess: func(proc *os.Process, sig os.Signal) error {
 			return proc.Signal(sig)
 		},
-		Stdin:     os.Stdin,
-		Stderr:    os.Stderr,
-		WriteFile: os.WriteFile,
+		Stdin:         os.Stdin,
+		Stderr:        os.Stderr,
+		UserConfigDir: os.UserConfigDir,
+		WriteFile:     os.WriteFile,
 		OpenFile: func(name string, flag int, perm fs.FileMode) (File, error) {
 			return os.OpenFile(name, flag, perm)
 		},
@@ -167,6 +169,7 @@ func (e *Environ) Clone() *Environ {
 		SignalProcess:    e.SignalProcess,
 		Stdin:            e.Stdin,
 		Stderr:           e.Stderr,
+		UserConfigDir:    e.UserConfigDir,
 		WriteFile:        e.WriteFile,
 		OpenFile:         e.OpenFile,
 		ReExec:           e.ReExec,

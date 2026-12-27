@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -106,9 +105,9 @@ func serveMain(ctx context.Context, args []string) error {
 	// the socket paths are relative and short (see unix(7) for the `sun_path` limit).
 	rootDir := env.Getenv("SONDA_ROOT_PATH")
 	if rootDir == "" {
-		configDir, err := os.UserConfigDir()
+		configDir, err := env.UserConfigDir()
 		if err != nil {
-			logger.Error("os.UserConfigDir", slog.Any("err", err))
+			logger.Error("env.UserConfigDir", slog.Any("err", err))
 			env.Exit(1)
 		}
 		rootDir = filepath.Join(configDir, "sonda")
