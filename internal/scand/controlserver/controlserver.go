@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package controlserver implements [controlrpc.Handler].
+package controlserver
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+
+	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/scan"
+)
+
+// workflowNameRegexp matches the workflow file names that we accept.
+//
+// It is stricter than [scan.Run], which loads any `*.yml` file, but it
+// keeps the name inside the directory (e.g., it rejects "../x.yml").
+var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$`)
+
+// Handler implements [controlrpc.Handler].
+//
+// Construct using [NewHandler].
+type Handler struct {
+	cfg *scan.Config
+	env *testable.Environ
+}
+
+// NewHandler constructs a [*Handler] using the workflow and state directories
+// in cfg. The caller must not modify cfg afterwards.
+func NewHandler(env *testable.Environ, cfg *scan.Config) *Handler {
+	return &Handler{cfg: cfg, env: env}
+}
+
+var _ controlrpc.Handler = &Handler{}
+
+// Disable implements [controlrpc.Handler].
+//
+// It creates the marker file in [scan.Config.DisabledDir]. The scan loop
+// reads the markers at each run, so a run that is in progress is not
+// affected, and the next run sees the change.
+//
+// This method is concurrency safe.
+func (h *Handler) Disable(ctx context.Context, workflow string) error {
+	if err := h.checkWorkflowExists(workflow); err != nil {
+		return err
+	}
+	return h.createMarker(workflow)
+}
+
+// Enable implements [controlrpc.Handler].
+//
+// It removes the marker file from [scan.Config.DisabledDir]. See
+// also [*Handler.Disable].
+//
+// This method is concurrency safe.
+func (h *Handler) Enable(ctx context.Context, workflow string) error {
+	if err := h.checkWorkflowExists(workflow); err != nil {
+		return err
+	}
+	return h.removeMarker(workflow)
+}
+
+// checkWorkflowExists returns nil when the workflow exists. Otherwise, it returns an
+// error that wraps [controlrpc.ErrNotFound], or an I/O error.
+//
+// We check that the workflow exists, to avoid creating markers for nonexisting workflows.
+func (h *Handler) checkWorkflowExists(workflow string) error {
+	// 1. An invalid name cannot belong to an existing workflow.
+	if !workflowNameRegexp.MatchString(workflow) {
+		return fmt.Errorf("%w: invalid workflow name: %q", controlrpc.ErrNotFound, workflow)
+	}
+
+	// 2. Search the workflow dirs.
+	found, err := h.findWorkflow(workflow)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("%w: no such workflow: %q", controlrpc.ErrNotFound, workflow)
+	}
+	return nil
+}
+
+// findWorkflow returns whether a workflow directory contains a regular
+// file named name, skipping the directories that do not exist.
+func (h *Handler) findWorkflow(name string) (bool, error) {
+	for _, dir := range h.cfg.WorkflowDirs {
+		entries, err := h.env.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		for _, dentry := range entries {
+			if !dentry.IsDir() && dentry.Name() == name {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// createMarker creates the empty marker file for name, if it does not exist.
+//
+// We do not overwrite an existing marker, because the administrator may
+// have created it, and scand cannot write files owned by root.
+func (h *Handler) createMarker(name string) error {
+	dir := h.cfg.DisabledDir()
+	if err := h.env.MkdirAll(dir, 0750); err != nil {
+		return err
+	}
+	fp, err := h.env.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0640)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fp.Close()
+}
+
+// removeMarker removes the marker file for name, if it exists.
+//
+// This works for markers owned by root too, because the directory
+// does not have the sticky bit (see `tmpfiles.d/sonda.conf`).
+func (h *Handler) removeMarker(name string) error {
+	err := h.env.Remove(filepath.Join(h.cfg.DisabledDir(), name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
