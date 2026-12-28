@@ -62,20 +62,17 @@ func (cc *ClientConn) Close() error {
 // The server sends no events: if it does, we discard them.
 func (cc *ClientConn) Gather(ctx context.Context) ([]*dto.MetricFamily, error) {
 	// 1. send the request and read the response.
-	resp, err := cc.cc.WriteRequest(ctx, unixrpc.NewClientRequest(
-		runtimex.PanicOnError1(json.Marshal(&Request{})),
-		unixrpc.EmptyRequestBody(),
-	))
-	if err != nil {
-		return nil, err
-	}
 	body, trailer := &bytes.Buffer{}, &bytes.Buffer{}
 	rw := &unixrpc.ResponseWriter{
 		Events:  io.Discard,
 		Body:    body,
 		Trailer: trailer,
 	}
-	if err := resp.Read(ctx, rw); err != nil {
+	ureq := unixrpc.NewClientRequest(
+		runtimex.PanicOnError1(json.Marshal(&Request{})),
+		unixrpc.EmptyRequestBody(),
+	)
+	if err := cc.cc.Call(ctx, ureq, rw); err != nil {
 		return nil, err
 	}
 

@@ -266,6 +266,9 @@ type connDeadlineSetter interface {
 	SetReadDeadline(time.Time) error
 }
 
+// ErrAlreadyRead indicates that [*ServerRequestReader.Read] has already been called.
+var ErrAlreadyRead = errors.New("unixrpc: already read")
+
 // ServerRequestReader allows reading the client request.
 type ServerRequestReader struct {
 	already   bool
@@ -339,7 +342,7 @@ func (srr *ServerRequestReader) Read(
 	return srw, nil
 }
 
-// ResponseWriter allows a [Handler] or a [*ClientResponse] to write the response streams.
+// ResponseWriter allows a [Handler] or [*ClientConn.Call] to write the response streams.
 type ResponseWriter struct {
 	// Events is the writer in which to write Events.
 	Events io.Writer

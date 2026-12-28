@@ -114,29 +114,23 @@ func (r *WorkflowRunner) runNDT(ctx context.Context, conn WorkflowNDTConn,
 
 	// 3. Send the request and stream the events into their entity.
 	req.SpanID = spanID
-	rr, err := conn.RoundTrip(ctx, req)
+	resp, err := conn.Call(ctx, req, events)
 	if err != nil {
-		logger.Warn("conn.RoundTrip", slog.Any("err", err))
-		return err
-	}
-	rr.Events = events
-	resp, err := rr.Read(ctx)
-	if err != nil {
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return err
 	}
 
 	// 4. Handle the errors reported by the server.
 	switch resp.ExitCode {
 	case 0, 1:
-		logger.Debug("rr.Read", slog.Int("exitCode", resp.ExitCode), slog.String("error", resp.Error))
+		logger.Debug("conn.Call", slog.Int("exitCode", resp.ExitCode), slog.String("error", resp.Error))
 	case 2:
 		err := fmt.Errorf("ndtrpc: usage error: %s", resp.Error)
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return err
 	default:
 		err := fmt.Errorf("ndtrpc: unexpected exit code %d", resp.ExitCode)
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return err
 	}
 

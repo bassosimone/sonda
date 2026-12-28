@@ -145,50 +145,20 @@ func (cc *ClientConn) Close() error {
 	return cc.cc.Close()
 }
 
-// RoundTrip sends the [*Request] and returns a [*ResponseReader].
-func (cc *ClientConn) RoundTrip(ctx context.Context, req *Request) (*ResponseReader, error) {
-	resp, err := cc.cc.WriteRequest(ctx, unixrpc.NewClientRequest(
-		runtimex.PanicOnError1(json.Marshal(req)),
-		unixrpc.EmptyRequestBody(),
-	))
-	if err != nil {
-		return nil, err
-	}
-	prr := &ResponseReader{
-		Events: io.Discard,
-		Body:   io.Discard,
-		resp:   resp,
-	}
-	return prr, nil
-}
-
-// ResponseReader allows reading the RPC response.
-//
-// Typically returned by [*ClientConn.RoundTrip].
-type ResponseReader struct {
-	// Events is [io.Discard] by default.
-	//
-	// Override before calling [*ResponseReader.Read] to record the events.
-	Events io.Writer
-
-	// Body is [io.Discard] by default.
-	//
-	// Override before calling [*ResponseReader.Read] to record the body.
-	Body io.Writer
-
-	// resp is the underlying [unixrpc] response.
-	resp *unixrpc.ClientResponse
-}
-
-// Read reads the RPC [*Response].
-func (prr *ResponseReader) Read(ctx context.Context) (*Response, error) {
+// Call sends the [*Request], writes the body and the events into
+// body and events, and returns the [*Response].
+func (cc *ClientConn) Call(ctx context.Context, req *Request, body, events io.Writer) (*Response, error) {
 	trailer := &bytes.Buffer{}
 	rw := &unixrpc.ResponseWriter{
-		Events:  prr.Events,
-		Body:    prr.Body,
+		Events:  events,
+		Body:    body,
 		Trailer: trailer,
 	}
-	if err := prr.resp.Read(ctx, rw); err != nil {
+	ureq := unixrpc.NewClientRequest(
+		runtimex.PanicOnError1(json.Marshal(req)),
+		unixrpc.EmptyRequestBody(),
+	)
+	if err := cc.cc.Call(ctx, ureq, rw); err != nil {
 		return nil, err
 	}
 	var resp Response

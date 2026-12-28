@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"time"
@@ -94,33 +95,44 @@ func (cc *ClientConn) SetWriteDeadline(d time.Time) error {
 	return cc.bconn.SetWriteDeadline(d)
 }
 
-// WriteRequest writes the request and returns a [*ClientResponse] to read the response. If the
-// context is canceled while this function is running, the connection is closed.
-func (cc *ClientConn) WriteRequest(ctx context.Context, req *ClientRequest) (*ClientResponse, error) {
-	// 1. arrange to close the conn if the context is canceled
+// ErrWriteRequest is the error that [*ClientConn.Call] wraps when it cannot write the request.
+var ErrWriteRequest = errors.New("unixrpc: writing request")
+
+// ErrReadResponse is the error that [*ClientConn.Call] wraps when it cannot read the response.
+var ErrReadResponse = errors.New("unixrpc: reading response")
+
+// Call writes the request and then reads the response until the whole transfer is done. The
+// response consists of events, body, and trailer, written inside the respective [io.Writer] in
+// [*ResponseWriter]. If the context is canceled while this function is running, the connection
+// is closed. Protocol or I/O errors cause the connection to be closed.
+//
+// The returned error wraps either [ErrWriteRequest] or [ErrReadResponse].
+func (cc *ClientConn) Call(ctx context.Context, req *ClientRequest, rw *ResponseWriter) error {
+	// 1. make sure we have valid writers
+	runtimex.Assert(rw != nil && rw.Events != nil && rw.Body != nil && rw.Trailer != nil)
+
+	// 2. arrange to close the conn if the context is canceled
 	stop := context.AfterFunc(ctx, func() {
 		cc.Close()
 	})
 	defer stop()
 
-	// 2. transfer the request header
+	// 3. transfer the request header and body
 	if err := cc.transfer(bytes.NewReader(req.Header), frameRequestHeader); err != nil {
 		cc.Close()
-		return nil, causeOrError(ctx, err)
+		return fmt.Errorf("%w: %w", ErrWriteRequest, causeOrError(ctx, err))
 	}
-
-	// 3. transfer the request body
 	if err := cc.transfer(req.Body, frameRequestBody); err != nil {
 		cc.Close()
-		return nil, causeOrError(ctx, err)
+		return fmt.Errorf("%w: %w", ErrWriteRequest, causeOrError(ctx, err))
 	}
 
-	// 4. prepare and return the response
-	resp := &ClientResponse{
-		already: false,
-		tr:      newTransferReader(cc.bconn, frameResponseEvents, frameResponseBody, frameResponseTrailer),
+	// 4. read the response
+	if err := cc.readResponse(rw); err != nil {
+		cc.Close()
+		return fmt.Errorf("%w: %w", ErrReadResponse, causeOrError(ctx, err))
 	}
-	return resp, nil
+	return nil
 }
 
 func (cc *ClientConn) transfer(r io.Reader, op uint8) error {
@@ -131,45 +143,20 @@ func (cc *ClientConn) transfer(r io.Reader, op uint8) error {
 	return wc.Close()
 }
 
-// ClientResponse is the response returned by [*ClientConn.WriteRequest].
-type ClientResponse struct {
-	already bool
-	tr      *transferReader
-}
-
-// ErrAlreadyRead indicates that [*ClientResponse.Read] or [*ServerRequestReader.Read]
-// has already been called.
-var ErrAlreadyRead = errors.New("unixrpc: already read")
-
-// Read reads the response until the whole transfer is done. The response consists of events,
-// body, and trailer, written inside the respective [io.Writer] in [*ResponseWriter]. If the context
-// is canceled while this function is executing, the connection is closed. Protocol or I/O errors
-// cause the connection to be closed. Subsequent invocations fail with [ErrAlreadyRead].
-func (cr *ClientResponse) Read(ctx context.Context, rw *ResponseWriter) error {
-	// 1. make sure we have valid writers and we did not already read
-	runtimex.Assert(rw != nil && rw.Events != nil && rw.Body != nil && rw.Trailer != nil)
-	if cr.already {
-		return ErrAlreadyRead
-	}
-	cr.already = true
-
-	// 2. arrange to close the conn if the context is canceled
-	stop := context.AfterFunc(ctx, func() {
-		cr.tr.Close()
-	})
-	defer stop()
-
+// readResponse reads the response frames into rw until the transfer is done.
+func (cc *ClientConn) readResponse(rw *ResponseWriter) error {
+	tr := newTransferReader(cc.bconn, frameResponseEvents, frameResponseBody, frameResponseTrailer)
 	for {
-		// 3. read the next frame and handle the transfer being done.
-		op, view, err := cr.tr.NextFrame()
+		// 1. read the next frame and handle the transfer being done.
+		op, view, err := tr.NextFrame()
 		if err != nil {
 			if errors.Is(err, ErrTransferDone) {
 				return nil
 			}
-			return causeOrError(ctx, err)
+			return err
 		}
 
-		// 5. select the destination writer
+		// 2. select the destination writer
 		var dest io.Writer
 		switch op {
 		case frameResponseEvents:
@@ -181,10 +168,9 @@ func (cr *ClientResponse) Read(ctx context.Context, rw *ResponseWriter) error {
 			dest = rw.Trailer
 		}
 
-		// 6. copy into the destination writer
+		// 3. copy into the destination writer
 		if _, err := dest.Write(view); err != nil {
-			cr.tr.Close()
-			return causeOrError(ctx, err)
+			return err
 		}
 	}
 }

@@ -251,12 +251,12 @@ type WorkflowMeasured interface {
 // WorkflowNDTConn abstracts over a [*ndtrpc.ClientConn].
 type WorkflowNDTConn interface {
 	Close() error
-	RoundTrip(ctx context.Context, req *ndtrpc.Request) (*ndtrpc.ResponseReader, error)
+	Call(ctx context.Context, req *ndtrpc.Request, events io.Writer) (*ndtrpc.Response, error)
 }
 
 // WorkflowPtnopConn abstracts over a [*ptnoprpc.ClientConn].
 type WorkflowPtnopConn interface {
-	RoundTrip(ctx context.Context, req *ptnoprpc.Request) (*ptnoprpc.ResponseReader, error)
+	Call(ctx context.Context, req *ptnoprpc.Request, body, events io.Writer) (*ptnoprpc.Response, error)
 }
 
 // runPtnopResult is the result returned by [*WorkflowRunner.runPtnop].
@@ -304,30 +304,23 @@ func (r *WorkflowRunner) runPtnop(ctx context.Context, conn WorkflowPtnopConn,
 
 	// 3. Send the request and stream the response into the entities.
 	req.SpanID = spanID
-	rr, err := conn.RoundTrip(ctx, req)
+	resp, err := conn.Call(ctx, req, body, events)
 	if err != nil {
-		logger.Warn("conn.RoundTrip", slog.Any("err", err))
-		return nil, err
-	}
-	rr.Events = events
-	rr.Body = body
-	resp, err := rr.Read(ctx)
-	if err != nil {
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return nil, err
 	}
 
 	// 4. Handle the errors reported by the server.
 	switch resp.ExitCode {
 	case 0, 1:
-		logger.Debug("rr.Read", slog.Int("exitCode", resp.ExitCode), slog.String("error", resp.Error))
+		logger.Debug("conn.Call", slog.Int("exitCode", resp.ExitCode), slog.String("error", resp.Error))
 	case 2:
 		err := fmt.Errorf("ptnoprpc: usage error: %s", resp.Error)
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return nil, err
 	default:
 		err := fmt.Errorf("ptnoprpc: unexpected exit code %d", resp.ExitCode)
-		logger.Warn("rr.Read", slog.Any("err", err))
+		logger.Warn("conn.Call", slog.Any("err", err))
 		return nil, err
 	}
 

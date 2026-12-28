@@ -309,16 +309,9 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 	// 7. Send the request and stream the response.
 	//
 	// The events go to the stdout while the measurement runs.
-	rr, err := conn.RoundTrip(ctx, opts)
+	result, err := conn.Call(ctx, opts, body, env.Stdout)
 	if err != nil {
-		logger.Error("conn.RoundTrip", slog.Any("err", err))
-		env.Exit(4)
-	}
-	rr.Events = env.Stdout
-	rr.Body = body
-	result, err := rr.Read(ctx)
-	if err != nil {
-		logger.Error("rr.Read", slog.Any("err", err))
+		logger.Error("conn.Call", slog.Any("err", err))
 		env.Exit(4)
 	}
 

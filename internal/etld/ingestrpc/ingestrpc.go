@@ -59,24 +59,21 @@ func (cc *ClientConn) Close() error {
 	return cc.cc.Close()
 }
 
-// RoundTrip sends the [*Request] and reads the [*Response].
+// Call sends the [*Request] and returns the [*Response].
 //
 // The server sends no events and no body: if it does, we discard them.
-func (cc *ClientConn) RoundTrip(ctx context.Context, req *Request) (*Response, error) {
-	resp, err := cc.cc.WriteRequest(ctx, unixrpc.NewClientRequest(
-		runtimex.PanicOnError1(json.Marshal(req)),
-		unixrpc.EmptyRequestBody(),
-	))
-	if err != nil {
-		return nil, err
-	}
+func (cc *ClientConn) Call(ctx context.Context, req *Request) (*Response, error) {
 	trailer := &bytes.Buffer{}
 	rw := &unixrpc.ResponseWriter{
 		Events:  io.Discard,
 		Body:    io.Discard,
 		Trailer: trailer,
 	}
-	if err := resp.Read(ctx, rw); err != nil {
+	ureq := unixrpc.NewClientRequest(
+		runtimex.PanicOnError1(json.Marshal(req)),
+		unixrpc.EmptyRequestBody(),
+	)
+	if err := cc.cc.Call(ctx, ureq, rw); err != nil {
 		return nil, err
 	}
 	var aresp Response

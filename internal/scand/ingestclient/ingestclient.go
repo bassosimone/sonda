@@ -75,14 +75,14 @@ func Ingest(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 	var errv []error
 	for _, span := range created {
 		for _, pipeline := range pipelines {
-			resp, err := conn.RoundTrip(ctx, &ingestrpc.Request{
+			resp, err := conn.Call(ctx, &ingestrpc.Request{
 				DataType: span.DataType,
 				Pipeline: pipeline,
 				SpanID:   span.SpanID,
 			})
 			if err != nil {
 				// The connection is closed: give up.
-				errv = append(errv, fmt.Errorf("ingestrpc.RoundTrip: %w", err))
+				errv = append(errv, fmt.Errorf("ingestrpc.Call: %w", err))
 				return errors.Join(errv...)
 			}
 			if resp.Error != "" {

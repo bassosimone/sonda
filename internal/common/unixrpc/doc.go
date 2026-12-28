@@ -23,5 +23,5 @@
 //
 // On the server side, implement [Handler] and instantiate a [*Server] with [ListenUnix].
 //
-// On the client side, dial a [*ClientConn] using [DialUnix].
+// On the client side, dial a [*ClientConn] using [DialUnix] and use [*ClientConn.Call].
 package unixrpc
