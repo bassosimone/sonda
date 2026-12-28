@@ -79,7 +79,7 @@ type Server struct {
 	listener net.Listener
 }
 
-// NewServer takes ownesthip of listener and constructs a new [*Server].
+// NewServer takes ownership of listener and constructs a new [*Server].
 //
 // Do not use the listener again after invoking this function.
 func NewServer(listener net.Listener) *Server {
