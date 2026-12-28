@@ -35,6 +35,8 @@ import (
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnopserver"
 	"github.com/bassosimone/sonda/internal/scand"
+	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/controlserver"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -61,6 +63,7 @@ var (
 	etldRunDir     = filepath.Join("run", "sonda", "etld")
 	measuredRunDir = filepath.Join("run", "sonda", "measured")
 	runDir         = filepath.Join("run", "sonda")
+	scandRunDir    = filepath.Join("run", "sonda", "scand")
 	spoolDir       = filepath.Join("var", "spool", "sonda")
 	stateDir       = filepath.Join("var", "lib", "sonda", "scan")
 	userWorkflows  = filepath.Join("etc", "sonda", "workflows")
@@ -161,6 +164,7 @@ func serveMain(ctx context.Context, args []string) error {
 		{runDir, 0700},
 		{etldRunDir, 0700},
 		{measuredRunDir, 0700},
+		{scandRunDir, 0700},
 		{filepath.Join(archiveDir, "ndt"), 0750},
 		{filepath.Join(archiveDir, "ptnop"), 0750},
 		{stateDir, 0750},
@@ -179,7 +183,7 @@ func serveMain(ctx context.Context, args []string) error {
 	// 8. Refuse to start when sockets exist, because another `sonda serve`
 	// may be running. Go removes the sockets when the listener closes, so
 	// they only remain after a crash.
-	for _, dir := range []string{etldRunDir, measuredRunDir} {
+	for _, dir := range []string{etldRunDir, measuredRunDir, scandRunDir} {
 		entries, err := env.ReadDir(dir)
 		if err != nil {
 			logger.Error("env.ReadDir", slog.Any("err", err))
@@ -248,6 +252,12 @@ func serveMain(ctx context.Context, args []string) error {
 	ndtServer := listenUnix(ctx, env, logger, filepath.Join(measuredRunDir, ndtrpc.SocketName), "ndt")
 	ndtServer.MaxConns = measured.NdtMaxConns
 	ptnopServer := listenUnix(ctx, env, logger, filepath.Join(measuredRunDir, ptnoprpc.SocketName), "ptnop")
+	controlListener, err := env.ListenConfig.Listen(ctx, "unix", filepath.Join(scandRunDir, controlrpc.SocketName))
+	if err != nil {
+		logger.Error("env.ListenConfig.Listen", slog.Any("err", err))
+		env.Exit(1)
+	}
+	defer controlListener.Close()
 
 	// 13. Prepare for managing a pool of goroutines. When a server fails,
 	// cancel the context, so that all the goroutines stop.
@@ -301,7 +311,8 @@ func serveMain(ctx context.Context, args []string) error {
 		})
 	}
 
-	// 16. Run the archive maintenance, the scan, and the spool gc loops.
+	// 16. Run the archive maintenance, the scan, and the spool gc loops,
+	// and the control server, which shares the scan config with the scan loop.
 	wg.Go(func() {
 		etld.MaintainLoop(ctx, ndtArchive, ptnopArchive)
 	})
@@ -314,6 +325,18 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
 	wg.Go(func() {
 		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
+	})
+
+	wg.Go(func() {
+		mux := http.NewServeMux()
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg)).Register(mux)
+		srvr := localhttp.NewServer(controlListener)
+		srvr.Logger = logger.With(slog.String("service", "control"))
+		if err := srvr.Serve(ctx, mux); err != nil {
+			// note: log message already printed
+			failed.Store(true)
+			cancel()
+		}
 	})
 
 	wg.Go(func() {

@@ -51,8 +51,8 @@ lists for each role:
 ## Sockets
 
 - Each daemon gets a runtime directory from systemd
-  (`/run/sonda/etld`, `/run/sonda/measured`), with mode `0750`, and
-  creates its sockets there.
+  (`/run/sonda/etld`, `/run/sonda/measured`, `/run/sonda/scand`), with
+  mode `0750`, and creates its sockets there.
 
 - systemd removes the runtime directory when the unit stops, so a
   restart never finds stale sockets.

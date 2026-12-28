@@ -18,6 +18,8 @@ import (
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand"
+	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/controlserver"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -38,6 +40,7 @@ func mainMain(ctx context.Context, args []string) error {
 	var (
 		cfg           = scan.NewConfig()
 		httpAddress   = presets.Metrics.HTTP.Address
+		runtimeDir    = config.ScandRuntimeDir
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
 	)
 
@@ -60,6 +63,8 @@ func mainMain(ctx context.Context, args []string) error {
 			"over HTTP at that address. Fetch the metrics from `sonda-etld` at each scrape.",
 		"Every hour, remove from `--spool-dir` the spans older than "+
 			"`--spool-gc-max-age`, including incomplete ones.",
+		"Serve control requests (e.g., disabling a workflow) over HTTP on a Unix "+
+			"socket in `--runtime-dir` (i.e., `$runtimeDir/control.sock`).",
 	)
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -75,6 +80,10 @@ func mainMain(ctx context.Context, args []string) error {
 	fset.StringVar(&httpAddress, 0, "metrics-http-address",
 		"Export Prometheus metrics at the given TCP `ADDR`.",
 		"An empty value disables serving the metrics.",
+		"Default: `@DEFAULT_VALUE@`.")
+
+	fset.StringVar(&runtimeDir, 0, "runtime-dir",
+		"Runtime `DIR` in which to create the control unix socket.",
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.StringVar(&cfg.SpoolDir, 0, "spool-dir",
@@ -117,6 +126,15 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
+	// Create the control listening socket.
+	controlListener, err := env.ListenConfig.Listen(ctx, "unix",
+		filepath.Join(runtimeDir, controlrpc.SocketName))
+	if err != nil {
+		logger.Error("env.ListenConfig.Listen", slog.Any("err", err))
+		env.Exit(1)
+	}
+	defer controlListener.Close()
+
 	// Prepare for managing a pool of goroutines. When a server fails,
 	// cancel the context, so that all the goroutines stop.
 	ctx, cancel := context.WithCancel(ctx)
@@ -148,6 +166,19 @@ func mainMain(ctx context.Context, args []string) error {
 			}
 		})
 	}
+
+	// Serve the control requests in the background.
+	wg.Go(func() {
+		mux := http.NewServeMux()
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg)).Register(mux)
+		srvr := localhttp.NewServer(controlListener)
+		srvr.Logger = logger.With(slog.String("service", "control"))
+		if err := srvr.Serve(ctx, mux); err != nil {
+			// note: log message already printed
+			failed.Store(true)
+			cancel()
+		}
+	})
 
 	// Run the scan service in the background.
 	wg.Go(func() {
