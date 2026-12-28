@@ -2,7 +2,7 @@
 
 //go:build !linux
 
-package unixrpc
+package peercred
 
 import (
 	"errors"

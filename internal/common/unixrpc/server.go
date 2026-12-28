@@ -10,10 +10,10 @@ import (
 	"net"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/peercred"
 	"github.com/bassosimone/sonda/internal/common/testable"
 )
 
@@ -157,7 +157,7 @@ func (sx *Server) Serve(ctx context.Context, handler Handler) error {
 		activeConns.Add(1)
 		wg.Go(func() {
 			defer activeConns.Add(-1)
-			clog := newConnLogger(sx.Logger, conn)
+			clog := peercred.NewLogger(sx.Logger, conn)
 			clog.Info("accepted connection")
 			t0 := time.Now()
 			nreq, err := sx.serveConn(ctx, handler, conn, clog)
@@ -176,24 +176,6 @@ func (sx *Server) Serve(ctx context.Context, handler Handler) error {
 			)
 		})
 	}
-}
-
-// newConnLogger returns a child of logger with the peer credentials of conn.
-//
-// Credentials we cannot obtain are logged as -1 (see [unknownPeerCreds]).
-func newConnLogger(logger *slog.Logger, conn net.Conn) *slog.Logger {
-	creds := unknownPeerCreds
-	if sconn, ok := conn.(syscall.Conn); ok {
-		var err error
-		if creds, err = peerCred(sconn); err != nil {
-			logger.Debug("peerCred", slog.Any("err", err))
-		}
-	}
-	return logger.With(
-		slog.Int64("peerGID", creds.GID),
-		slog.Int64("peerPID", creds.PID),
-		slog.Int64("peerUID", creds.UID),
-	)
 }
 
 // Handler handles requests.

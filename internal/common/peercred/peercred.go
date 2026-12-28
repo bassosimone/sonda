@@ -1,6 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package unixrpc
+// Package peercred logs the credentials of the peer of a Unix domain socket.
+package peercred
+
+import (
+	"log/slog"
+	"net"
+	"syscall"
+)
+
+// NewLogger returns a child of logger with the peer credentials of conn.
+//
+// Credentials we cannot obtain are logged as -1.
+func NewLogger(logger *slog.Logger, conn net.Conn) *slog.Logger {
+	creds := unknownPeerCreds
+	if sconn, ok := conn.(syscall.Conn); ok {
+		var err error
+		if creds, err = peerCred(sconn); err != nil {
+			logger.Debug("peerCred", slog.Any("err", err))
+		}
+	}
+	return logger.With(
+		slog.Int64("peerGID", creds.GID),
+		slog.Int64("peerPID", creds.PID),
+		slog.Int64("peerUID", creds.UID),
+	)
+}
 
 // peerCreds contains the credentials of the process connected to the socket.
 //
