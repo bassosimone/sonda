@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Package controlrpc contains the control RPCs of `sonda-scand`.
+package controlrpc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/localhttp"
+)
+
+// SocketName is the control socket name inside the `sonda-scand` runtime
+// directory (e.g., `/run/sonda/scand/control.sock`).
+const SocketName = "control.sock"
+
+const (
+	maxRequestBodySize = 1 << 20
+	pathDisable        = "/api/disable"
+	pathEnable         = "/api/enable"
+)
+
+type enableDisableRequest struct {
+	Workflow string `json:"workflow"`
+}
+
+type simpleResponse struct {
+	Error string `json:"error"`
+}
+
+// ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
+var ErrNotFound = errors.New("controlrpc: not found")
+
+// Handler handles the control RPCs.
+//
+// All returned errors cause a 500 status except [ErrNotFound].
+type Handler interface {
+	// Disable disables a workflow.
+	Disable(ctx context.Context, workflow string) error
+
+	// Enable enables a workflow.
+	Enable(ctx context.Context, workflow string) error
+}
+
+// HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
+//
+// Use [NewHTTPHandler] to construct.
+type HTTPHandler struct {
+	h Handler
+}
+
+// NewHTTPHandler creates and returns a new [*HTTPHandler].
+func NewHTTPHandler(handler Handler) *HTTPHandler {
+	return &HTTPHandler{handler}
+}
+
+// Register registers the [*HTTPHandler] routes with the given [*http.ServeMux].
+func (h *HTTPHandler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("POST "+pathEnable, h.enable)
+	mux.HandleFunc("POST "+pathDisable, h.disable)
+}
+
+func (h *HTTPHandler) enable(rw http.ResponseWriter, httpReq *http.Request) {
+	var req enableDisableRequest
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
+		h.simpleResponse("enable", err.Error(), logger, rw, http.StatusBadRequest)
+		return
+	}
+	logger = logger.With(slog.String("workflow", req.Workflow))
+	err := h.h.Enable(ctx, req.Workflow)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	h.simpleResponse("enable", errorMessage, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) disable(rw http.ResponseWriter, httpReq *http.Request) {
+	var req enableDisableRequest
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
+		h.simpleResponse("disable", err.Error(), logger, rw, http.StatusBadRequest)
+		return
+	}
+	logger = logger.With(slog.String("workflow", req.Workflow))
+	err := h.h.Disable(ctx, req.Workflow)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	h.simpleResponse("disable", errorMessage, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {
+	body := http.MaxBytesReader(rw, req.Body, maxRequestBodySize)
+	return json.NewDecoder(body).Decode(vp)
+}
+
+func (h *HTTPHandler) contextAndSlogLogger(req *http.Request) (context.Context, *slog.Logger) {
+	ctx := req.Context()
+	logger := localhttp.ConnLogger(ctx)
+	return ctx, logger
+}
+
+func (h *HTTPHandler) errorMessageAndStatusCode(err error) (string, int) {
+	var (
+		errorMessage = ""
+		statusCode   = http.StatusOK
+	)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		errorMessage = err.Error()
+		statusCode = http.StatusNotFound
+	case err != nil:
+		errorMessage = err.Error()
+		statusCode = http.StatusInternalServerError
+	default:
+		// nothing
+	}
+	return errorMessage, statusCode
+}
+
+func (h *HTTPHandler) simpleResponse(
+	apiName, errorMessage string,
+	logger *slog.Logger,
+	rw http.ResponseWriter,
+	statusCode int,
+) {
+	rw.Header().Set("Content-Type", "application/json")
+	logger = logger.With(slog.Int("statusCode", statusCode))
+	rw.WriteHeader(statusCode)
+	h.logCallResult(logger, apiName, errorMessage)
+	rw.Write(runtimex.PanicOnError1(json.Marshal(simpleResponse{Error: errorMessage})))
+}
+
+func (h *HTTPHandler) logCallResult(logger *slog.Logger, apiName, errorMessage string) {
+	switch errorMessage {
+	case "":
+		logger.Info(apiName, slog.String("err", errorMessage))
+	default:
+		logger.Warn(apiName, slog.String("err", errorMessage))
+	}
+}
