@@ -65,6 +65,15 @@ func (c *Config) DisabledDir() string {
 	return filepath.Join(c.StateDir, "disabled")
 }
 
+// TriggeredDir returns the directory containing the triggered workflow markers. A
+// workflow is triggered when this directory contains a file with the same name.
+//
+// A triggered workflow runs at the next run even when it is not due or when it
+// is disabled. The run removes the marker and recomputes the next run time.
+func (c *Config) TriggeredDir() string {
+	return filepath.Join(c.StateDir, "triggered")
+}
+
 // Result contains the [Run] result.
 type Result struct {
 	// Errors contains the nonfatal errors, in the order in which they
@@ -77,19 +86,22 @@ type Result struct {
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
-// workflow directories, sorted by name, skips the disabled ones (see
-// [Config]), runs the due workflows in order, and asks `sonda-etld` to
-// ingest the results of each workflow.
+// workflow directories, sorted by name, skips the disabled ones that are
+// not triggered (see [Config]), runs the due or triggered workflows in
+// order, and asks `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow directory that does not exist
 // and each workflow file that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot read a workflow directory or the `disabled`
-// directory that exists, when it cannot load any workflow file (including
-// when there is none), when it cannot connect to `sonda-measured`, or when
-// it cannot persist the scheduler state. Otherwise, returns a [*Result]
-// and no error.
+// state, when it cannot read a workflow directory or the `disabled` or
+// `triggered` directory that exists, when it cannot load any workflow file
+// (including when there is none), when it cannot connect to `sonda-measured`,
+// when it cannot persist the scheduler state, or when it cannot remove a
+// trigger marker. Otherwise, returns a [*Result] and no error.
+//
+// [Result.NextRun] includes the triggered disabled workflows. Thus, the
+// caller may run again when nothing is due, which is harmless.
 func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *Config) (*Result, error) {
 	result := &Result{}
 
@@ -119,7 +131,8 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	//
 	// We first map each file name to its path, so that, when a file name
 	// appears in more than one directory, the last directory wins. Then,
-	// we remove the disabled files. Then, we load the files sorted by name.
+	// we remove the disabled files that are not triggered. Then, we load
+	// the files sorted by name.
 	paths := map[string]string{}
 	for _, dir := range cfg.WorkflowDirs {
 		entries, err := env.ReadDir(dir)
@@ -146,21 +159,24 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 			paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
 		}
 	}
-	disabledDir := cfg.DisabledDir()
-	disabled, err := env.ReadDir(disabledDir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		logger.Error(
-			"reading disabled workflows dir",
-			slog.Any("err", err),
-			slog.String("path", disabledDir),
-		)
+	disabled, err := readMarkers(env, logger, cfg.DisabledDir())
+	if err != nil {
 		return nil, err
 	}
-	for _, dentry := range disabled {
-		if _, found := paths[dentry.Name()]; found {
-			logger.Info("skipping disabled workflow", slog.String("name", dentry.Name()))
-			delete(paths, dentry.Name())
+	triggered, err := readMarkers(env, logger, cfg.TriggeredDir())
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(disabled)) {
+		if _, found := paths[name]; !found {
+			continue
 		}
+		if triggered[name] {
+			logger.Info("running triggered disabled workflow", slog.String("name", name))
+			continue
+		}
+		logger.Info("skipping disabled workflow", slog.String("name", name))
+		delete(paths, name)
 	}
 	var specs []*scheduler.WorkflowSpec
 	for _, name := range slices.Sorted(maps.Keys(paths)) {
@@ -209,11 +225,22 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 
 	// 5. Loop over all workflows syncing the scheduler as we proceed.
 	for _, spec := range specs {
-		if !state.ShouldRun(spec) {
+		if !state.ShouldRun(spec) && !triggered[spec.Name] {
 			continue
 		}
 		if err := state.WillStart(env, spec); err != nil {
 			logger.Error("state.WillStart", slog.Any("err", err))
+			return nil, err
+		}
+
+		// We remove the trigger marker after WillStart, so that a crash
+		// in between causes at most one more run, and before running,
+		// so that a trigger received during the run causes another run.
+		//
+		// We remove it even when we did not see it in step 2: a trigger
+		// received since then is satisfied by the run that starts now.
+		if err := removeTriggerMarker(env, cfg, spec.Name); err != nil {
+			logger.Error("removing trigger marker", slog.Any("err", err))
 			return nil, err
 		}
 
@@ -249,4 +276,35 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		}
 	}
 	return result, nil
+}
+
+// readMarkers returns the names of the files in the given markers
+// directory. It returns an empty map when the directory does not exist.
+func readMarkers(env *testable.Environ, logger *slog.Logger, dir string) (map[string]bool, error) {
+	entries, err := env.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		logger.Error(
+			"reading markers dir",
+			slog.Any("err", err),
+			slog.String("path", dir),
+		)
+		return nil, err
+	}
+	names := map[string]bool{}
+	for _, dentry := range entries {
+		names[dentry.Name()] = true
+	}
+	return names, nil
+}
+
+// removeTriggerMarker removes the trigger marker for name, if it exists.
+//
+// This works for markers owned by root too, because the directory
+// does not have the sticky bit (see `tmpfiles.d/sonda.conf`).
+func removeTriggerMarker(env *testable.Environ, cfg *Config, name string) error {
+	err := env.Remove(filepath.Join(cfg.TriggeredDir(), name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }

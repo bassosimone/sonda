@@ -169,6 +169,7 @@ func serveMain(ctx context.Context, args []string) error {
 		{filepath.Join(archiveDir, "ptnop"), 0750},
 		{stateDir, 0750},
 		{filepath.Join(stateDir, "disabled"), 0750},
+		{filepath.Join(stateDir, "triggered"), 0750},
 		{userWorkflows, 0750},
 		{filepath.Join(spoolDir, "ndt"), 0750},
 		{filepath.Join(spoolDir, "ptnop"), 0750},
