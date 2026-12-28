@@ -59,6 +59,12 @@ func NewConfig() *Config {
 	}
 }
 
+// DisabledDir returns the directory containing the disabled workflow markers. A
+// workflow is disabled when this directory contains a file with the same name.
+func (c *Config) DisabledDir() string {
+	return filepath.Join(c.StateDir, "disabled")
+}
+
 // Result contains the [Run] result.
 type Result struct {
 	// Errors contains the nonfatal errors, in the order in which they
@@ -140,7 +146,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 			paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
 		}
 	}
-	disabledDir := filepath.Join(cfg.StateDir, "disabled")
+	disabledDir := cfg.DisabledDir()
 	disabled, err := env.ReadDir(disabledDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		logger.Error(
