@@ -30,6 +30,7 @@ const retryDelay = time.Minute
 func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger,
 	cfg *scan.Config, wakeup <-chan struct{}) {
 	for {
+		logger.Debug("running")
 		wait := retryDelay
 		if result, err := scan.Run(ctx, env, logger, cfg); err == nil {
 			wait = max(0, time.Until(result.NextRun))
