@@ -312,7 +312,8 @@ func serveMain(ctx context.Context, args []string) error {
 	}
 
 	// 16. Run the archive maintenance, the scan, and the spool gc loops,
-	// and the control server, which shares the scan config with the scan loop.
+	// and the control server, which shares the scan config with the scan loop
+	// and wakes it up after each change.
 	wg.Go(func() {
 		etld.MaintainLoop(ctx, ndtArchive, ptnopArchive)
 	})
@@ -323,13 +324,14 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.SpoolDir = spoolDir
 	cfg.StateDir = stateDir
 	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
+	wakeup := scand.NewWakeup()
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup)
 	})
 
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, wakeup)).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))
 		if err := srvr.Serve(ctx, mux); err != nil {

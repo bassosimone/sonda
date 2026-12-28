@@ -167,10 +167,13 @@ func mainMain(ctx context.Context, args []string) error {
 		})
 	}
 
+	// The control server wakes up the scan loop after each change.
+	wakeup := scand.NewWakeup()
+
 	// Serve the control requests in the background.
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, wakeup)).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))
 		if err := srvr.Serve(ctx, mux); err != nil {
@@ -182,7 +185,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Run the scan service in the background.
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup)
 	})
 
 	// Run the gc service in the background.

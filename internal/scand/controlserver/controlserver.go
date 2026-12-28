@@ -27,14 +27,15 @@ var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$
 //
 // Construct using [NewHandler].
 type Handler struct {
-	cfg *scan.Config
-	env *testable.Environ
+	cfg    *scan.Config
+	env    *testable.Environ
+	wakeup chan<- struct{}
 }
 
 // NewHandler constructs a [*Handler] using the workflow and state directories
 // in cfg. The caller must not modify cfg afterwards.
-func NewHandler(env *testable.Environ, cfg *scan.Config) *Handler {
-	return &Handler{cfg: cfg, env: env}
+func NewHandler(env *testable.Environ, cfg *scan.Config, wakeup chan<- struct{}) *Handler {
+	return &Handler{cfg: cfg, env: env, wakeup: wakeup}
 }
 
 var _ controlrpc.Handler = &Handler{}
@@ -43,27 +44,46 @@ var _ controlrpc.Handler = &Handler{}
 //
 // It creates the marker file in [scan.Config.DisabledDir]. The scan loop
 // reads the markers at each run, so a run that is in progress is not
-// affected, and the next run sees the change.
+// affected. Then, it wakes up the scan loop, so that the next run sees
+// the change and recomputes the next run time without this workflow.
 //
 // This method is concurrency safe.
 func (h *Handler) Disable(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	return h.createMarker(workflow)
+	if err := h.createMarker(workflow); err != nil {
+		return err
+	}
+	h.wakeupScanLoop()
+	return nil
 }
 
 // Enable implements [controlrpc.Handler].
 //
-// It removes the marker file from [scan.Config.DisabledDir]. See
-// also [*Handler.Disable].
+// It removes the marker file from [scan.Config.DisabledDir]. Then, it
+// wakes up the scan loop, so that the workflow runs at once if it is
+// due. See also [*Handler.Disable].
 //
 // This method is concurrency safe.
 func (h *Handler) Enable(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	return h.removeMarker(workflow)
+	if err := h.removeMarker(workflow); err != nil {
+		return err
+	}
+	h.wakeupScanLoop()
+	return nil
+}
+
+func (h *Handler) wakeupScanLoop() {
+	select {
+	case h.wakeup <- struct{}{}:
+	default:
+		// nonblocking: this is a level trigger notification
+		// to eventually unblock scand.ScanLoop
+	}
 }
 
 // checkWorkflowExists returns nil when the workflow exists. Otherwise, it returns an

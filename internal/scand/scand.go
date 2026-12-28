@@ -22,7 +22,13 @@ const retryDelay = time.Minute
 
 // ScanLoop runs [scan.Run] and then waits until the earliest next run,
 // or for [retryDelay] if [scan.Run] fails, until ctx is done.
-func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *scan.Config) {
+//
+// A receive from wakeup ends the wait early. This is safe, because
+// [scan.Run] runs only the due workflows, and it lets the loop see the
+// changes to the workflows (e.g., enabling one) without waiting for
+// the next run. Senders must not block (see [NewWakeup]).
+func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger,
+	cfg *scan.Config, wakeup <-chan struct{}) {
 	for {
 		wait := retryDelay
 		if result, err := scan.Run(ctx, env, logger, cfg); err == nil {
@@ -36,8 +42,23 @@ func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger, c
 			timer.Stop()
 			return
 		case <-timer.C:
+		case <-wakeup:
+			timer.Stop()
+			logger.Debug("woken up")
 		}
 	}
+}
+
+// NewWakeup returns a channel for waking up [ScanLoop].
+//
+// The channel has capacity 1, so that wakeups sent while the loop is
+// busy merge into one pending wakeup. Thus, the loop runs again after
+// the current run, and sees the changes made during it.
+//
+// Senders must not block: when the send would block, a wakeup is
+// already pending, and it covers the sender's change too.
+func NewWakeup() chan struct{} {
+	return make(chan struct{}, 1)
 }
 
 // gcFirstDelay is the delay before the first spool garbage collection.
