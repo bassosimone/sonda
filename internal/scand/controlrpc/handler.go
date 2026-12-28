@@ -22,9 +22,10 @@ const (
 	maxRequestBodySize = 1 << 20
 	pathDisable        = "/api/disable"
 	pathEnable         = "/api/enable"
+	pathTrigger        = "/api/trigger"
 )
 
-type enableDisableRequest struct {
+type workflowRequest struct {
 	Workflow string `json:"workflow"`
 }
 
@@ -44,6 +45,9 @@ type Handler interface {
 
 	// Enable enables a workflow.
 	Enable(ctx context.Context, workflow string) error
+
+	// Trigger asks to run a workflow as soon as possible.
+	Trigger(ctx context.Context, workflow string) error
 }
 
 // HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
@@ -62,10 +66,11 @@ func NewHTTPHandler(handler Handler) *HTTPHandler {
 func (h *HTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathEnable, h.enable)
 	mux.HandleFunc("POST "+pathDisable, h.disable)
+	mux.HandleFunc("POST "+pathTrigger, h.trigger)
 }
 
 func (h *HTTPHandler) enable(rw http.ResponseWriter, httpReq *http.Request) {
-	var req enableDisableRequest
+	var req workflowRequest
 	ctx, logger := h.contextAndSlogLogger(httpReq)
 	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
 		h.simpleResponse("enable", err.Error(), logger, rw, http.StatusBadRequest)
@@ -78,7 +83,7 @@ func (h *HTTPHandler) enable(rw http.ResponseWriter, httpReq *http.Request) {
 }
 
 func (h *HTTPHandler) disable(rw http.ResponseWriter, httpReq *http.Request) {
-	var req enableDisableRequest
+	var req workflowRequest
 	ctx, logger := h.contextAndSlogLogger(httpReq)
 	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
 		h.simpleResponse("disable", err.Error(), logger, rw, http.StatusBadRequest)
@@ -88,6 +93,19 @@ func (h *HTTPHandler) disable(rw http.ResponseWriter, httpReq *http.Request) {
 	err := h.h.Disable(ctx, req.Workflow)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
 	h.simpleResponse("disable", errorMessage, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
+	var req workflowRequest
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
+		h.simpleResponse("trigger", err.Error(), logger, rw, http.StatusBadRequest)
+		return
+	}
+	logger = logger.With(slog.String("workflow", req.Workflow))
+	err := h.h.Trigger(ctx, req.Workflow)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	h.simpleResponse("trigger", errorMessage, logger, rw, statusCode)
 }
 
 func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {

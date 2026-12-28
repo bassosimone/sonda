@@ -52,7 +52,7 @@ func (h *Handler) Disable(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	if err := h.createMarker(workflow); err != nil {
+	if err := h.createMarker(h.cfg.DisabledDir(), workflow); err != nil {
 		return err
 	}
 	h.wakeupScanLoop()
@@ -71,6 +71,25 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 		return err
 	}
 	if err := h.removeMarker(workflow); err != nil {
+		return err
+	}
+	h.wakeupScanLoop()
+	return nil
+}
+
+// Trigger implements [controlrpc.Handler].
+//
+// It creates the marker file in [scan.Config.TriggeredDir]. Then, it
+// wakes up the scan loop, which runs the workflow even when it is not
+// due or when it is disabled. If a run is in progress, the workflow runs
+// after it. This method does not wait for the workflow to run.
+//
+// This method is concurrency safe.
+func (h *Handler) Trigger(ctx context.Context, workflow string) error {
+	if err := h.checkWorkflowExists(workflow); err != nil {
+		return err
+	}
+	if err := h.createMarker(h.cfg.TriggeredDir(), workflow); err != nil {
 		return err
 	}
 	h.wakeupScanLoop()
@@ -127,12 +146,12 @@ func (h *Handler) findWorkflow(name string) (bool, error) {
 	return false, nil
 }
 
-// createMarker creates the empty marker file for name, if it does not exist.
+// createMarker creates the empty marker file for name inside dir, if it
+// does not exist.
 //
 // We do not overwrite an existing marker, because the administrator may
 // have created it, and scand cannot write files owned by root.
-func (h *Handler) createMarker(name string) error {
-	dir := h.cfg.DisabledDir()
+func (h *Handler) createMarker(dir, name string) error {
 	if err := h.env.MkdirAll(dir, 0750); err != nil {
 		return err
 	}
