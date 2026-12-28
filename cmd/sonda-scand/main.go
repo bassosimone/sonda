@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/command"
 	"github.com/bassosimone/sonda/internal/common/config"
+	"github.com/bassosimone/sonda/internal/common/localhttp"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
 	"github.com/bassosimone/sonda/internal/scand"
@@ -138,29 +138,14 @@ func mainMain(ctx context.Context, args []string) error {
 		gatherer := promhandler.NewGatherer(ctx, env, logger,
 			filepath.Join(cfg.EtldRuntimeDir, metricsrpc.SocketName))
 		mux.Handle("/metrics", promhandler.New(gatherer))
-		srvr := &http.Server{
-			Handler:             scand.ValidateHost(mux),
-			ReadTimeout:         30 * time.Second,
-			ReadHeaderTimeout:   30 * time.Second,
-			WriteTimeout:        30 * time.Second,
-			IdleTimeout:         30 * time.Second,
-			MaxHeaderBytes:      1 << 20,
-			MaxHeaderValueCount: 1 << 10,
-		}
-
-		stop := context.AfterFunc(ctx, func() {
-			srvr.Close()
-		})
-		defer stop()
-
+		srvr := localhttp.NewServer(listener)
+		srvr.Logger = logger
 		wg.Go(func() {
-			err := srvr.Serve(listener)
-			if errors.Is(err, http.ErrServerClosed) {
-				return
+			if err := srvr.Serve(ctx, scand.ValidateHost(mux)); err != nil {
+				// note: log message already printed
+				failed.Store(true)
+				cancel()
 			}
-			logger.Error("srvr.Serve", slog.Any("err", err))
-			failed.Store(true)
-			cancel()
 		})
 	}
 
