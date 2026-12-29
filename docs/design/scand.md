@@ -22,6 +22,9 @@ spans, and exports the metrics over HTTP.
 - Scan also removes old spans from the spool (see [spool](spool.md)),
   and may serve the metrics over HTTP.
 
+- Scan serves control requests and a journal of the runs (see
+  [control](control.md)).
+
 ## Workflows
 
 - Scan reads the `*.yml` files of two directories: the defaults in
@@ -34,9 +37,13 @@ spans, and exports the metrics over HTTP.
   `/var/lib/sonda/scan/disabled`. Workflows are enabled by default, so
   a fresh install measures without any configuration.
 
+- A workflow runs at the next scan, also when it is disabled or not
+  due, when a file with the same name exists in
+  `/var/lib/sonda/scan/triggered`. Scan removes it when the run starts.
+
 - The markers are in the state directory, separate from the workflow
-  files, so that a future version of scan will be able to change what
-  is enabled (e.g., through an RPC).
+  files, so that the control requests can change them (see
+  [control](control.md)).
 
 - The format follows GitHub Actions: each step names an action (`run`)
   and its parameters (`with`). The steps are explicit, so the file
@@ -114,5 +121,6 @@ spans, and exports the metrics over HTTP.
 
 - [architecture](architecture.md)
 - [concepts](concepts.md)
+- [control](control.md)
 - [spool](spool.md)
 - [unixrpc](unixrpc.md)

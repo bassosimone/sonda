@@ -26,6 +26,9 @@ Shared mechanisms:
 
 - [config](config.md): the config file
 
+- [control](control.md): the control socket of scan, which changes the
+  workflows and serves the journal
+
 - [events](events.md): the events that measure emits
 
 - [spool](spool.md): how the spool stores and removes spans

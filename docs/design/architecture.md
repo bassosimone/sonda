@@ -46,12 +46,13 @@ roles communicate, and what each role needs.
 
 ## Sockets
 
-| Socket                | Server     | Clients | Protocol  | Purpose                  |
-|-----------------------|------------|---------|-----------|--------------------------|
-| `measured/ndt.sock`   | measure    | scan    | `unixrpc` | run an ndt7 test         |
-| `measured/ptnop.sock` | measure    | scan    | `unixrpc` | run a ptnop pipeline     |
-| `etld/ingest.sock`    | ETL        | scan    | `unixrpc` | ingest a span            |
-| `etld/metrics.sock`   | ETL        | scan    | `unixrpc` | fetch Prometheus metrics |
+| Socket                | Server     | Clients    | Protocol  | Purpose                        |
+|-----------------------|------------|------------|-----------|--------------------------------|
+| `measured/ndt.sock`   | measure    | scan       | `unixrpc` | run an ndt7 test               |
+| `measured/ptnop.sock` | measure    | scan       | `unixrpc` | run a ptnop pipeline           |
+| `etld/ingest.sock`    | ETL        | scan       | `unixrpc` | ingest a span                  |
+| `etld/metrics.sock`   | ETL        | scan       | `unixrpc` | fetch Prometheus metrics       |
+| `scand/control.sock`  | scan       | `sondactl` | HTTP      | change workflows, read journal |
 
 - Paths are relative to the runtime directory (`/run/sonda` on Linux).
 
