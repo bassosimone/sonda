@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package controlrpc
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+
+	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/testable"
+)
+
+// maxResponseBodySize is the maximum response body size that [*Client] reads.
+const maxResponseBodySize = 1 << 20
+
+// Client calls the control RPCs of `sonda-scand`.
+//
+// Use [NewClient] to construct.
+type Client struct {
+	hc *http.Client
+}
+
+// NewClient creates and returns a new [*Client] that connects to the
+// control socket at socketPath (e.g., `/run/sonda/scand/control.sock`).
+func NewClient(env *testable.Environ, socketPath string) *Client {
+	// We do not clone [http.DefaultTransport] because it reads the proxy
+	// from the environment, which makes no sense for a Unix socket.
+	txp := &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return env.Dialer.DialContext(ctx, "unix", socketPath)
+		},
+	}
+	return &Client{&http.Client{Transport: txp}}
+}
+
+// Disable disables a workflow.
+func (c *Client) Disable(ctx context.Context, workflow string) error {
+	return c.call(ctx, pathDisable, workflow)
+}
+
+// Enable enables a workflow.
+func (c *Client) Enable(ctx context.Context, workflow string) error {
+	return c.call(ctx, pathEnable, workflow)
+}
+
+// Trigger asks to run a workflow as soon as possible.
+func (c *Client) Trigger(ctx context.Context, workflow string) error {
+	return c.call(ctx, pathTrigger, workflow)
+}
+
+func (c *Client) call(ctx context.Context, path, workflow string) error {
+	// 1. Send the request. The host is ignored: we always dial the socket.
+	body := runtimex.PanicOnError1(json.Marshal(workflowRequest{Workflow: workflow}))
+	req := runtimex.PanicOnError1(http.NewRequestWithContext(
+		ctx, http.MethodPost, "http://localhost"+path, bytes.NewReader(body)))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	// 2. Read the response. The error message of the server is the most
+	// specific error. Otherwise, the status is more specific than a decoding
+	// error (e.g., the mux answers 404 with a plain text body).
+	var sresp simpleResponse
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&sresp)
+	switch {
+	case sresp.Error != "":
+		return errors.New(sresp.Error)
+	case resp.StatusCode != http.StatusOK:
+		return fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
+	default:
+		return err
+	}
+}
