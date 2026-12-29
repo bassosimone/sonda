@@ -59,10 +59,11 @@ lists for each role:
 
 - The units set `UMask=0007`, so the sockets are group writable, and
   members of the `_sonda` group can use `sondactl`. This lets them
-  start measurements and read the results. The package adds no user
-  to the group, so membership is a choice of the administrator, and
-  the group is a gate that `curl` and `dig` do not have: what a member
-  can do is no more dangerous than what those tools already allow.
+  start measurements, disable workflows, and read the results. The
+  package adds no user to the group, so membership is a choice of the
+  administrator, and the group is a gate that `curl` and `dig` do not
+  have: what a member can do is no more dangerous than what those
+  tools already allow.
 
 ## Directories
 

@@ -57,9 +57,23 @@ gives up.
   instead (see [workflows](workflows.md), without `sudo`). A file there
   with the same name as a default replaces it.
 
-- To disable a workflow, create a file with the same name in
+- To disable a workflow, use `sondactl disable` (see Controlling), or
+  create a file with the same name in
   `$HOME/.sonda/var/lib/sonda/scan/disabled`.
 
 - The metrics over HTTP are off by default. If you enable them, use
   a loopback address (e.g., `127.0.0.1:9774`): unlike on Linux, no
   sandbox limits sonda to localhost.
+
+## Controlling
+
+- Build `sondactl`, and point it to the sockets of `serve` with
+  `SONDA_RUN_PATH`:
+
+  ```sh
+  go build ./cmd/sondactl
+  export SONDA_RUN_PATH="$HOME/.sonda/run/sonda"
+  ./sondactl journal -f
+  ```
+
+- See `sondactl(1)` and [workflows](workflows.md) for the commands.
