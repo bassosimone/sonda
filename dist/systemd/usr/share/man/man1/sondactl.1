@@ -25,6 +25,39 @@ and print the result.
 Send a ptnop measurement request to
 .BR sonda\-measured (8)
 and print the result.
+.TP
+.BI "disable " workflow
+Ask
+.BR sonda\-scand (8)
+to disable
+.IR workflow .
+A disabled workflow does not run on schedule, but it still runs when
+triggered.
+It stays disabled when
+.BR sonda\-scand (8)
+restarts.
+.TP
+.BI "enable " workflow
+Ask
+.BR sonda\-scand (8)
+to enable
+.IR workflow .
+Workflows are enabled by default.
+.TP
+.BI "trigger " workflow
+Ask
+.BR sonda\-scand (8)
+to run
+.I workflow
+as soon as possible, even when it is disabled.
+The command does not wait for the run to start or to finish.
+.PP
+The
+.I workflow
+is the workflow file name (e.g.,
+.IR ndt.yml ),
+see
+.BR sonda\-workflow (5).
 .PP
 For the options of each command, run:
 .PP
@@ -53,6 +86,18 @@ Socket used by
 Only root and members of the
 .B _sonda
 group can connect to it.
+.TP
+.I @runstatedir@/sonda/scand/control.sock
+Socket used by
+.BR disable ,
+.BR enable ,
+and
+.BR trigger .
+Only root and members of the
+.B _sonda
+group can connect to it.
 .SH SEE ALSO
+.BR sonda\-workflow (5),
 .BR sonda\-etld (8),
-.BR sonda\-measured (8)
+.BR sonda\-measured (8),
+.BR sonda\-scand (8)

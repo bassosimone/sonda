@@ -32,6 +32,9 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Register the subcommands.
 	disp.AddCommand("debug", vclip.CommandFunc(debugMain), debugShortDescr)
+	disp.AddCommand("disable", vclip.CommandFunc(disableMain), disableShortDescr)
+	disp.AddCommand("enable", vclip.CommandFunc(enableMain), enableShortDescr)
+	disp.AddCommand("trigger", vclip.CommandFunc(triggerMain), triggerShortDescr)
 
 	// Dispatch to the selected subcommand.
 	return disp.Main(ctx, args)
