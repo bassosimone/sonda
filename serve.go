@@ -96,7 +96,9 @@ func serveMain(ctx context.Context, args []string) error {
 			"and create `etc/sonda/config.toml` when it does not exist. "+
 			"To add workflows, or to replace a default one, write files "+
 			"in `etc/sonda/workflows`. To disable a workflow, create a file "+
-			"with the same name in `var/lib/sonda/scan/disabled`.",
+			"with the same name in `var/lib/sonda/scan/disabled`. To run a "+
+			"workflow at the next scan, also when disabled, create a file "+
+			"with the same name in `var/lib/sonda/scan/triggered`.",
 		"Any fatal error stops all the daemons.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")

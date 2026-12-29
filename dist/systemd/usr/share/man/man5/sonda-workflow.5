@@ -24,6 +24,15 @@ The daemon reads the files again at each scan, so a change takes
 effect at the next scan.
 To apply a change at once, restart the daemon.
 .PP
+A workflow runs at the next scan, also when it is disabled or not due,
+when a file with the same name exists in
+.IR @statedir@/sonda/scan/triggered/ ;
+the daemon removes the file when the run starts.
+Use
+.BR sondactl (1)
+to create and remove these markers: it also wakes up the daemon, so
+that the change takes effect at once.
+.PP
 The scheduler state uses the file name to identify a workflow.
 A workflow without a scheduler state, such as a new file, runs at the next scan.
 A file that cannot be loaded is skipped with a warning.
@@ -242,6 +251,9 @@ replace them.
 .TP
 .I @statedir@/sonda/scan/disabled/
 Files named like the workflows to disable.
+.TP
+.I @statedir@/sonda/scan/triggered/
+Files named like the workflows to run at the next scan.
 .SH BUGS
 Unknown keys inside
 .B with
@@ -260,6 +272,7 @@ The
 parameter does not accept a plain number: use a duration string such as
 .BR """10s""" .
 .SH SEE ALSO
+.BR sondactl (1),
 .BR sonda (7),
 .BR sonda\-etld (8),
 .BR sonda\-scand (8)

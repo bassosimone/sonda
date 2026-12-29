@@ -34,20 +34,36 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 ## Disabling a Workflow
 
-- To disable a workflow, create a file with the same name:
+- To disable a workflow, and to enable it again:
 
   ```sh
-  sudo touch /var/lib/sonda/scan/disabled/ndt.yml
+  sondactl disable ndt.yml
+  sondactl enable ndt.yml
   ```
 
-- To enable it again, remove the file:
+- `sondactl` needs `sudo` unless you are in the `_sonda` group (see
+  [debian](debian.md#joining-the-_sonda-group)).
+
+- `sondactl disable` creates a marker with the same name in
+  `/var/lib/sonda/scan/disabled`, so it also disables your copy in
+  `/etc/sonda/workflows`, if any.
+
+## Running a Workflow Now
+
+- To run a workflow at once, also when it is disabled:
 
   ```sh
-  sudo rm /var/lib/sonda/scan/disabled/ndt.yml
+  sondactl trigger ndt.yml
   ```
 
-- The marker applies to the file name, so it also disables your copy
-  in `/etc/sonda/workflows`, if any.
+- If another workflow is running, the workflow runs after it.
+
+- To print the events of the newest run, and then of the next runs
+  (Ctrl-C to stop):
+
+  ```sh
+  sondactl journal -f -w ndt.yml
+  ```
 
 ## When Changes Take Effect
 
@@ -56,7 +72,9 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   within about 12 minutes, since the default `dns` workflow is
   `@frequent`).
 
-- To apply a change at once, restart scan:
+- The `sondactl` commands take effect at once.
+
+- To apply a change to the files at once, restart scan:
 
   ```sh
   sudo systemctl restart sonda-scand
@@ -72,5 +90,5 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 ## Known Limitations
 
-- Changing or disabling a workflow requires `sudo`, also for the
-  members of the `_sonda` group.
+- Changing a workflow file requires `sudo`, also for the members of
+  the `_sonda` group.
