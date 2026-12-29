@@ -14,6 +14,7 @@ import (
 
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 )
 
@@ -29,13 +30,16 @@ var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$
 type Handler struct {
 	cfg    *scan.Config
 	env    *testable.Environ
+	jobs   *jobcontrol.Jobs
 	wakeup chan<- struct{}
 }
 
 // NewHandler constructs a [*Handler] using the workflow and state directories
-// in cfg. The caller must not modify cfg afterwards.
-func NewHandler(env *testable.Environ, cfg *scan.Config, wakeup chan<- struct{}) *Handler {
-	return &Handler{cfg: cfg, env: env, wakeup: wakeup}
+// in cfg, and adding the triggered jobs to jobs. The caller must not modify
+// cfg afterwards.
+func NewHandler(env *testable.Environ, cfg *scan.Config,
+	jobs *jobcontrol.Jobs, wakeup chan<- struct{}) *Handler {
+	return &Handler{cfg: cfg, env: env, jobs: jobs, wakeup: wakeup}
 }
 
 var _ controlrpc.Handler = &Handler{}
@@ -79,7 +83,7 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 
 // Trigger implements [controlrpc.Handler].
 //
-// It creates the marker file in [scan.Config.TriggeredDir]. Then, it
+// It adds a pending job for the workflow, unless one exists. Then, it
 // wakes up the scan loop, which runs the workflow even when it is not
 // due or when it is disabled. If a run is in progress, the workflow runs
 // after it. This method does not wait for the workflow to run.
@@ -89,9 +93,7 @@ func (h *Handler) Trigger(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	if err := h.createMarker(h.cfg.TriggeredDir(), workflow); err != nil {
-		return err
-	}
+	h.jobs.Add(workflow)
 	h.wakeupScanLoop()
 	return nil
 }

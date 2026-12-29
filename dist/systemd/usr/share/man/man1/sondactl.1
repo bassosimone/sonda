@@ -74,6 +74,9 @@ to run
 .I workflow
 as soon as possible, even when it is disabled.
 The command does not wait for the run to start or to finish.
+A restart of
+.BR sonda\-scand (8)
+before the run starts drops the request.
 To print the events of the run, use
 .BR "journal \-f \-w" ,
 which prints the newest run first, and then the next runs.

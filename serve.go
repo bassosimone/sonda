@@ -37,6 +37,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/controlserver"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
@@ -96,9 +97,7 @@ func serveMain(ctx context.Context, args []string) error {
 			"and create `etc/sonda/config.toml` when it does not exist. "+
 			"To add workflows, or to replace a default one, write files "+
 			"in `etc/sonda/workflows`. To disable a workflow, create a file "+
-			"with the same name in `var/lib/sonda/scan/disabled`. To run a "+
-			"workflow at the next scan, also when disabled, create a file "+
-			"with the same name in `var/lib/sonda/scan/triggered`.",
+			"with the same name in `var/lib/sonda/scan/disabled`.",
 		"Any fatal error stops all the daemons.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -177,7 +176,6 @@ func serveMain(ctx context.Context, args []string) error {
 		{filepath.Join(archiveDir, "ptnop"), 0750},
 		{stateDir, 0750},
 		{filepath.Join(stateDir, "disabled"), 0750},
-		{filepath.Join(stateDir, "triggered"), 0750},
 		{userWorkflows, 0750},
 		{filepath.Join(spoolDir, "ndt"), 0750},
 		{filepath.Join(spoolDir, "ptnop"), 0750},
@@ -333,14 +331,15 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.SpoolDir = spoolDir
 	cfg.StateDir = stateDir
 	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
+	jobs := jobcontrol.NewJobs()
 	wakeup := scand.NewWakeup()
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup, jx)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, jobs, wakeup, jx)
 	})
 
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

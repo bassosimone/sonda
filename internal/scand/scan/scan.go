@@ -23,6 +23,7 @@ import (
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
 	"github.com/bassosimone/sonda/internal/scand/spool"
 )
@@ -66,15 +67,6 @@ func (c *Config) DisabledDir() string {
 	return filepath.Join(c.StateDir, "disabled")
 }
 
-// TriggeredDir returns the directory containing the triggered workflow markers. A
-// workflow is triggered when this directory contains a file with the same name.
-//
-// A triggered workflow runs at the next run even when it is not due or when it
-// is disabled. The run removes the marker and recomputes the next run time.
-func (c *Config) TriggeredDir() string {
-	return filepath.Join(c.StateDir, "triggered")
-}
-
 // Result contains the [Run] result.
 type Result struct {
 	// Errors contains the nonfatal errors, in the order in which they
@@ -93,26 +85,28 @@ type Journal interface {
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
 // workflow directories, sorted by name, skips the disabled ones that are
-// not triggered (see [Config]), runs the due or triggered workflows in
+// without a pending job (see [Config]), runs the due workflows and those
+// with a pending job in
 // order, and asks `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow directory that does not exist
 // and each workflow file that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot read a workflow directory or the `disabled` or
-// `triggered` directory that exists, when it cannot load any workflow file
-// (including when there is none), when it cannot connect to `sonda-measured`,
-// when it cannot persist the scheduler state, or when it cannot remove a
-// trigger marker. Otherwise, returns a [*Result] and no error.
+// state, when it cannot read a workflow directory or the `disabled`
+// directory that exists, when it cannot load any workflow file (including
+// when there is none), when it cannot connect to `sonda-measured`, or when
+// it cannot persist the scheduler state. Otherwise, returns a [*Result]
+// and no error.
 //
-// [Result.NextRun] includes the triggered disabled workflows. Thus, the
+// [Result.NextRun] includes the disabled workflows with a pending job. Thus, the
 // caller may run again when nothing is due, which is harmless.
 func Run(
 	ctx context.Context,
 	env *testable.Environ,
 	logger *slog.Logger,
 	cfg *Config,
+	jobs *jobcontrol.Jobs,
 	journal Journal,
 ) (*Result, error) {
 	result := &Result{}
@@ -143,7 +137,7 @@ func Run(
 	//
 	// We first map each file name to its path, so that, when a file name
 	// appears in more than one directory, the last directory wins. Then,
-	// we remove the disabled files that are not triggered. Then, we load
+	// we remove the disabled files without a pending job. Then, we load
 	// the files sorted by name.
 	paths := map[string]string{}
 	for _, dir := range cfg.WorkflowDirs {
@@ -175,10 +169,7 @@ func Run(
 	if err != nil {
 		return nil, err
 	}
-	triggered, err := readMarkers(env, logger, cfg.TriggeredDir())
-	if err != nil {
-		return nil, err
-	}
+	triggered := jobs.Pending()
 	for _, name := range slices.Sorted(maps.Keys(disabled)) {
 		if _, found := paths[name]; !found {
 			continue
@@ -240,16 +231,12 @@ func Run(
 			return nil, err
 		}
 
-		// We remove the trigger marker after WillStart, so that a crash
-		// in between causes at most one more run, and before running,
-		// so that a trigger received during the run causes another run.
+		// We remove the pending job before running, so that a trigger
+		// received during the run causes another run.
 		//
 		// We remove it even when we did not see it in step 2: a trigger
 		// received since then is satisfied by the run that starts now.
-		if err := removeTriggerMarker(env, cfg, spec.Name); err != nil {
-			logger.Error("removing trigger marker", slog.Any("err", err))
-			return nil, err
-		}
+		jobs.Remove(spec.Name)
 
 		// A single runner per loop to collect the spans per workflow
 		// such that we ingest them as soon as the workflow is done.
@@ -311,16 +298,4 @@ func readMarkers(env *testable.Environ, logger *slog.Logger, dir string) (map[st
 		names[dentry.Name()] = true
 	}
 	return names, nil
-}
-
-// removeTriggerMarker removes the trigger marker for name, if it exists.
-//
-// This works for markers owned by root too, because the directory
-// does not have the sticky bit (see `tmpfiles.d/sonda.conf`).
-func removeTriggerMarker(env *testable.Environ, cfg *Config, name string) error {
-	err := env.Remove(filepath.Join(cfg.TriggeredDir(), name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
 }

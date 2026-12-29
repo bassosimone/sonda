@@ -23,8 +23,9 @@ change the workflows, and the journal.
   for a bad body, 404 for an unknown or invalid workflow name, and 500
   for any other error.
 
-- Each request creates or removes a marker (see [scand](scand.md)),
-  then wakes up the scan loop, so the change takes effect at once.
+- Disable and enable create or remove a marker (see [scand](scand.md)).
+  Trigger adds a pending job for the workflow, unless one exists. Then,
+  each request wakes up the scan loop, so the change takes effect at once.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 

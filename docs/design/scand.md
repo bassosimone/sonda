@@ -38,8 +38,8 @@ spans, and exports the metrics over HTTP.
   a fresh install measures without any configuration.
 
 - A workflow runs at the next scan, also when it is disabled or not
-  due, when a file with the same name exists in
-  `/var/lib/sonda/scan/triggered`. Scan removes it when the run starts.
+  due, when it has a pending job (see [control](control.md)). Scan removes
+  the job when the run starts.
 
 - The markers are in the state directory, separate from the workflow
   files, so that the control requests can change them (see
