@@ -201,33 +201,35 @@ func Run(
 		return nil, errors.New("scan: no workflow spec loaded")
 	}
 
-	// 3. Connect to the ptnop server, using a single connection for all the steps.
-	//
-	// We connect after loading the workflows, so that we still report the
-	// workflow errors when the server is not running.
-	ptnopSocket := filepath.Join(cfg.MeasuredRuntimeDir, ptnoprpc.SocketName)
-	uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
-	if err != nil {
-		logger.Error("connecting to the ptnop server", slog.Any("err", err))
-		return nil, err
-	}
-	ptnopConn := ptnoprpc.NewClientConn(uconn)
-	defer ptnopConn.Close()
-
-	// 4. Open the spool, which the runners of all the workflows share.
+	// 3. Open the spool, which the runners of all the workflows share.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
 	if err != nil {
 		logger.Error("spool.NewRootDir", slog.Any("err", err))
 		return nil, err
 	}
 
-	// 5. Loop over all workflows syncing the scheduler as we proceed.
+	// 4. Loop over all workflows syncing the scheduler as we proceed.
 	for _, spec := range specs {
 		if !state.ShouldRun(spec) && !triggered[spec.Name] {
 			continue
 		}
+
+		// Connect to the ptnop server, using one connection for all the
+		// steps of this workflow.
+		//
+		// We connect before WillStart, which moves NextRun forward, so that
+		// the workflow remains due when the server is not running.
+		ptnopSocket := filepath.Join(cfg.MeasuredRuntimeDir, ptnoprpc.SocketName)
+		uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
+		if err != nil {
+			logger.Error("connecting to the ptnop server", slog.Any("err", err))
+			return nil, err
+		}
+		ptnopConn := ptnoprpc.NewClientConn(uconn)
+
 		if err := state.WillStart(env, spec); err != nil {
 			logger.Error("state.WillStart", slog.Any("err", err))
+			ptnopConn.Close()
 			return nil, err
 		}
 
@@ -253,6 +255,7 @@ func Run(
 
 		// Defer acting upon the errors until we have synced the state.
 		runSpecErr := runner.RunSpec(ctx, measured, logger, spec.Data)
+		ptnopConn.Close()
 		tee.Close()
 		ingestErr := ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
 		if err := state.DidRun(env, spec); err != nil {
@@ -271,7 +274,7 @@ func Run(
 		}
 	}
 
-	// 6. Compute the earliest next run time.
+	// 5. Compute the earliest next run time.
 	result.NextRun = state.GetOrCreateWorkflowState(specs[0]).NextRun
 	for _, spec := range specs[1:] {
 		if next := state.GetOrCreateWorkflowState(spec).NextRun; next.Before(result.NextRun) {
