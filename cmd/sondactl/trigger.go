@@ -96,7 +96,12 @@ func triggerMain(ctx context.Context, args []string) error {
 	// 5. Follow the triggered run. When ctx is done (e.g., Ctrl-C), the user
 	// asked to stop, so this is a success.
 	if err == nil && follow {
-		fw := journalfmt.NewWriter(env.Stdout, isTerminal(env.Stdout))
+		// We follow https://no-color.org: a nonempty NO_COLOR disables color.
+		tty := isTerminal(env.Stdout)
+		fw := journalfmt.NewWriter(env.Stdout, &journalfmt.WriterOptions{
+			Color:   tty && env.Getenv("NO_COLOR") == "",
+			Replace: tty,
+		})
 		var w io.Writer = fw
 		if jsonOutput {
 			w = env.Stdout

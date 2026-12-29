@@ -16,46 +16,47 @@ import (
 // We assume `optimize: size`, where only the Done events exist (see the
 // [ptnoprpc.Request] Optimize field). Thus, the prologue states the deadline,
 // and each Done event ends an operation.
-func formatPtnop(out *bytes.Buffer, ev *event) bool {
+func (fw *Writer) formatPtnop(out *bytes.Buffer, ev *event) bool {
 	switch ev.Msg {
 	case "sondaPtnopRunContext":
-		formatPtnopPrologue(out, ev)
+		fw.formatPtnopPrologue(out, ev)
 
 	case "connectDone":
-		fmt.Fprintf(out, "  connect %s %s: %s (%s)\n",
-			ev.Protocol, ev.RemoteAddr, formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  connect %s %s: %s %s\n",
+			ev.Protocol, ev.RemoteAddr, fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "tlsHandshakeDone":
-		fmt.Fprintf(out, "  tls handshake: %s%s (%s)\n",
-			formatResult(ev.Err), formatALPN(ev), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  tls handshake: %s%s %s\n",
+			fw.formatResult(ev.Err), fw.formatALPN(ev), fw.formatElapsed(ev))
 
 	case "dnsExchangeDone":
-		fmt.Fprintf(out, "  dns exchange: %s (%s)\n", formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  dns exchange: %s %s\n", fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "httpRoundTripDone":
-		result := formatResult(ev.Err)
-		if ev.Err == nil {
-			result = fmt.Sprintf("%d", ev.HTTPResponseStatusCode)
-		}
-		fmt.Fprintf(out, "  http round trip: %s (%s)\n", result, formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  http round trip: %s %s\n", fw.formatHTTPResult(ev), fw.formatElapsed(ev))
 
 	case "httpBodyStreamDone":
-		fmt.Fprintf(out, "  http body: %s (%s)\n", formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  http body: %s %s\n", fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "sondaDnsRecordsA":
-		fmt.Fprintf(out, "  A %s\n", strings.Join(ev.DNSRecordsList, " "))
+		fmt.Fprintf(out, "  A %s\n", fw.style(styleCyan, strings.Join(ev.DNSRecordsList, " ")))
 
 	case "sondaDnsRecordsAAAA":
-		fmt.Fprintf(out, "  AAAA %s\n", strings.Join(ev.DNSRecordsList, " "))
+		fmt.Fprintf(out, "  AAAA %s\n", fw.style(styleCyan, strings.Join(ev.DNSRecordsList, " ")))
 
 	case "sondaDnsRecordsCNAME":
-		fmt.Fprintf(out, "  CNAME %s\n", strings.Join(ev.DNSRecordsList, " "))
+		fmt.Fprintf(out, "  CNAME %s\n", fw.style(styleCyan, strings.Join(ev.DNSRecordsList, " ")))
 
 	case "stunBindingResult":
-		fmt.Fprintf(out, "  stun reflexive address %s:%d\n", ev.StunReflexiveAddr, ev.StunReflexivePort)
+		fmt.Fprintf(out, "  stun reflexive address %s\n",
+			fw.style(styleCyan, fmt.Sprintf("%s:%d", ev.StunReflexiveAddr, ev.StunReflexivePort)))
 
 	case "sondaFailure":
-		fmt.Fprintf(out, "  FAIL %s: %s\n", ev.Operation, formatResult(ev.Err))
+		text := "FAIL " + ev.Operation + ": "
+		if ev.Err != nil {
+			text += *ev.Err
+		}
+		fmt.Fprintf(out, "  %s\n", fw.style(styleRed, text))
 
 	default:
 		return false
@@ -64,7 +65,7 @@ func formatPtnop(out *bytes.Buffer, ev *event) bool {
 }
 
 // formatPtnopPrologue formats the pipeline, the target, and the timeout.
-func formatPtnopPrologue(out *bytes.Buffer, ev *event) {
+func (fw *Writer) formatPtnopPrologue(out *bytes.Buffer, ev *event) {
 	var req ptnoprpc.Request
 	if err := json.Unmarshal(ev.Request, &req); err != nil {
 		return
@@ -78,17 +79,33 @@ func formatPtnopPrologue(out *bytes.Buffer, ev *event) {
 		fields = append(fields, req.DNSQueryType, req.DNSQueryName)
 	}
 
+	header := fw.style(styleBold, strings.Join(fields, " "))
+
 	// An older sonda-measured does not log the deadline.
 	if !ev.Deadline.IsZero() && !ev.T.IsZero() {
-		fields = append(fields, "(timeout "+formatDuration(ev.Deadline.Sub(ev.T))+")")
+		header += " " + fw.style(styleDim, "(timeout "+formatDuration(ev.Deadline.Sub(ev.T))+")")
 	}
-	fmt.Fprintf(out, "%s\n", strings.Join(fields, " "))
+	fmt.Fprintf(out, "%s\n", header)
 }
 
 // formatALPN returns the negotiated protocol, if any, preceded by a comma.
-func formatALPN(ev *event) string {
+func (fw *Writer) formatALPN(ev *event) string {
 	if ev.TLSNegotiatedProtocol == "" {
 		return ""
 	}
-	return ", " + ev.TLSNegotiatedProtocol
+	return ", " + fw.style(styleCyan, ev.TLSNegotiatedProtocol)
+}
+
+// formatHTTPResult returns the error in red, or the status code: green
+// below 400, otherwise yellow, because such status codes are data that
+// may be worth a look, not failures of the measurement.
+func (fw *Writer) formatHTTPResult(ev *event) string {
+	if ev.Err != nil && *ev.Err != "" {
+		return fw.formatResult(ev.Err)
+	}
+	code := styleGreen
+	if ev.HTTPResponseStatusCode >= 400 {
+		code = styleYellow
+	}
+	return fw.style(code, fmt.Sprintf("%d", ev.HTTPResponseStatusCode))
 }

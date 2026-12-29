@@ -16,35 +16,37 @@ func (fw *Writer) formatNDT(out *bytes.Buffer, ev *event) bool {
 	key := ev.SpanID + "/" + ev.Subtest
 	switch ev.Msg {
 	case "sondaNdtRunContext":
-		fmt.Fprintf(out, "ndt\n")
+		fmt.Fprintf(out, "%s\n", fw.style(styleBold, "ndt"))
 
 	case "locateDone":
 		if ev.Err != nil {
-			fmt.Fprintf(out, "  locate: %s\n", *ev.Err)
+			fmt.Fprintf(out, "  locate: %s\n", fw.formatResult(ev.Err))
 			return true
 		}
-		fmt.Fprintf(out, "  locate: %d servers (%s)\n", ev.NumServers, formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  locate: %s %s\n",
+			fw.style(styleCyan, fmt.Sprintf("%d servers", ev.NumServers)), fw.formatElapsed(ev))
 
 	case "tcpDialDone":
-		fmt.Fprintf(out, "  %s: connect %s: %s (%s)\n",
-			ev.Subtest, ev.RemoteAddr, formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  %s: connect %s: %s %s\n",
+			ev.Subtest, ev.RemoteAddr, fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "tlsHandshakeDone":
 		if ev.Subtest == "" {
 			return false // a ptnop event
 		}
-		fmt.Fprintf(out, "  %s: tls handshake with %s: %s (%s)\n",
-			ev.Subtest, ev.TLSServerName, formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  %s: tls handshake with %s: %s %s\n",
+			ev.Subtest, ev.TLSServerName, fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "wsUpgradeDone":
-		fmt.Fprintf(out, "  %s: websocket upgrade: %s (%s)\n",
-			ev.Subtest, formatResult(ev.Err), formatDuration(ev.T.Sub(ev.T0)))
+		fmt.Fprintf(out, "  %s: websocket upgrade: %s %s\n",
+			ev.Subtest, fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
 	case "measurementStart":
 		fw.ndt[key] = ev
 
 	case "gotConnectionInfo":
-		fmt.Fprintf(out, "  %s: server %s, uuid %s\n", ev.Subtest, ev.Server, ev.UUID)
+		fmt.Fprintf(out, "  %s: server %s, uuid %s\n",
+			ev.Subtest, fw.style(styleCyan, ev.Server), fw.style(styleCyan, ev.UUID))
 
 	case "gotIOSample":
 		fw.formatNDTSample(out, ev, fw.ndt[key])
@@ -52,10 +54,10 @@ func (fw *Writer) formatNDT(out *bytes.Buffer, ev *event) bool {
 	case "subtestDone":
 		delete(fw.ndt, key)
 		if ev.Err != nil {
-			fmt.Fprintf(out, "  %s: %s\n", ev.Subtest, *ev.Err)
+			fmt.Fprintf(out, "  %s: %s\n", ev.Subtest, fw.formatResult(ev.Err))
 			return true
 		}
-		fmt.Fprintf(out, "  %s: done\n", ev.Subtest)
+		fmt.Fprintf(out, "  %s: %s\n", ev.Subtest, fw.style(styleGreen, "done"))
 
 	default:
 		return false
@@ -88,5 +90,7 @@ func (fw *Writer) formatNDTSample(out *bytes.Buffer, ev *event, start *event) {
 	if total := start.Deadline.Sub(start.T0); total > 0 {
 		progress = min(100*ev.Elapsed.Seconds()/total.Seconds(), 100)
 	}
-	fmt.Fprintf(out, "  %s: %3.0f%% %s\n", ev.Subtest, progress, unitscale.SI(speed, "bit/s"))
+	fmt.Fprintf(out, "  %s: %s %s\n", ev.Subtest,
+		fw.style(styleDim, fmt.Sprintf("%3.0f%%", progress)),
+		fw.style(styleCyan, unitscale.SI(speed, "bit/s")))
 }

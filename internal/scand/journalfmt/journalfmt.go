@@ -11,6 +11,12 @@
 // sample without its newline, and then we write either the newline or
 // "\r\033[K" (carriage return, then erase to the end of the line) before
 // the next line. This only makes sense when writing to a terminal.
+//
+// When color is enabled, we use SGR escape sequences, with one style per
+// role: bold for headers, green for success, red for failures, yellow
+// for warnings, cyan for the data we learn, and dim for details (e.g.,
+// durations). We only use the basic colors, so that the terminal theme
+// chooses the actual colors.
 package journalfmt
 
 import (
@@ -28,6 +34,9 @@ import (
 //
 // Construct using [NewWriter].
 type Writer struct {
+	// color enables coloring the output.
+	color bool
+
 	// ndt maps the span ID and the subtest to the measurementStart event.
 	ndt map[string]*event
 
@@ -42,15 +51,23 @@ type Writer struct {
 	w io.Writer
 }
 
-// NewWriter creates a new [*Writer] writing to w. When replace is true,
-// the ndt samples replace each other (see the package documentation).
-//
-// When replace is true, call [*Writer.Flush] when done.
-func NewWriter(w io.Writer, replace bool) *Writer {
+// WriterOptions contains the options for [NewWriter].
+type WriterOptions struct {
+	// Color enables coloring the output (see the package documentation).
+	Color bool
+
+	// Replace enables replacing the ndt samples (see the package
+	// documentation). When true, call [*Writer.Flush] when done.
+	Replace bool
+}
+
+// NewWriter creates a new [*Writer] writing to w.
+func NewWriter(w io.Writer, opts *WriterOptions) *Writer {
 	return &Writer{
+		color:      opts.Color,
 		ndt:        map[string]*event{},
 		pendingKey: "",
-		replace:    replace,
+		replace:    opts.Replace,
 		w:          w,
 	}
 }
@@ -162,20 +179,50 @@ func (fw *Writer) format(out *bytes.Buffer, line []byte) string {
 		}
 		return ""
 	}
-	if formatPtnop(out, &ev) {
+	if fw.formatPtnop(out, &ev) {
 		return ""
 	}
 
 	// 3. Format the other warnings and errors.
+	var code string
 	switch ev.Level {
-	case "WARN", "ERROR":
-		if ev.Err != nil {
-			fmt.Fprintf(out, "  %s %s: %s\n", ev.Level, ev.Msg, *ev.Err)
-			return ""
-		}
-		fmt.Fprintf(out, "  %s %s\n", ev.Level, ev.Msg)
+	case "WARN":
+		code = styleYellow
+	case "ERROR":
+		code = styleRed
+	default:
+		return ""
 	}
+	text := ev.Level + " " + ev.Msg
+	if ev.Err != nil {
+		text += ": " + *ev.Err
+	}
+	fmt.Fprintf(out, "  %s\n", fw.style(code, text))
 	return ""
+}
+
+// These are the SGR parameters we use. See ECMA-48, section 8.3.117.
+const (
+	styleBold   = "1"
+	styleDim    = "2"
+	styleRed    = "31"
+	styleGreen  = "32"
+	styleYellow = "33"
+	styleCyan   = "36"
+)
+
+// style returns text with the given SGR style, when color is enabled,
+// and otherwise text unchanged.
+func (fw *Writer) style(code, text string) string {
+	if !fw.color {
+		return text
+	}
+	return "\033[" + code + "m" + text + "\033[0m"
+}
+
+// formatElapsed returns the dim duration between t0 and t, in parentheses.
+func (fw *Writer) formatElapsed(ev *event) string {
+	return fw.style(styleDim, "("+formatDuration(ev.T.Sub(ev.T0))+")")
 }
 
 // formatDuration formats a duration with one decimal digit.
@@ -186,10 +233,11 @@ func formatDuration(d time.Duration) string {
 	return fmt.Sprintf("%.1f s", d.Seconds())
 }
 
-// formatResult returns "ok" for a nil or empty error, otherwise the error.
-func formatResult(err *string) string {
+// formatResult returns a green "ok" for a nil or empty error,
+// otherwise the error in red.
+func (fw *Writer) formatResult(err *string) string {
 	if err == nil || *err == "" {
-		return "ok"
+		return fw.style(styleGreen, "ok")
 	}
-	return *err
+	return fw.style(styleRed, *err)
 }
