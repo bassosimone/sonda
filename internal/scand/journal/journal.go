@@ -88,6 +88,38 @@ func (sx *State) Lookup(name string) (*Buffer, bool) {
 	return buf, buf != nil
 }
 
+// NextSeq returns the sequence number of the next workflow run.
+//
+// A client that reads it before causing a run (e.g., by creating a trigger
+// marker) can then use [*State.Since] to select a run that started after it.
+func (sx *State) NextSeq() uint64 {
+	sx.mu.Lock()
+	defer sx.mu.Unlock()
+	return sx.p
+}
+
+// Since returns the oldest [*Buffer] for the given workflow whose sequence
+// number is greater than or equal to seq. It returns false when no such run
+// exists yet, when the journal no longer remembers any such run, and
+// with [ScandName].
+func (sx *State) Since(name string, seq uint64) (*Buffer, bool) {
+	if name == ScandName {
+		return nil, false
+	}
+	sx.mu.Lock()
+	defer sx.mu.Unlock()
+	var buf *Buffer
+	for _, entry := range sx.rec {
+		if entry == nil || entry.name != name || entry.seq < seq {
+			continue
+		}
+		if buf == nil || entry.seq < buf.seq {
+			buf = entry
+		}
+	}
+	return buf, buf != nil
+}
+
 // Get returns the [*Buffer] for the given workflow with the given sequence
 // number, also when a newer one exists. It returns false when the journal no
 // longer remembers the run, or when the run belongs to another workflow.
