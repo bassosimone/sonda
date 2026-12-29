@@ -24,6 +24,13 @@ const pathJournal = "/api/journal"
 // (30 s), otherwise the server closes the connection before we answer.
 const journalPollTimeout = 5 * time.Second
 
+// journalCalmDelay is the time every journal request sleeps before doing
+// anything. It limits a client that polls in a loop to about five requests
+// per second, and it collects the events written meanwhile into a single
+// response. Together with [journalPollTimeout], it must stay shorter than
+// the `localhttp` write timeout (30 s).
+const journalCalmDelay = 200 * time.Millisecond
+
 // journalMetadata is the first line of the journal response body.
 type journalMetadata struct {
 	Error string `json:"error"`
@@ -73,6 +80,16 @@ func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
 func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Request) {
 	ctx := httpReq.Context()
 	logger := localhttp.ConnLogger(ctx)
+
+	// 0. Sleep to calm down the clients. When the client goes away, there
+	// is no one to answer to.
+	timer := time.NewTimer(journalCalmDelay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+		return
+	}
 
 	// 1. Parse the query.
 	req, err := parseJournalRequest(httpReq)
