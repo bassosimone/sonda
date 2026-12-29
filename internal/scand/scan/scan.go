@@ -6,6 +6,7 @@ package scan
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -210,11 +211,6 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 	}
 	ptnopConn := ptnoprpc.NewClientConn(uconn)
 	defer ptnopConn.Close()
-	measured := &workflowMeasured{
-		env:       env,
-		ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
-		ptnop:     ptnopConn,
-	}
 
 	// 4. Open the spool, which the runners of all the workflows share.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
@@ -247,6 +243,15 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		// A single runner per loop to collect the spans per workflow
 		// such that we ingest them as soon as the workflow is done.
 		runner := actions.NewWorkflowRunner(spoolRootDir)
+
+		// Construct a `measured` using `tee` to get a copy of the events.
+		tee := io.Discard
+		measured := &workflowMeasured{
+			env:       env,
+			ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
+			ptnop:     ptnopConn,
+			tee:       teeWriterNeverFails{tee}, // for safety
+		}
 
 		// Defer acting upon the errors until we have synced the state.
 		runSpecErr := runner.RunSpec(ctx, measured, logger, spec.Data)
