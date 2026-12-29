@@ -86,6 +86,11 @@ type Result struct {
 	NextRun time.Time
 }
 
+// Journal records the events of the workflow runs.
+type Journal interface {
+	OnWorkflowRunStart(name string) io.WriteCloser
+}
+
 // Run loads the scheduler state and the `*.yml` workflow files in the
 // workflow directories, sorted by name, skips the disabled ones that are
 // not triggered (see [Config]), runs the due or triggered workflows in
@@ -103,7 +108,13 @@ type Result struct {
 //
 // [Result.NextRun] includes the triggered disabled workflows. Thus, the
 // caller may run again when nothing is due, which is harmless.
-func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *Config) (*Result, error) {
+func Run(
+	ctx context.Context,
+	env *testable.Environ,
+	logger *slog.Logger,
+	cfg *Config,
+	journal Journal,
+) (*Result, error) {
 	result := &Result{}
 
 	// 1. Load the scheduler state.
@@ -245,7 +256,7 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 		runner := actions.NewWorkflowRunner(spoolRootDir)
 
 		// Construct a `measured` using `tee` to get a copy of the events.
-		tee := io.Discard
+		tee := journal.OnWorkflowRunStart(spec.Name)
 		measured := &workflowMeasured{
 			env:       env,
 			ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
@@ -255,8 +266,8 @@ func Run(ctx context.Context, env *testable.Environ, logger *slog.Logger, cfg *C
 
 		// Defer acting upon the errors until we have synced the state.
 		runSpecErr := runner.RunSpec(ctx, measured, logger, spec.Data)
+		tee.Close()
 		ingestErr := ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
-
 		if err := state.DidRun(env, spec); err != nil {
 			logger.Error("state.DidRun", slog.Any("err", err))
 			return nil, err

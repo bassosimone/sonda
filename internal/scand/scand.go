@@ -28,11 +28,11 @@ const retryDelay = time.Minute
 // changes to the workflows (e.g., enabling one) without waiting for
 // the next run. Senders must not block (see [NewWakeup]).
 func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger,
-	cfg *scan.Config, wakeup <-chan struct{}) {
+	cfg *scan.Config, wakeup <-chan struct{}, journal scan.Journal) {
 	for {
 		logger.Debug("running")
 		wait := retryDelay
-		if result, err := scan.Run(ctx, env, logger, cfg); err == nil {
+		if result, err := scan.Run(ctx, env, logger, cfg, journal); err == nil {
 			wait = max(0, time.Until(result.NextRun))
 		}
 		logger.Debug("waiting", slog.Duration("wait", wait))

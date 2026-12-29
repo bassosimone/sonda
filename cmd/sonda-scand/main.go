@@ -20,6 +20,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/controlserver"
+	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -170,6 +171,9 @@ func mainMain(ctx context.Context, args []string) error {
 	// The control server wakes up the scan loop after each change.
 	wakeup := scand.NewWakeup()
 
+	// The journal records the events of the workflow runs.
+	jx := journal.New()
+
 	// Serve the control requests in the background.
 	wg.Go(func() {
 		mux := http.NewServeMux()
@@ -185,7 +189,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Run the scan service in the background.
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup, jx)
 	})
 
 	// Run the gc service in the background.

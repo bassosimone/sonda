@@ -37,6 +37,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/controlserver"
+	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
@@ -326,8 +327,9 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.StateDir = stateDir
 	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
 	wakeup := scand.NewWakeup()
+	jx := journal.New()
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup, jx)
 	})
 
 	wg.Go(func() {
