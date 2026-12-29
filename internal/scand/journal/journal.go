@@ -69,6 +69,19 @@ func (sx *State) Lookup(name string) (*Buffer, bool) {
 	return buf, buf != nil
 }
 
+// Get returns the [*Buffer] for the given workflow with the given sequence
+// number, also when a newer one exists. It returns false when the journal no
+// longer remembers the run, or when the run belongs to another workflow.
+func (sx *State) Get(name string, seq uint64) (*Buffer, bool) {
+	sx.mu.Lock()
+	defer sx.mu.Unlock()
+	buf := sx.rec[seq%historySize]
+	if buf == nil || buf.seq != seq || buf.name != name {
+		return nil, false
+	}
+	return buf, true
+}
+
 // Buffer buffers the events of a specific workflow run.
 type Buffer struct {
 	data [bufferSize]byte
