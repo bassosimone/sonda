@@ -62,7 +62,7 @@ The journal lives in the memory of
 and keeps the last 16 runs and the last 256 KiB of each run and of the logs,
 so the output may miss lines.
 .TP
-\fBtrigger\fR [\fB\-f\fR] \fIworkflow\fR
+\fBtrigger\fR [\fB\-f\fR [\fB\-\-json\fR]] \fIworkflow\fR
 Ask
 .BR sonda\-scand (8)
 to run
@@ -76,6 +76,12 @@ With
 wait for the triggered run to start, and print its events until it ends, like
 .BR journal ,
 but without waiting for the next run.
+By default, print one line per event that
+.B sondactl
+can format, and drop the other events.
+With
+.BR \-\-json ,
+print the events as JSON, one object per line.
 The run ends before
 .BR sonda\-scand (8)
 ingests its results, and the exit status does not say whether the run succeeded.

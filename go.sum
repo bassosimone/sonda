@@ -48,6 +48,8 @@ github.com/bassosimone/textwrap v0.0.0-20261005145027-6e50b1e009a9 h1:dh6PMPVtd+
 github.com/bassosimone/textwrap v0.0.0-20261005145027-6e50b1e009a9/go.mod h1:Abw4PaN0ny+I6/HT5tZV9NwTOz2qqT9MzWWom8g6veo=
 github.com/bassosimone/tlsstub v0.0.0-20261113075328-af4b1a505ad0 h1:oIdlyRlQw4exUdK25FhrTpEqnKDanTJ6MM8pGoQpFKQ=
 github.com/bassosimone/tlsstub v0.0.0-20261113075328-af4b1a505ad0/go.mod h1:xjco1wI1FDg8cVSu3HaM3g9AvhAdI2wEdtplIxSVQcw=
+github.com/bassosimone/unitscale v0.0.0-20261021140349-8b9d9480fc82 h1:l1k0kRuoGWvgPGJ97L1E702y8mmOFi4EfJt1PwCCaLs=
+github.com/bassosimone/unitscale v0.0.0-20261021140349-8b9d9480fc82/go.mod h1:XgoySTNHqjdKuF4rBozW1W86lj8mCT7tf+ITBDkWB6Q=
 github.com/bassosimone/vclip v0.0.0-20261113081147-52846deedfc8 h1:vYg3FQ9T5w6nXamxSj4aL+sCRJjHhGW/cUz+gk/t6iI=
 github.com/bassosimone/vclip v0.0.0-20261113081147-52846deedfc8/go.mod h1:mHdoGGKpU+x5v3KXCfKw3D4VvnX3a31tAFv4R0/A/4Q=
 github.com/bassosimone/vflag v0.0.0-20261113075946-01007884c6cc h1:XkI7iC2rVEJdvW+Xn6mGcM5X3i/H1uCO2Bi4ghGzgV8=

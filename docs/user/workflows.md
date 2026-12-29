@@ -64,6 +64,9 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   sondactl trigger -f ndt.yml
   ```
 
+  By default, it prints one line per event that it can format, and
+  drops the other events. Add `--json` to print the raw events.
+
 - To print the events of the newest run, and then of the next runs
   (Ctrl-C to stop):
 

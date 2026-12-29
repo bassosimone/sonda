@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/journalfmt"
 	"github.com/bassosimone/vflag"
 )
 
@@ -26,6 +28,7 @@ func triggerMain(ctx context.Context, args []string) error {
 	var (
 		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
 		follow        = false
+		jsonOutput    = false
 	)
 	fset := vflag.NewFlagSet("sondactl trigger", vflag.ExitOnError)
 
@@ -44,7 +47,8 @@ func triggerMain(ctx context.Context, args []string) error {
 		"The `WORKFLOW` is the workflow file name (e.g., `ndt.yml`).",
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Output",
-		"    With `--follow`, NDJSON. Each line is an event.",
+		"    With `--follow`, one line per event that we can format.",
+		"    With `--follow --json`, NDJSON. Each line is an event.",
 		"Exit Code",
 		"    0 (success, or interrupted while following)",
 		"    2 (usage error)",
@@ -56,6 +60,8 @@ func triggerMain(ctx context.Context, args []string) error {
 		"    sondactl trigger ndt.yml",
 		"Running the ndt.yml workflow and printing its events",
 		"    sondactl trigger -f ndt.yml",
+		"Running the ndt.yml workflow and printing its raw events",
+		"    sondactl trigger -f --json ndt.yml",
 		"Running the ndt.yml workflow and waiting for it to finish",
 		"    sondactl trigger -f ndt.yml >/dev/null")
 
@@ -69,6 +75,9 @@ func triggerMain(ctx context.Context, args []string) error {
 		"Wait for the triggered run to start, and print its events until it ends.",
 		"The run ends before `sonda-scand` ingests its results, and the exit code",
 		"does not say whether the run succeeded.")
+
+	fset.BoolVar(&jsonOutput, 0, "json",
+		"With `--follow`, print the events as NDJSON, without formatting them.")
 
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using vflag.ExitOnError
 	workflow := fset.Args()[0]               // cannot fail: exactly one positional argument
@@ -85,7 +94,11 @@ func triggerMain(ctx context.Context, args []string) error {
 	// 5. Follow the triggered run. When ctx is done (e.g., Ctrl-C), the user
 	// asked to stop, so this is a success.
 	if err == nil && follow {
-		err = clnt.Journal(ctx, env.Stdout, &controlrpc.JournalOptions{
+		var w io.Writer = journalfmt.NewWriter(env.Stdout)
+		if jsonOutput {
+			w = env.Stdout
+		}
+		err = clnt.Journal(ctx, w, &controlrpc.JournalOptions{
 			Follow:   false,
 			HasSince: true,
 			Logger:   logger,

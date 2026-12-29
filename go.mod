@@ -12,6 +12,7 @@ require (
 	github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877
 	github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb
 	github.com/bassosimone/sockopt v0.0.0-20261113074122-e88b60c060d8
+	github.com/bassosimone/unitscale v0.0.0-20261021140349-8b9d9480fc82
 	github.com/bassosimone/vclip v0.0.0-20261113081147-52846deedfc8
 	github.com/bassosimone/vflag v0.0.0-20261113075946-01007884c6cc
 	github.com/goccy/go-yaml v1.19.2
