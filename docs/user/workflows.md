@@ -58,6 +58,12 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 - If another workflow is running, the workflow runs after it.
 
+- To wait for the run to start, and print its events until it ends:
+
+  ```sh
+  sondactl trigger -f ndt.yml
+  ```
+
 - To print the events of the newest run, and then of the next runs
   (Ctrl-C to stop):
 
