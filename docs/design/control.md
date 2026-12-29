@@ -24,8 +24,9 @@ change the workflows, and the journal.
   for any other error.
 
 - Disable and enable create or remove a marker (see [scand](scand.md)).
-  Trigger adds a pending job for the workflow, unless one exists. Then,
-  each request wakes up the scan loop, so the change takes effect at once.
+  Trigger adds a pending job for the workflow, unless the workflow has
+  a pending or running job. Then, each request wakes up the scan loop,
+  so the change takes effect at once.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 

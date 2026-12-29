@@ -39,7 +39,7 @@ spans, and exports the metrics over HTTP.
 
 - A workflow runs at the next scan, also when it is disabled or not
   due, when it has a pending job (see [control](control.md)). Scan removes
-  the job when the run starts.
+  the job when the run ends.
 
 - The markers are in the state directory, separate from the workflow
   files, so that the control requests can change them (see

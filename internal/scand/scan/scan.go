@@ -233,12 +233,8 @@ func Run(
 			return nil, err
 		}
 
-		// We remove the pending job before running, so that a trigger
-		// received during the run causes another run.
-		//
-		// We remove it even when we did not see it in step 2: a trigger
-		// received since then is satisfied by the run that starts now.
-		jobs.Remove(spec.Name)
+		// A trigger received since step 2 is satisfied by this run.
+		runCtx, job := jobs.Start(ctx, spec.Name)
 
 		// A single runner per loop to collect the spans per workflow
 		// such that we ingest them as soon as the workflow is done.
@@ -254,10 +250,14 @@ func Run(
 		}
 
 		// Defer acting upon the errors until we have synced the state.
-		runSpecErr := runner.RunSpec(ctx, measured, logger, spec.Data)
+		runSpecErr := runner.RunSpec(runCtx, measured, logger, spec.Data)
 		ptnopConn.Close()
 		tee.Close()
-		ingestErr := ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
+		var ingestErr error
+		if runCtx.Err() == nil { // do not ingest a cancelled run
+			ingestErr = ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
+		}
+		jobs.Done(job)
 		if err := state.DidRun(env, spec); err != nil {
 			logger.Error("state.DidRun", slog.Any("err", err))
 			return nil, err
