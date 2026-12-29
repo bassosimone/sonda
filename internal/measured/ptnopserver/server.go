@@ -71,8 +71,12 @@ func (h *Handler) Handle(ctx context.Context, req *ptnoprpc.Request, body io.Wri
 	// 3. Create the structured logger writing the measurement events.
 	input.logger = newServeLogger(events, req.SpanID, req.Tags, req.Optimize)
 
-	// 4. Write incoming request.
-	input.logger.Info("sondaPtnopRunContext", slog.Any("request", req))
+	// 4. Write incoming request, with the effective deadline.
+	deadline, _ := ctx.Deadline()
+	input.logger.Info("sondaPtnopRunContext",
+		slog.Time("deadline", deadline),
+		slog.Any("request", req),
+		slog.Time("t", time.Now()))
 
 	// 5. Run the pipeline.
 	return runPipeline(ctx, input)
