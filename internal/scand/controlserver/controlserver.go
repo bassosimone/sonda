@@ -14,6 +14,7 @@ import (
 
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 )
 
@@ -29,13 +30,14 @@ var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$
 type Handler struct {
 	cfg    *scan.Config
 	env    *testable.Environ
+	jx     *journal.State
 	wakeup chan<- struct{}
 }
 
 // NewHandler constructs a [*Handler] using the workflow and state directories
-// in cfg. The caller must not modify cfg afterwards.
-func NewHandler(env *testable.Environ, cfg *scan.Config, wakeup chan<- struct{}) *Handler {
-	return &Handler{cfg: cfg, env: env, wakeup: wakeup}
+// in cfg, and the journal jx. The caller must not modify cfg afterwards.
+func NewHandler(env *testable.Environ, cfg *scan.Config, jx *journal.State, wakeup chan<- struct{}) *Handler {
+	return &Handler{cfg: cfg, env: env, jx: jx, wakeup: wakeup}
 }
 
 var _ controlrpc.Handler = &Handler{}
@@ -84,16 +86,21 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 // due or when it is disabled. If a run is in progress, the workflow runs
 // after it. This method does not wait for the workflow to run.
 //
+// It returns [*journal.State.NextSeq], read before creating the marker. The
+// scan loop removes the marker before the run gets its sequence number, so
+// the run that consumes the marker gets a sequence number >= the returned one.
+//
 // This method is concurrency safe.
-func (h *Handler) Trigger(ctx context.Context, workflow string) error {
+func (h *Handler) Trigger(ctx context.Context, workflow string) (uint64, error) {
 	if err := h.checkWorkflowExists(workflow); err != nil {
-		return err
+		return 0, err
 	}
+	since := h.jx.NextSeq()
 	if err := h.createMarker(h.cfg.TriggeredDir(), workflow); err != nil {
-		return err
+		return 0, err
 	}
 	h.wakeupScanLoop()
-	return nil
+	return since, nil
 }
 
 func (h *Handler) wakeupScanLoop() {

@@ -180,7 +180,7 @@ func mainMain(ctx context.Context, args []string) error {
 	// Serve the control requests in the background.
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jx, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

@@ -33,6 +33,11 @@ type simpleResponse struct {
 	Error string `json:"error"`
 }
 
+type triggerResponse struct {
+	Error string `json:"error"`
+	Since uint64 `json:"since"`
+}
+
 // ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
 var ErrNotFound = errors.New("controlrpc: not found")
 
@@ -46,8 +51,10 @@ type Handler interface {
 	// Enable enables a workflow.
 	Enable(ctx context.Context, workflow string) error
 
-	// Trigger asks to run a workflow as soon as possible.
-	Trigger(ctx context.Context, workflow string) error
+	// Trigger asks to run a workflow as soon as possible. On success, it
+	// returns the journal sequence number to use with the since parameter
+	// of the journal request, to follow the triggered run.
+	Trigger(ctx context.Context, workflow string) (uint64, error)
 }
 
 // HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
@@ -103,9 +110,10 @@ func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 	logger = logger.With(slog.String("workflow", req.Workflow))
-	err := h.h.Trigger(ctx, req.Workflow)
+	since, err := h.h.Trigger(ctx, req.Workflow)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
-	h.simpleResponse("trigger", errorMessage, logger, rw, statusCode)
+	resp := triggerResponse{Error: errorMessage, Since: since}
+	h.writeResponse("trigger", errorMessage, logger, rw, statusCode, resp)
 }
 
 func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {
@@ -143,11 +151,22 @@ func (h *HTTPHandler) simpleResponse(
 	rw http.ResponseWriter,
 	statusCode int,
 ) {
+	resp := simpleResponse{Error: errorMessage}
+	h.writeResponse(apiName, errorMessage, logger, rw, statusCode, resp)
+}
+
+func (h *HTTPHandler) writeResponse(
+	apiName, errorMessage string,
+	logger *slog.Logger,
+	rw http.ResponseWriter,
+	statusCode int,
+	resp any,
+) {
 	rw.Header().Set("Content-Type", "application/json")
 	logger = logger.With(slog.Int("statusCode", statusCode))
 	rw.WriteHeader(statusCode)
 	h.logCallResult(logger, apiName, errorMessage)
-	rw.Write(runtimex.PanicOnError1(json.Marshal(simpleResponse{Error: errorMessage})))
+	rw.Write(runtimex.PanicOnError1(json.Marshal(resp)))
 }
 
 func (h *HTTPHandler) logCallResult(logger *slog.Logger, apiName, errorMessage string) {
