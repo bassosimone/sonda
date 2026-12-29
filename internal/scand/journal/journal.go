@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package journal records the events that the workflows emit.
+// Package journal records the events that the workflows emit, and the
+// logs of `sonda-scand`.
 package journal
 
 import (
@@ -16,22 +17,43 @@ const historySize = 16
 // bufferSize is the size of each [*Buffer] (256 KiB).
 const bufferSize = 1 << 18
 
+// ScandName is the name of the [*Buffer] containing the logs of `sonda-scand`.
+//
+// Workflow names are the base names of `*.yml` files (see the
+// `scheduler` package), so they never collide with it.
+const ScandName = ""
+
 // State contains the journal state.
 //
 // Construct using [New].
 type State struct {
-	mu  sync.Mutex
-	p   uint64
-	rec [historySize]*Buffer
+	mu    sync.Mutex
+	p     uint64
+	rec   [historySize]*Buffer
+	scand *Buffer
 }
 
 // New returns a new [*State].
 func New() *State {
 	return &State{
-		mu:  sync.Mutex{},
-		p:   0,
-		rec: [historySize]*Buffer{},
+		mu:    sync.Mutex{},
+		p:     0,
+		rec:   [historySize]*Buffer{},
+		scand: newBuffer(ScandName, 0),
 	}
+}
+
+// ScandWriter returns the [io.Writer] recording the logs of `sonda-scand`.
+//
+// The journal never evicts or closes the returned [io.Writer], so its EOF is
+// always false, and [*State.Lookup] and [*State.Get] with [ScandName] and seq 0
+// always return it.
+//
+// Serving journal requests MUST NOT log at the level of these logs or above
+// on success: otherwise, each request writes new logs, which wake up the next
+// request of a client following these logs, forever.
+func (sx *State) ScandWriter() io.Writer {
+	return sx.scand
 }
 
 // OnWorkflowRunStart returns an [io.WriteCloser] that records every event emitted by the
@@ -39,22 +61,19 @@ func New() *State {
 func (sx *State) OnWorkflowRunStart(name string) io.WriteCloser {
 	sx.mu.Lock()
 	defer sx.mu.Unlock()
-	buf := &Buffer{
-		data: [bufferSize]byte{},
-		eof:  false,
-		kick: make(chan struct{}),
-		mu:   sync.Mutex{},
-		name: name,
-		off:  0,
-		seq:  sx.p,
-	}
+	buf := newBuffer(name, sx.p)
 	sx.rec[sx.p%historySize] = buf
 	sx.p++
 	return buf
 }
 
 // Lookup returns the newest [*Buffer] for the given workflow.
+//
+// With [ScandName], it returns the logs of `sonda-scand`.
 func (sx *State) Lookup(name string) (*Buffer, bool) {
+	if name == ScandName {
+		return sx.scand, true
+	}
 	sx.mu.Lock()
 	defer sx.mu.Unlock()
 	var buf *Buffer
@@ -72,7 +91,15 @@ func (sx *State) Lookup(name string) (*Buffer, bool) {
 // Get returns the [*Buffer] for the given workflow with the given sequence
 // number, also when a newer one exists. It returns false when the journal no
 // longer remembers the run, or when the run belongs to another workflow.
+//
+// With [ScandName], it returns the logs of `sonda-scand` when seq is 0.
 func (sx *State) Get(name string, seq uint64) (*Buffer, bool) {
+	if name == ScandName && seq == 0 {
+		return sx.scand, true
+	}
+	if name == ScandName {
+		return nil, false
+	}
 	sx.mu.Lock()
 	defer sx.mu.Unlock()
 	buf := sx.rec[seq%historySize]
@@ -82,7 +109,8 @@ func (sx *State) Get(name string, seq uint64) (*Buffer, bool) {
 	return buf, true
 }
 
-// Buffer buffers the events of a specific workflow run.
+// Buffer buffers the events of a specific workflow run, or the logs
+// of `sonda-scand` (see [ScandName]).
 type Buffer struct {
 	data [bufferSize]byte
 	eof  bool
@@ -91,6 +119,18 @@ type Buffer struct {
 	name string
 	off  uint64
 	seq  uint64
+}
+
+func newBuffer(name string, seq uint64) *Buffer {
+	return &Buffer{
+		data: [bufferSize]byte{},
+		eof:  false,
+		kick: make(chan struct{}),
+		mu:   sync.Mutex{},
+		name: name,
+		off:  0,
+		seq:  seq,
+	}
 }
 
 // Chunk is the result of [*Buffer.Read].

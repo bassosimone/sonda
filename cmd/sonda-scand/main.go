@@ -105,8 +105,14 @@ func mainMain(ctx context.Context, args []string) error {
 
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using ExitOnError
 
-	// Emit structured logs to stderr.
-	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
+	// The journal records the events of the workflow runs and our logs.
+	jx := journal.New()
+
+	// Emit structured logs to stderr, and to the journal as JSON.
+	logger := slog.New(slog.NewMultiHandler(
+		slog.NewTextHandler(env.Stderr, nil),
+		slog.NewJSONHandler(jx.ScandWriter(), nil),
+	))
 
 	// Defer reporting config errors after flag parsing to honor `-h/--help`.
 	if configErr != nil {
@@ -170,9 +176,6 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// The control server wakes up the scan loop after each change.
 	wakeup := scand.NewWakeup()
-
-	// The journal records the events of the workflow runs.
-	jx := journal.New()
 
 	// Serve the control requests in the background.
 	wg.Go(func() {

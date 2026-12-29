@@ -106,8 +106,13 @@ func serveMain(ctx context.Context, args []string) error {
 
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using vflag.ExitOnError
 
-	// 3. Emit structured logs to stderr.
-	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
+	// 3. Emit structured logs to stderr, and to the journal as JSON. In
+	// this single process, the journal also records the etld and measured logs.
+	jx := journal.New()
+	logger := slog.New(slog.NewMultiHandler(
+		slog.NewTextHandler(env.Stderr, nil),
+		slog.NewJSONHandler(jx.ScandWriter(), nil),
+	))
 
 	// 4. Find the sonda root directory, create it, and change into it, so that
 	// the socket paths are relative and short (see unix(7) for the `sun_path` limit).
@@ -327,7 +332,6 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.StateDir = stateDir
 	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
 	wakeup := scand.NewWakeup()
-	jx := journal.New()
 	wg.Go(func() {
 		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, wakeup, jx)
 	})

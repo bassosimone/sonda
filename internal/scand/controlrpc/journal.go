@@ -131,6 +131,7 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 
 	// 4. Send the metadata and the events.
 	meta := &journalMetadata{Seq: buf.Seq(), Start: chunk.Start, EOF: chunk.EOF}
+	// Keep this at Debug: see [*journal.State.ScandWriter].
 	logger.Debug(
 		"journal",
 		slog.Bool("eof", meta.EOF),
