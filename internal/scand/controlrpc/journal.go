@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package controlrpc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/common/localhttp"
+	"github.com/bassosimone/sonda/internal/scand/journal"
+)
+
+const pathJournal = "/api/journal"
+
+// journalPollTimeout is the maximum time a journal request waits for
+// new events. It must be shorter than the `localhttp` write timeout
+// (30 s), otherwise the server closes the connection before we answer.
+const journalPollTimeout = 5 * time.Second
+
+// journalMetadata is the first line of the journal response body.
+type journalMetadata struct {
+	Error string `json:"error"`
+	Seq   uint64 `json:"seq"`
+	Start uint64 `json:"start"`
+	EOF   bool   `json:"eof"`
+}
+
+// journalRequest is the parsed query of a journal request.
+type journalRequest struct {
+	workflow string
+	hasSeq   bool
+	seq      uint64
+	offset   uint64
+}
+
+// JournalHTTPHandler serves the events that a [*journal.State] records.
+//
+// Use [NewJournalHTTPHandler] to construct.
+type JournalHTTPHandler struct {
+	jx *journal.State
+}
+
+// NewJournalHTTPHandler creates and returns a new [*JournalHTTPHandler].
+func NewJournalHTTPHandler(jx *journal.State) *JournalHTTPHandler {
+	return &JournalHTTPHandler{jx}
+}
+
+// Register registers the [*JournalHTTPHandler] routes with the given [*http.ServeMux].
+func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET "+pathJournal, h.journal)
+}
+
+// journal handles `GET /api/journal?workflow=W&seq=S&offset=N`.
+//
+// Without seq, it reads the newest run of the workflow. Without offset,
+// it reads from the start of the run. When there are no new events, it
+// waits up to [journalPollTimeout] and may answer with no events.
+//
+// The response body is a JSON line containing [journalMetadata], then the
+// event bytes: JSON lines possibly cut at any byte. Thus, the client reads
+// the first line, and then rebuilds the event lines across responses. On
+// error, the body contains only the first line.
+func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Request) {
+	ctx := httpReq.Context()
+	logger := localhttp.ConnLogger(ctx)
+
+	// 1. Parse the query.
+	req, err := parseJournalRequest(httpReq)
+	if err != nil {
+		journalError(logger, rw, http.StatusBadRequest, err.Error())
+		return
+	}
+	logger = logger.With(slog.String("workflow", req.workflow))
+
+	// 2. Find the run.
+	var (
+		buf   *journal.Buffer
+		found bool
+	)
+	if req.hasSeq {
+		buf, found = h.jx.Get(req.workflow, req.seq)
+	} else {
+		buf, found = h.jx.Lookup(req.workflow)
+	}
+	if !found {
+		journalError(logger, rw, http.StatusNotFound, "no such run")
+		return
+	}
+
+	// 3. Read the events, waiting for new ones if needed.
+	ctx, cancel := context.WithTimeout(ctx, journalPollTimeout)
+	defer cancel()
+	chunk, err := buf.Read(ctx, req.offset)
+	if errors.Is(err, journal.ErrOffsetAfterEnd) {
+		journalError(logger, rw, http.StatusBadRequest, err.Error())
+		return
+	}
+	runtimex.PanicOnError0(err) // cannot fail: ErrOffsetAfterEnd is the only error
+
+	// 4. Send the metadata and the events.
+	meta := &journalMetadata{Seq: buf.Seq(), Start: chunk.Start, EOF: chunk.EOF}
+	logger.Debug(
+		"journal",
+		slog.Bool("eof", meta.EOF),
+		slog.Uint64("seq", meta.Seq),
+		slog.Int("size", len(chunk.Data)),
+		slog.Uint64("start", meta.Start),
+	)
+	journalWrite(rw, http.StatusOK, meta, chunk.Data)
+}
+
+// parseJournalRequest parses the query of a journal request.
+func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
+	query, err := url.ParseQuery(httpReq.URL.RawQuery)
+	if err != nil {
+		return nil, err
+	}
+	req := &journalRequest{workflow: query.Get("workflow")}
+	if query.Has("seq") {
+		seq, err := strconv.ParseUint(query.Get("seq"), 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		req.hasSeq, req.seq = true, seq
+	}
+	if query.Has("offset") {
+		offset, err := strconv.ParseUint(query.Get("offset"), 10, 64)
+		if err != nil {
+			return nil, err
+		}
+		req.offset = offset
+	}
+	return req, nil
+}
+
+// journalError logs and writes a journal error response.
+func journalError(logger *slog.Logger, rw http.ResponseWriter, statusCode int, errorMessage string) {
+	logger.Warn("journal", slog.Int("statusCode", statusCode), slog.String("err", errorMessage))
+	journalWrite(rw, statusCode, &journalMetadata{Error: errorMessage}, nil)
+}
+
+// journalWrite writes a journal response.
+func journalWrite(rw http.ResponseWriter, statusCode int, meta *journalMetadata, data []byte) {
+	// The body is neither JSON nor necessarily valid UTF-8. Also, the same URL
+	// returns different bytes over time, so the client must not cache.
+	rw.Header().Set("Content-Type", "application/octet-stream")
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.WriteHeader(statusCode)
+	rw.Write(append(runtimex.PanicOnError1(json.Marshal(meta)), '\n'))
+	rw.Write(data)
+}
