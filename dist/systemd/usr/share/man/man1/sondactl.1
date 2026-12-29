@@ -62,13 +62,23 @@ The journal lives in the memory of
 and keeps the last 16 runs and the last 256 KiB of each run and of the logs,
 so the output may miss lines.
 .TP
-.BI "trigger " workflow
+\fBtrigger\fR [\fB\-f\fR] \fIworkflow\fR
 Ask
 .BR sonda\-scand (8)
 to run
 .I workflow
 as soon as possible, even when it is disabled.
-The command does not wait for the run to start or to finish.
+Without
+.BR \-f ,
+the command does not wait for the run to start or to finish.
+With
+.BR \-f ,
+wait for the triggered run to start, and print its events until it ends, like
+.BR journal ,
+but without waiting for the next run.
+The run ends before
+.BR sonda\-scand (8)
+ingests its results, and the exit status does not say whether the run succeeded.
 .PP
 The
 .I workflow

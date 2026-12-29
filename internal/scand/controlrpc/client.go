@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/testable"
@@ -18,6 +19,11 @@ import (
 
 // maxResponseBodySize is the maximum response body size that [*Client] reads.
 const maxResponseBodySize = 1 << 20
+
+// callTimeout is the timeout of a single disable, enable, or trigger request.
+// The server answers after a few file system operations, so we only need
+// to catch a server that does not answer.
+const callTimeout = 10 * time.Second
 
 // Client calls the control RPCs of `sonda-scand`.
 //
@@ -41,41 +47,55 @@ func NewClient(env *testable.Environ, socketPath string) *Client {
 
 // Disable disables a workflow.
 func (c *Client) Disable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathDisable, workflow)
+	return c.call(ctx, pathDisable, workflow, &simpleResponse{})
 }
 
 // Enable enables a workflow.
 func (c *Client) Enable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathEnable, workflow)
+	return c.call(ctx, pathEnable, workflow, &simpleResponse{})
 }
 
-// Trigger asks to run a workflow as soon as possible.
-func (c *Client) Trigger(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathTrigger, workflow)
+// Trigger asks to run a workflow as soon as possible. On success, it returns
+// the value to use as [JournalOptions.Since] to follow the triggered run.
+func (c *Client) Trigger(ctx context.Context, workflow string) (uint64, error) {
+	var resp triggerResponse
+	err := c.call(ctx, pathTrigger, workflow, &resp)
+	return resp.Since, err
 }
 
-func (c *Client) call(ctx context.Context, path, workflow string) error {
+// response is a response containing an error message.
+type response interface {
+	errorMessage() string
+}
+
+func (r *simpleResponse) errorMessage() string { return r.Error }
+
+func (r *triggerResponse) errorMessage() string { return r.Error }
+
+// call sends the request and decodes the response into resp.
+func (c *Client) call(ctx context.Context, path, workflow string, resp response) error {
 	// 1. Send the request. The host is ignored: we always dial the socket.
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
 	body := runtimex.PanicOnError1(json.Marshal(workflowRequest{Workflow: workflow}))
 	req := runtimex.PanicOnError1(http.NewRequestWithContext(
 		ctx, http.MethodPost, "http://localhost"+path, bytes.NewReader(body)))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.hc.Do(req)
+	httpResp, err := c.hc.Do(req)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer httpResp.Body.Close()
 
 	// 2. Read the response. The error message of the server is the most
 	// specific error. Otherwise, the status is more specific than a decoding
 	// error (e.g., the mux answers 404 with a plain text body).
-	var sresp simpleResponse
-	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&sresp)
+	err = json.NewDecoder(io.LimitReader(httpResp.Body, maxResponseBodySize)).Decode(resp)
 	switch {
-	case sresp.Error != "":
-		return errors.New(sresp.Error)
-	case resp.StatusCode != http.StatusOK:
-		return fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
+	case resp.errorMessage() != "":
+		return errors.New(resp.errorMessage())
+	case httpResp.StatusCode != http.StatusOK:
+		return fmt.Errorf("controlrpc: unexpected status: %s", httpResp.Status)
 	default:
 		return err
 	}

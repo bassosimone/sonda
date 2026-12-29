@@ -34,15 +34,6 @@ func enableMain(ctx context.Context, args []string) error {
 		"An enabled workflow runs on schedule. Workflows are enabled by default.")
 }
 
-const triggerShortDescr = "Run a workflow as soon as possible."
-
-func triggerMain(ctx context.Context, args []string) error {
-	return workflowMain(ctx, args, "trigger", (*controlrpc.Client).Trigger,
-		triggerShortDescr,
-		"The workflow runs even when it is disabled.",
-		"We do not wait for the run to start or to finish.")
-}
-
 // workflowMain implements the commands that send a single workflow name
 // to the control socket of `sonda-scand`.
 func workflowMain(

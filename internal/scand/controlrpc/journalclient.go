@@ -28,13 +28,24 @@ const journalRequestTimeout = journalCalmDelay + journalPollTimeout + 5*time.Sec
 // and there is no run to read (no run yet, or the run is over).
 const journalFollowInterval = time.Second
 
+// errNotYetStarted indicates that the server answered 202 Accepted because
+// the run selected with since has not started yet.
+var errNotYetStarted = errors.New("controlrpc: run not yet started")
+
 // JournalOptions contains the options for [*Client.Journal].
 type JournalOptions struct {
 	// Follow keeps reading after the end of the run, switching to newer runs.
 	Follow bool
 
+	// HasSince selects the run using Since.
+	HasSince bool
+
 	// Logger reports lost bytes and run switches.
 	Logger *slog.Logger
+
+	// Since selects the oldest run with sequence number >= Since (e.g., the
+	// value returned by [*Client.Trigger]). Used only when HasSince is true.
+	Since uint64
 
 	// Workflow is the workflow name (e.g., `ndt.yml`), or the empty
 	// string to read the logs of the process serving the control socket.
@@ -52,6 +63,9 @@ type JournalOptions struct {
 // switches to the next run. Then, it returns only on error, including
 // when ctx is done.
 //
+// With HasSince, it reads the run selected by Since, waiting for it to start,
+// and returns nil at the end of the run, ignoring Follow.
+//
 // Lines may be lost when the journal overwrites them before we read them,
 // in which case we log a warning. When following, we also miss a run when
 // two runs start between two consecutive checks for a new run.
@@ -61,12 +75,28 @@ func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions)
 		seq    uint64
 		offset uint64
 		lines  journalLines
+		follow = opts.Follow && !opts.HasSince
+		wait   = opts.Follow || opts.HasSince
 	)
 	for {
-		// 1. Read the next chunk of the run, or of the newest run.
-		meta, data, err := c.journalOnce(ctx, opts.Workflow, hasSeq, seq, offset, opts.Follow)
+		// 1. Read the next chunk of the run, or of the newest run. With
+		// since, we use it only until we know the seq of the run.
+		meta, data, err := c.journalOnce(ctx, &journalRequest{
+			workflow: opts.Workflow,
+			hasSeq:   hasSeq,
+			seq:      seq,
+			hasSince: opts.HasSince && !hasSeq,
+			since:    opts.Since,
+			offset:   offset,
+			wait:     wait,
+		})
 		switch {
-		case errors.Is(err, ErrNotFound) && opts.Follow:
+		case errors.Is(err, errNotYetStarted):
+			if err := journalSleep(ctx); err != nil {
+				return err
+			}
+			continue
+		case errors.Is(err, ErrNotFound) && follow:
 			if hasSeq {
 				// The journal evicted the run while we were reading it.
 				opts.Logger.Warn("journal: run evicted", slog.Uint64("seq", seq))
@@ -103,7 +133,7 @@ func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions)
 		switch {
 		case !meta.EOF && len(data) > 0:
 			continue // there may be more data
-		case !meta.EOF && opts.Follow:
+		case !meta.EOF && wait:
 			continue // the long poll timed out
 		case !meta.EOF:
 			return nil // we read all the lines that exist
@@ -111,7 +141,7 @@ func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions)
 		if lines.incomplete() {
 			opts.Logger.Warn("journal: dropping incomplete last line")
 		}
-		if !opts.Follow {
+		if !follow {
 			return nil
 		}
 
@@ -132,7 +162,7 @@ func (c *Client) journalWaitNewRun(ctx context.Context, workflow string, seq uin
 		if err := journalSleep(ctx); err != nil {
 			return 0, err
 		}
-		meta, _, err := c.journalOnce(ctx, workflow, false, 0, 0, false)
+		meta, _, err := c.journalOnce(ctx, &journalRequest{workflow: workflow, wait: false})
 		switch {
 		case errors.Is(err, ErrNotFound):
 			continue // the journal evicted all the runs of the workflow
@@ -158,23 +188,19 @@ func journalSleep(ctx context.Context) error {
 
 // journalOnce sends a single journal request and returns the metadata and
 // the data. A 404 status (e.g., no such run) returns an error wrapping
-// [ErrNotFound].
-func (c *Client) journalOnce(
-	ctx context.Context,
-	workflow string,
-	hasSeq bool,
-	seq uint64,
-	offset uint64,
-	wait bool,
-) (*journalMetadata, []byte, error) {
+// [ErrNotFound]. A 202 status returns [errNotYetStarted].
+func (c *Client) journalOnce(ctx context.Context, jr *journalRequest) (*journalMetadata, []byte, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	query := url.Values{}
-	query.Set("workflow", workflow)
-	if hasSeq {
-		query.Set("seq", strconv.FormatUint(seq, 10))
+	query.Set("workflow", jr.workflow)
+	if jr.hasSeq {
+		query.Set("seq", strconv.FormatUint(jr.seq, 10))
 	}
-	query.Set("offset", strconv.FormatUint(offset, 10))
-	query.Set("wait", strconv.FormatBool(wait))
+	if jr.hasSince {
+		query.Set("since", strconv.FormatUint(jr.since, 10))
+	}
+	query.Set("offset", strconv.FormatUint(jr.offset, 10))
+	query.Set("wait", strconv.FormatBool(jr.wait))
 	ctx, cancel := context.WithTimeout(ctx, journalRequestTimeout)
 	defer cancel()
 	req := runtimex.PanicOnError1(http.NewRequestWithContext(
@@ -202,6 +228,8 @@ func (c *Client) journalOnce(
 		return nil, nil, fmt.Errorf("%w: %s", ErrNotFound, meta.Error)
 	case meta.Error != "":
 		return nil, nil, errors.New(meta.Error)
+	case resp.StatusCode == http.StatusAccepted:
+		return nil, nil, errNotYetStarted
 	case resp.StatusCode != http.StatusOK:
 		return nil, nil, fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
 	case err != nil:
