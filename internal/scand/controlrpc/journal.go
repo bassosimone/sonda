@@ -38,6 +38,7 @@ type journalRequest struct {
 	hasSeq   bool
 	seq      uint64
 	offset   uint64
+	wait     bool
 }
 
 // JournalHTTPHandler serves the events that a [*journal.State] records.
@@ -57,11 +58,13 @@ func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathJournal, h.journal)
 }
 
-// journal handles `GET /api/journal?workflow=W&seq=S&offset=N`.
+// journal handles `GET /api/journal?workflow=W&seq=S&offset=N&wait=B`.
 //
 // Without seq, it reads the newest run of the workflow. Without offset,
 // it reads from the start of the run. When there are no new events, it
-// waits up to [journalPollTimeout] and may answer with no events.
+// waits up to [journalPollTimeout] and may answer with no events. With
+// a false wait (e.g., `wait=0`), it does not wait: this allows a client
+// to read the events that exist and exit.
 //
 // The response body is a JSON line containing [journalMetadata], then the
 // event bytes: JSON lines possibly cut at any byte. Thus, the client reads
@@ -94,8 +97,13 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 		return
 	}
 
-	// 3. Read the events, waiting for new ones if needed.
-	ctx, cancel := context.WithTimeout(ctx, journalPollTimeout)
+	// 3. Read the events, waiting for new ones if needed. With a zero
+	// timeout, the context is already done, so we do not wait.
+	timeout := journalPollTimeout
+	if !req.wait {
+		timeout = 0
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	chunk, err := buf.Read(ctx, req.offset)
 	if errors.Is(err, journal.ErrOffsetAfterEnd) {
@@ -122,7 +130,7 @@ func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	req := &journalRequest{workflow: query.Get("workflow")}
+	req := &journalRequest{workflow: query.Get("workflow"), wait: true}
 	if query.Has("seq") {
 		seq, err := strconv.ParseUint(query.Get("seq"), 10, 64)
 		if err != nil {
@@ -136,6 +144,13 @@ func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
 			return nil, err
 		}
 		req.offset = offset
+	}
+	if query.Has("wait") {
+		wait, err := strconv.ParseBool(query.Get("wait"))
+		if err != nil {
+			return nil, err
+		}
+		req.wait = wait
 	}
 	return req, nil
 }
