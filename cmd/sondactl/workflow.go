@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"path/filepath"
-	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/config"
@@ -49,7 +48,6 @@ func workflowMain(
 	// 2. Parse command line flags.
 	var (
 		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
-		timeout       = 10 * time.Second
 	)
 	fset := vflag.NewFlagSet("sondactl "+name, vflag.ExitOnError)
 
@@ -81,19 +79,14 @@ func workflowMain(
 		"Unix domain socket `PATH` of the `sonda-scand` control service.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.DurationVar(&timeout, 0, "timeout",
-		"Timeout the request after `DURATION`.",
-		"Default value: `@DEFAULT_VALUE@`.")
-
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using vflag.ExitOnError
 	workflow := fset.Args()[0]               // cannot fail: exactly one positional argument
 
 	// 3. Create the structured logger.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
-	// 4. Send the request to `sonda-scand`.
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+	// 4. Send the request to `sonda-scand`. The client applies
+	// a timeout to each request.
 	clnt := controlrpc.NewClient(env, controlSocket)
 	err := call(clnt, ctx, workflow)
 
