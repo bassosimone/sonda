@@ -44,7 +44,7 @@ to enable
 .IR workflow .
 Workflows are enabled by default.
 .TP
-\fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR]
+\fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR [\fB\-o short\fR]]
 With
 .BR \-w ,
 print the events of the newest run of
@@ -55,6 +55,11 @@ or all the daemons with
 .BR "sonda serve" .
 The output contains one JSON object per line.
 With
+.BR "\-o short" ,
+print one line per event that
+.B sondactl
+can format, and drop the other events.
+With
 .BR \-f ,
 keep printing new lines and, at the end of the run, wait for the next run.
 The journal lives in the memory of
@@ -62,29 +67,16 @@ The journal lives in the memory of
 and keeps the last 16 runs and the last 256 KiB of each run and of the logs,
 so the output may miss lines.
 .TP
-\fBtrigger\fR [\fB\-f\fR [\fB\-\-json\fR]] \fIworkflow\fR
+\fBtrigger\fR \fIworkflow\fR
 Ask
 .BR sonda\-scand (8)
 to run
 .I workflow
 as soon as possible, even when it is disabled.
-Without
-.BR \-f ,
-the command does not wait for the run to start or to finish.
-With
-.BR \-f ,
-wait for the triggered run to start, and print its events until it ends, like
-.BR journal ,
-but without waiting for the next run.
-By default, print one line per event that
-.B sondactl
-can format, and drop the other events.
-With
-.BR \-\-json ,
-print the events as JSON, one object per line.
-The run ends before
-.BR sonda\-scand (8)
-ingests its results, and the exit status does not say whether the run succeeded.
+The command does not wait for the run to start or to finish.
+To print the events of the run, use
+.BR "journal \-f \-w" ,
+which prints the newest run first, and then the next runs.
 .PP
 The
 .I workflow
