@@ -70,108 +70,184 @@ type JournalOptions struct {
 // in which case we log a warning. When following, we also miss a run when
 // two runs start between two consecutive checks for a new run.
 func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions) error {
-	var (
-		hasSeq bool
-		seq    uint64
-		offset uint64
-		lines  journalLines
-		follow = opts.Follow && !opts.HasSince
-		wait   = opts.Follow || opts.HasSince
-	)
+	jr := newJournalReader(opts)
 	for {
-		// 1. Read the next chunk of the run, or of the newest run. With
-		// since, we use it only until we know the seq of the run.
-		meta, data, err := c.journalOnce(ctx, &journalRequest{
-			workflow: opts.Workflow,
-			hasSeq:   hasSeq,
-			seq:      seq,
-			hasSince: opts.HasSince && !hasSeq,
-			since:    opts.Since,
-			offset:   offset,
-			wait:     wait,
-		})
-		switch {
-		case errors.Is(err, errNotYetStarted):
-			if err := journalSleep(ctx); err != nil {
-				return err
-			}
-			continue
-		case errors.Is(err, ErrNotFound) && follow:
-			if hasSeq {
-				// The journal evicted the run while we were reading it.
-				opts.Logger.Warn("journal: run evicted", slog.Uint64("seq", seq))
-				hasSeq, offset, lines = false, 0, journalLines{}
-			}
-			if err := journalSleep(ctx); err != nil {
-				return err
-			}
-			continue
-		case err != nil:
-			return err
-		}
-		if !hasSeq {
-			hasSeq, seq = true, meta.Seq
-		}
+		// 1. Send the request that the state calls for. This does not
+		// mutate the state.
+		meta, data, err := c.journalOnce(ctx, jr.request())
 
-		// 2. Write the complete lines, handling lost bytes. When offset is
-		// zero, the run started before the oldest byte in the buffer, so
-		// we skip the cut line without warning: we never had those bytes.
-		if meta.Start > offset {
-			if offset > 0 {
-				opts.Logger.Warn("journal: lost bytes", slog.Uint64("count", meta.Start-offset))
-			}
-			lines.lose()
-		}
-		offset = meta.Start + uint64(len(data))
-		if out := lines.add(data); len(out) > 0 {
-			if _, err := w.Write(out); err != nil {
-				return err
-			}
-		}
-
-		// 3. Decide whether to continue reading the run.
-		switch {
-		case !meta.EOF && len(data) > 0:
-			continue // there may be more data
-		case !meta.EOF && wait:
-			continue // the long poll timed out
-		case !meta.EOF:
-			return nil // we read all the lines that exist
-		}
-		if lines.incomplete() {
-			opts.Logger.Warn("journal: dropping incomplete last line")
-		}
-		if !follow {
-			return nil
-		}
-
-		// 4. Wait for a newer run, then read it from the start.
-		newSeq, err := c.journalWaitNewRun(ctx, opts.Workflow, seq)
+		// 2. Update the state using the response, writing the complete
+		// lines to w, and decide what to do next.
+		action, err := jr.update(w, meta, data, err)
 		if err != nil {
 			return err
 		}
-		opts.Logger.Info("journal: new run", slog.Uint64("seq", newSeq))
-		seq, offset, lines = newSeq, 0, journalLines{}
+
+		// 3. Act on the decision.
+		switch action {
+		case journalActionDone:
+			return nil
+		case journalActionSleep:
+			if err := journalSleep(ctx); err != nil {
+				return err
+			}
+		default:
+			runtimex.Assert(action == journalActionContinue)
+		}
 	}
 }
 
-// journalWaitNewRun polls the newest run of the workflow until its
-// seq differs from seq, and returns the new seq.
-func (c *Client) journalWaitNewRun(ctx context.Context, workflow string, seq uint64) (uint64, error) {
-	for {
-		if err := journalSleep(ctx); err != nil {
-			return 0, err
+// journalPhase is the phase of a [*journalReader].
+type journalPhase int
+
+const (
+	// journalFind means that we do not know the seq of the run yet. We
+	// ask for the newest run, or for the run selected by since.
+	journalFind = journalPhase(iota)
+
+	// journalRead means that we are reading the run with seq.
+	journalRead
+
+	// journalNext means that the run with seq is over, and that we
+	// poll the newest run until its seq changes. Only when following.
+	journalNext
+)
+
+// journalAction is what [*Client.Journal] does after a response.
+type journalAction int
+
+const (
+	// journalActionContinue means sending the next request at once.
+	journalActionContinue = journalAction(iota)
+
+	// journalActionSleep means sleeping before sending the next request.
+	journalActionSleep
+
+	// journalActionDone means returning nil.
+	journalActionDone
+)
+
+// journalReader is the state of [*Client.Journal].
+type journalReader struct {
+	// follow means switching to newer runs after the end of the run.
+	follow bool
+
+	// lines reassembles the lines of the run.
+	lines journalLines
+
+	// offset is the offset of the next byte to read in the run.
+	offset uint64
+
+	// opts contains the options.
+	opts *JournalOptions
+
+	// phase is the current phase.
+	phase journalPhase
+
+	// seq is the seq of the run, valid unless the phase is [journalFind].
+	seq uint64
+
+	// wait means long polling while reading the run.
+	wait bool
+}
+
+// newJournalReader creates a [*journalReader] in the [journalFind] phase.
+//
+// With since, we read a single run until its end, so we ignore Follow.
+func newJournalReader(opts *JournalOptions) *journalReader {
+	return &journalReader{
+		follow: opts.Follow && !opts.HasSince,
+		lines:  journalLines{},
+		offset: 0,
+		opts:   opts,
+		phase:  journalFind,
+		seq:    0,
+		wait:   opts.Follow || opts.HasSince,
+	}
+}
+
+// request returns the request for the current phase.
+func (jr *journalReader) request() *journalRequest {
+	req := &journalRequest{workflow: jr.opts.Workflow, wait: jr.wait}
+	switch jr.phase {
+	case journalFind:
+		req.hasSince, req.since = jr.opts.HasSince, jr.opts.Since
+	case journalRead:
+		req.hasSeq, req.seq, req.offset = true, jr.seq, jr.offset
+	default:
+		runtimex.Assert(jr.phase == journalNext)
+		req.wait = false // the newest run may still be the old one
+	}
+	return req
+}
+
+// update updates the state using the response to [*journalReader.request],
+// writes the complete lines to w, and returns what to do next.
+func (jr *journalReader) update(
+	w io.Writer, meta *journalMetadata, data []byte, err error) (journalAction, error) {
+	// 1. Handle the responses without data. When following, a missing run
+	// is either not there yet, or evicted while we were reading it.
+	switch {
+	case errors.Is(err, errNotYetStarted):
+		return journalActionSleep, nil
+	case errors.Is(err, ErrNotFound) && jr.follow:
+		if jr.phase == journalRead {
+			jr.opts.Logger.Warn("journal: run evicted", slog.Uint64("seq", jr.seq))
+			jr.phase, jr.offset, jr.lines = journalFind, 0, journalLines{}
 		}
-		meta, _, err := c.journalOnce(ctx, &journalRequest{workflow: workflow, wait: false})
-		switch {
-		case errors.Is(err, ErrNotFound):
-			continue // the journal evicted all the runs of the workflow
-		case err != nil:
-			return 0, err
-		case meta.Seq != seq:
-			return meta.Seq, nil
+		return journalActionSleep, nil
+	case err != nil:
+		return journalActionDone, err
+	}
+
+	// 2. Adopt the run. When waiting for a newer run, the data of the
+	// old run is stale, while the data of a newer run is its start.
+	switch jr.phase {
+	case journalFind:
+		jr.phase, jr.seq = journalRead, meta.Seq
+	case journalNext:
+		if meta.Seq == jr.seq {
+			return journalActionSleep, nil
+		}
+		jr.opts.Logger.Info("journal: new run", slog.Uint64("seq", meta.Seq))
+		jr.phase, jr.seq, jr.offset, jr.lines = journalRead, meta.Seq, 0, journalLines{}
+	default:
+		runtimex.Assert(jr.phase == journalRead)
+	}
+
+	// 3. Write the complete lines, handling lost bytes. When offset is
+	// zero, the run started before the oldest byte in the buffer, so
+	// we skip the cut line without warning: we never had those bytes.
+	if meta.Start > jr.offset {
+		if jr.offset > 0 {
+			jr.opts.Logger.Warn("journal: lost bytes", slog.Uint64("count", meta.Start-jr.offset))
+		}
+		jr.lines.lose()
+	}
+	jr.offset = meta.Start + uint64(len(data))
+	if out := jr.lines.add(data); len(out) > 0 {
+		if _, err := w.Write(out); err != nil {
+			return journalActionDone, err
 		}
 	}
+
+	// 4. Decide whether to continue reading the run.
+	switch {
+	case !meta.EOF && len(data) > 0:
+		return journalActionContinue, nil // there may be more data
+	case !meta.EOF && jr.wait:
+		return journalActionContinue, nil // the long poll timed out
+	case !meta.EOF:
+		return journalActionDone, nil // we read all the lines that exist
+	}
+	if jr.lines.incomplete() {
+		jr.opts.Logger.Warn("journal: dropping incomplete last line")
+	}
+	if !jr.follow {
+		return journalActionDone, nil
+	}
+	jr.phase = journalNext
+	return journalActionSleep, nil
 }
 
 // journalSleep sleeps for [journalFollowInterval], or until ctx is done.
