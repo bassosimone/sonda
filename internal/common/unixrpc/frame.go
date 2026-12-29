@@ -50,7 +50,8 @@ type frameWriteCloser struct {
 }
 
 type frameWriteCloserConn interface {
-	io.WriteCloser
+	io.Writer
+	CloseWithError(err error) error
 	Flush() error
 	LockWrite()
 	UnlockWrite()
@@ -92,16 +93,19 @@ func (w *frameWriteCloser) writeFrameLocked(b []byte) (int, error) {
 	header[1] = uint8((len(b) >> 8) & 0xff)
 	header[2] = uint8(len(b) & 0xff)
 	if _, err := w.bc.Write(header[:]); err != nil {
-		w.bc.Close()
-		return 0, WriteFrameIOError{err}
+		err = WriteFrameIOError{err}
+		w.bc.CloseWithError(err)
+		return 0, err
 	}
 	if _, err := w.bc.Write(b); err != nil {
-		w.bc.Close()
-		return 0, WriteFrameIOError{err}
+		err = WriteFrameIOError{err}
+		w.bc.CloseWithError(err)
+		return 0, err
 	}
 	if err := w.bc.Flush(); err != nil {
-		w.bc.Close()
-		return 0, WriteFrameIOError{err}
+		err = WriteFrameIOError{err}
+		w.bc.CloseWithError(err)
+		return 0, err
 	}
 	return len(b), nil
 }

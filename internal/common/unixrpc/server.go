@@ -188,8 +188,8 @@ type Handler interface {
 func (sx *Server) serveConn(
 	ctx context.Context, handler Handler, conn net.Conn, logger *slog.Logger) (int64, error) {
 	// 1. Setup a per-conn context
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 
 	// 2. Automatically close the conn when leaving the scope or the context chain is done
 	defer conn.Close()
@@ -198,10 +198,14 @@ func (sx *Server) serveConn(
 	})
 	defer stop()
 
+	// 3. Cancel the context when writing a response frame fails, because
+	// the client is gone, and the handler should stop working for nobody.
+	// The frame writer closes the conn on any write error (see frame.go).
 	bconn := newBufConn(conn, sx.WriteTimeout)
+	fconn := &cancelOnCloseConn{bufConn: bconn, cancel: cancel}
 	var nreq int64
 	for {
-		// 3. make sure we're still in the game.
+		// 4. make sure we're still in the game.
 		bconn.SetReadDeadline(time.Now().Add(sx.IdleTimeout))
 		if _, err := bconn.Peek(1); err != nil {
 			if errors.Is(err, io.EOF) {
@@ -210,11 +214,11 @@ func (sx *Server) serveConn(
 			return nreq, causeOrError(ctx, err)
 		}
 
-		// 4. Set context for interacting with the handler.
+		// 5. Set context for interacting with the handler.
 		var (
-			events   = newFrameWriteCloser(bconn, frameResponseEvents)
-			respBody = newFrameWriteCloser(bconn, frameResponseBody)
-			trailer  = newFrameWriteCloser(bconn, frameResponseTrailer)
+			events   = newFrameWriteCloser(fconn, frameResponseEvents)
+			respBody = newFrameWriteCloser(fconn, frameResponseBody)
+			trailer  = newFrameWriteCloser(fconn, frameResponseTrailer)
 		)
 		srr := &ServerRequestReader{
 			already:   false,
@@ -227,21 +231,34 @@ func (sx *Server) serveConn(
 			trailer:   trailer,
 		}
 
-		// 5. Defer to the configured handler.
+		// 6. Defer to the configured handler.
 		bconn.SetReadDeadline(time.Now().Add(sx.RequestTimeout))
 		handler.Handle(ctx, srr)
 		nreq++
 
-		// 6. Make sure that the handler did finish reading.
+		// 7. Make sure that the handler did finish reading.
 		if !srr.didfinish {
 			return nreq, TransferProtocolError("handler did not finish reading")
 		}
 
-		// 7. Make sure that all streams are properly terminated.
+		// 8. Make sure that all streams are properly terminated.
 		if err := serverCloseAll(events, respBody, trailer); err != nil {
 			return nreq, causeOrError(ctx, err)
 		}
 	}
+}
+
+// cancelOnCloseConn is a [*bufConn] that cancels a context, using the
+// error as the cause, when the frame writer closes it after an error.
+type cancelOnCloseConn struct {
+	*bufConn
+	cancel context.CancelCauseFunc
+}
+
+// CloseWithError implements [frameWriteCloserConn].
+func (c *cancelOnCloseConn) CloseWithError(err error) error {
+	c.cancel(err)
+	return c.bufConn.Close()
 }
 
 type connDeadlineSetter interface {

@@ -48,6 +48,12 @@ func newBufConn(conn net.Conn, writeTimeout time.Duration) *bufConn {
 
 var _ net.Conn = &bufConn{}
 
+// CloseWithError closes the conn. The error says why: we ignore it here,
+// but [*cancelOnCloseConn] uses it.
+func (c *bufConn) CloseWithError(err error) error {
+	return c.Close()
+}
+
 // Close implements [net.Conn].
 func (c *bufConn) Close() error {
 	c.gone.Store(true)
