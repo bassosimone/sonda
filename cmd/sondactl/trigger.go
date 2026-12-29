@@ -69,7 +69,7 @@ func triggerMain(ctx context.Context, args []string) error {
 	// 4. Send the trigger request to `sonda-scand`. The client applies
 	// a timeout to each request.
 	clnt := controlrpc.NewClient(env, controlSocket)
-	_, err := clnt.Trigger(ctx, workflow)
+	err := clnt.Trigger(ctx, workflow)
 
 	// 5. Map the error to the exit code.
 	var operr *net.OpError

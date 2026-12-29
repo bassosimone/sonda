@@ -88,59 +88,6 @@ func (sx *State) Lookup(name string) (*Buffer, bool) {
 	return buf, buf != nil
 }
 
-// NextSeq returns the sequence number of the next workflow run.
-//
-// A client that reads it before causing a run (e.g., by creating a trigger
-// marker) can then use [*State.Since] to select a run that started after it.
-func (sx *State) NextSeq() uint64 {
-	sx.mu.Lock()
-	defer sx.mu.Unlock()
-	return sx.p
-}
-
-// ErrNotYetStarted indicates that the run selected by [*State.Since] has not
-// started yet.
-var ErrNotYetStarted = errors.New("journal: run not yet started")
-
-// ErrNoSuchRun indicates that the journal does not remember the run selected
-// by [*State.Since]. The journal cannot tell whether the run was evicted.
-var ErrNoSuchRun = errors.New("journal: no such run (it may have been evicted)")
-
-// Since returns the oldest [*Buffer] for the given workflow whose sequence
-// number is greater than or equal to seq.
-//
-// When there is no such run, it returns [ErrNotYetStarted] when the journal
-// still remembers all the runs since seq, so the run cannot have been evicted.
-// Otherwise, and with [ScandName], it returns [ErrNoSuchRun].
-func (sx *State) Since(name string, seq uint64) (*Buffer, error) {
-	if name == ScandName {
-		return nil, ErrNoSuchRun
-	}
-	sx.mu.Lock()
-	defer sx.mu.Unlock()
-
-	// 1. Search for the oldest matching run.
-	var buf *Buffer
-	for _, entry := range sx.rec {
-		if entry == nil || entry.name != name || entry.seq < seq {
-			continue
-		}
-		if buf == nil || entry.seq < buf.seq {
-			buf = entry
-		}
-	}
-	if buf != nil {
-		return buf, nil
-	}
-
-	// 2. The journal remembers the runs in [sx.p-historySize, sx.p), start
-	// included, end excluded. We compare differences to avoid overflow.
-	if seq >= sx.p || sx.p-seq <= historySize {
-		return nil, ErrNotYetStarted
-	}
-	return nil, ErrNoSuchRun
-}
-
 // Get returns the [*Buffer] for the given workflow with the given sequence
 // number, also when a newer one exists. It returns false when the journal no
 // longer remembers the run, or when the run belongs to another workflow.

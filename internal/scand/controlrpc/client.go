@@ -47,33 +47,20 @@ func NewClient(env *testable.Environ, socketPath string) *Client {
 
 // Disable disables a workflow.
 func (c *Client) Disable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathDisable, workflow, &simpleResponse{})
+	return c.call(ctx, pathDisable, workflow)
 }
 
 // Enable enables a workflow.
 func (c *Client) Enable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathEnable, workflow, &simpleResponse{})
+	return c.call(ctx, pathEnable, workflow)
 }
 
-// Trigger asks to run a workflow as soon as possible. On success, it returns
-// the value to use as [JournalOptions.Since] to follow the triggered run.
-func (c *Client) Trigger(ctx context.Context, workflow string) (uint64, error) {
-	var resp triggerResponse
-	err := c.call(ctx, pathTrigger, workflow, &resp)
-	return resp.Since, err
+// Trigger asks to run a workflow as soon as possible.
+func (c *Client) Trigger(ctx context.Context, workflow string) error {
+	return c.call(ctx, pathTrigger, workflow)
 }
 
-// response is a response containing an error message.
-type response interface {
-	errorMessage() string
-}
-
-func (r *simpleResponse) errorMessage() string { return r.Error }
-
-func (r *triggerResponse) errorMessage() string { return r.Error }
-
-// call sends the request and decodes the response into resp.
-func (c *Client) call(ctx context.Context, path, workflow string, resp response) error {
+func (c *Client) call(ctx context.Context, path, workflow string) error {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -81,21 +68,22 @@ func (c *Client) call(ctx context.Context, path, workflow string, resp response)
 	req := runtimex.PanicOnError1(http.NewRequestWithContext(
 		ctx, http.MethodPost, "http://localhost"+path, bytes.NewReader(body)))
 	req.Header.Set("Content-Type", "application/json")
-	httpResp, err := c.hc.Do(req)
+	resp, err := c.hc.Do(req)
 	if err != nil {
 		return err
 	}
-	defer httpResp.Body.Close()
+	defer resp.Body.Close()
 
 	// 2. Read the response. The error message of the server is the most
 	// specific error. Otherwise, the status is more specific than a decoding
 	// error (e.g., the mux answers 404 with a plain text body).
-	err = json.NewDecoder(io.LimitReader(httpResp.Body, maxResponseBodySize)).Decode(resp)
+	var sresp simpleResponse
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&sresp)
 	switch {
-	case resp.errorMessage() != "":
-		return errors.New(resp.errorMessage())
-	case httpResp.StatusCode != http.StatusOK:
-		return fmt.Errorf("controlrpc: unexpected status: %s", httpResp.Status)
+	case sresp.Error != "":
+		return errors.New(sresp.Error)
+	case resp.StatusCode != http.StatusOK:
+		return fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
 	default:
 		return err
 	}

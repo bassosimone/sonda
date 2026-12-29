@@ -340,7 +340,7 @@ func serveMain(ctx context.Context, args []string) error {
 
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jx, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

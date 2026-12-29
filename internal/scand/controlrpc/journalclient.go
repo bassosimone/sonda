@@ -28,24 +28,13 @@ const journalRequestTimeout = journalCalmDelay + journalPollTimeout + 5*time.Sec
 // and there is no run to read (no run yet, or the run is over).
 const journalFollowInterval = time.Second
 
-// errNotYetStarted indicates that the server answered 202 Accepted because
-// the run selected with since has not started yet.
-var errNotYetStarted = errors.New("controlrpc: run not yet started")
-
 // JournalOptions contains the options for [*Client.Journal].
 type JournalOptions struct {
 	// Follow keeps reading after the end of the run, switching to newer runs.
 	Follow bool
 
-	// HasSince selects the run using Since.
-	HasSince bool
-
 	// Logger reports lost bytes and run switches.
 	Logger *slog.Logger
-
-	// Since selects the oldest run with sequence number >= Since (e.g., the
-	// value returned by [*Client.Trigger]). Used only when HasSince is true.
-	Since uint64
 
 	// Workflow is the workflow name (e.g., `ndt.yml`), or the empty
 	// string to read the logs of the process serving the control socket.
@@ -62,9 +51,6 @@ type JournalOptions struct {
 // Follow, it waits for the run to start, and after the end of the run, it
 // switches to the next run. Then, it returns only on error, including
 // when ctx is done.
-//
-// With HasSince, it reads the run selected by Since, waiting for it to start,
-// and returns nil at the end of the run, ignoring Follow.
 //
 // Lines may be lost when the journal overwrites them before we read them,
 // in which case we log a warning. When following, we also miss a run when
@@ -102,7 +88,7 @@ type journalPhase int
 
 const (
 	// journalFind means that we do not know the seq of the run yet. We
-	// ask for the newest run, or for the run selected by since.
+	// ask for the newest run.
 	journalFind = journalPhase(iota)
 
 	// journalRead means that we are reading the run with seq.
@@ -129,7 +115,8 @@ const (
 
 // journalReader is the state of [*Client.Journal].
 type journalReader struct {
-	// follow means switching to newer runs after the end of the run.
+	// follow means long polling while reading the run, and switching to
+	// newer runs after the end of the run.
 	follow bool
 
 	// lines reassembles the lines of the run.
@@ -146,32 +133,26 @@ type journalReader struct {
 
 	// seq is the seq of the run, valid unless the phase is [journalFind].
 	seq uint64
-
-	// wait means long polling while reading the run.
-	wait bool
 }
 
 // newJournalReader creates a [*journalReader] in the [journalFind] phase.
-//
-// With since, we read a single run until its end, so we ignore Follow.
 func newJournalReader(opts *JournalOptions) *journalReader {
 	return &journalReader{
-		follow: opts.Follow && !opts.HasSince,
+		follow: opts.Follow,
 		lines:  journalLines{},
 		offset: 0,
 		opts:   opts,
 		phase:  journalFind,
 		seq:    0,
-		wait:   opts.Follow || opts.HasSince,
 	}
 }
 
 // request returns the request for the current phase.
 func (jr *journalReader) request() *journalRequest {
-	req := &journalRequest{workflow: jr.opts.Workflow, wait: jr.wait}
+	req := &journalRequest{workflow: jr.opts.Workflow, wait: jr.follow}
 	switch jr.phase {
 	case journalFind:
-		req.hasSince, req.since = jr.opts.HasSince, jr.opts.Since
+		// ask for the newest run
 	case journalRead:
 		req.hasSeq, req.seq, req.offset = true, jr.seq, jr.offset
 	default:
@@ -188,8 +169,6 @@ func (jr *journalReader) update(
 	// 1. Handle the responses without data. When following, a missing run
 	// is either not there yet, or evicted while we were reading it.
 	switch {
-	case errors.Is(err, errNotYetStarted):
-		return journalActionSleep, nil
 	case errors.Is(err, ErrNotFound) && jr.follow:
 		if jr.phase == journalRead {
 			jr.opts.Logger.Warn("journal: run evicted", slog.Uint64("seq", jr.seq))
@@ -235,7 +214,7 @@ func (jr *journalReader) update(
 	switch {
 	case !meta.EOF && len(data) > 0:
 		return journalActionContinue, nil // there may be more data
-	case !meta.EOF && jr.wait:
+	case !meta.EOF && jr.follow:
 		return journalActionContinue, nil // the long poll timed out
 	case !meta.EOF:
 		return journalActionDone, nil // we read all the lines that exist
@@ -264,16 +243,13 @@ func journalSleep(ctx context.Context) error {
 
 // journalOnce sends a single journal request and returns the metadata and
 // the data. A 404 status (e.g., no such run) returns an error wrapping
-// [ErrNotFound]. A 202 status returns [errNotYetStarted].
+// [ErrNotFound].
 func (c *Client) journalOnce(ctx context.Context, jr *journalRequest) (*journalMetadata, []byte, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	query := url.Values{}
 	query.Set("workflow", jr.workflow)
 	if jr.hasSeq {
 		query.Set("seq", strconv.FormatUint(jr.seq, 10))
-	}
-	if jr.hasSince {
-		query.Set("since", strconv.FormatUint(jr.since, 10))
 	}
 	query.Set("offset", strconv.FormatUint(jr.offset, 10))
 	query.Set("wait", strconv.FormatBool(jr.wait))
@@ -304,8 +280,6 @@ func (c *Client) journalOnce(ctx context.Context, jr *journalRequest) (*journalM
 		return nil, nil, fmt.Errorf("%w: %s", ErrNotFound, meta.Error)
 	case meta.Error != "":
 		return nil, nil, errors.New(meta.Error)
-	case resp.StatusCode == http.StatusAccepted:
-		return nil, nil, errNotYetStarted
 	case resp.StatusCode != http.StatusOK:
 		return nil, nil, fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
 	case err != nil:

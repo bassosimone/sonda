@@ -44,8 +44,6 @@ type journalRequest struct {
 	workflow string
 	hasSeq   bool
 	seq      uint64
-	hasSince bool
-	since    uint64
 	offset   uint64
 	wait     bool
 }
@@ -67,12 +65,9 @@ func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathJournal, h.journal)
 }
 
-// journal handles `GET /api/journal?workflow=W&seq=S&since=K&offset=N&wait=B`.
+// journal handles `GET /api/journal?workflow=W&seq=S&offset=N&wait=B`.
 //
-// Without seq, it reads the newest run of the workflow. With since, it
-// reads the oldest run of the workflow with sequence number >= K, and it
-// answers 202 with no events when that run has not started yet (see
-// [*journal.State.Since]). It is an error to pass both seq and since. Without offset,
+// Without seq, it reads the newest run of the workflow. Without offset,
 // it reads from the start of the run. When there are no new events, it
 // waits up to [journalPollTimeout] and may answer with no events. With
 // a false wait (e.g., `wait=0`), it does not wait: this allows a client
@@ -109,24 +104,9 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 		buf   *journal.Buffer
 		found bool
 	)
-	switch {
-	case req.hasSince:
-		var err error
-		buf, err = h.jx.Since(req.workflow, req.since)
-		if errors.Is(err, journal.ErrNotYetStarted) {
-			// Keep this at Debug: the client polls until the run starts.
-			logger.Debug("journal", slog.Int("statusCode", http.StatusAccepted))
-			journalWrite(rw, http.StatusAccepted, &journalMetadata{}, nil)
-			return
-		}
-		if err != nil {
-			journalError(logger, rw, http.StatusNotFound, err.Error())
-			return
-		}
-		found = true
-	case req.hasSeq:
+	if req.hasSeq {
 		buf, found = h.jx.Get(req.workflow, req.seq)
-	default:
+	} else {
 		buf, found = h.jx.Lookup(req.workflow)
 	}
 	if !found {
@@ -175,16 +155,6 @@ func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
 			return nil, err
 		}
 		req.hasSeq, req.seq = true, seq
-	}
-	if query.Has("since") {
-		since, err := strconv.ParseUint(query.Get("since"), 10, 64)
-		if err != nil {
-			return nil, err
-		}
-		req.hasSince, req.since = true, since
-	}
-	if req.hasSeq && req.hasSince {
-		return nil, errors.New("cannot use both seq and since")
 	}
 	if query.Has("offset") {
 		offset, err := strconv.ParseUint(query.Get("offset"), 10, 64)

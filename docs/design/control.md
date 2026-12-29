@@ -28,10 +28,7 @@ change the workflows, and the journal.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 
-- Trigger does not wait for the run. It answers `{"error": "",
-  "since": N}`, where N is the seq of the next run (see below), read
-  before creating the marker. Scan removes the marker before giving
-  the run its seq, so the triggered run has seq >= N.
+- Trigger does not wait for the run.
 
 ## Journal
 
@@ -51,11 +48,6 @@ change the workflows, and the journal.
   of a run from offset N. Without seq, it reads the newest run of the
   workflow. Without data to return, it waits up to 5 s, unless `wait`
   is false.
-
-- With `since=K` instead of seq, it reads the oldest run of the
-  workflow with seq >= K. While that run has not started, it answers
-  202 with no data, and the client polls. It answers 404 when the
-  journal may have evicted the run.
 
 - The response body is a JSON line with the metadata
   (`{"error","seq","start","eof"}`), then the bytes from `start`. The
@@ -89,12 +81,8 @@ Rejected alternatives:
 
 ## Known Limitations
 
-- The run selected with the `since` of a trigger started after the
-  trigger, but it may be a run that started at the same time. Then,
-  the marker stays, and the triggered run follows.
-
-- A run waiting behind 16 or more runs of other workflows looks
-  evicted: the journal cannot tell the two cases apart.
+- A client cannot learn when a triggered run starts: right after a
+  trigger, the newest run may be the previous one.
 
 - A client following a workflow misses a run when two runs start
   between two checks, and cannot detect it, because seq is global.
