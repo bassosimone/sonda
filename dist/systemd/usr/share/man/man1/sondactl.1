@@ -44,6 +44,24 @@ to enable
 .IR workflow .
 Workflows are enabled by default.
 .TP
+\fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR]
+With
+.BR \-w ,
+print the events of the newest run of
+.IR workflow .
+Without it, print the logs of the process that serves the control socket:
+.BR sonda\-scand (8),
+or all the daemons with
+.BR "sonda serve" .
+The output contains one JSON object per line.
+With
+.BR \-f ,
+keep printing new lines and, at the end of the run, wait for the next run.
+The journal lives in the memory of
+.BR sonda\-scand (8)
+and keeps the last 16 runs and the last 256 KiB of each run and of the logs,
+so the output may miss lines.
+.TP
 .BI "trigger " workflow
 Ask
 .BR sonda\-scand (8)
@@ -91,6 +109,7 @@ group can connect to it.
 Socket used by
 .BR disable ,
 .BR enable ,
+.BR journal ,
 and
 .BR trigger .
 Only root and members of the
