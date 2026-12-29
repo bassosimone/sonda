@@ -5,6 +5,12 @@
 // The format is best effort: we format the events that tell what a run is
 // doing, we format the warnings and the errors with a generic format, and we
 // drop all the other lines, including the lines that are not JSON.
+//
+// When replacing is enabled, each ndt sample replaces the previous line
+// if that line was a sample of the same subtest. To do this, we write the
+// sample without its newline, and then we write either the newline or
+// "\r\033[K" (carriage return, then erase to the end of the line) before
+// the next line. This only makes sense when writing to a terminal.
 package journalfmt
 
 import (
@@ -25,16 +31,38 @@ type Writer struct {
 	// ndt maps the span ID and the subtest to the measurementStart event.
 	ndt map[string]*event
 
+	// pendingKey is the key of the last line, when we have not
+	// written its newline yet, otherwise it is empty.
+	pendingKey string
+
+	// replace enables replacing the previous line.
+	replace bool
+
 	// w is the underlying writer.
 	w io.Writer
 }
 
-// NewWriter creates a new [*Writer] writing to w.
-func NewWriter(w io.Writer) *Writer {
+// NewWriter creates a new [*Writer] writing to w. When replace is true,
+// the ndt samples replace each other (see the package documentation).
+//
+// When replace is true, call [*Writer.Flush] when done.
+func NewWriter(w io.Writer, replace bool) *Writer {
 	return &Writer{
-		ndt: map[string]*event{},
-		w:   w,
+		ndt:        map[string]*event{},
+		pendingKey: "",
+		replace:    replace,
+		w:          w,
 	}
+}
+
+// Flush writes the newline of the last line, if we have not written it yet.
+func (fw *Writer) Flush() error {
+	if fw.pendingKey == "" {
+		return nil
+	}
+	fw.pendingKey = ""
+	_, err := fw.w.Write([]byte("\n"))
+	return err
 }
 
 // Write implements [io.Writer].
@@ -43,7 +71,9 @@ func NewWriter(w io.Writer) *Writer {
 func (fw *Writer) Write(p []byte) (int, error) {
 	var out bytes.Buffer
 	for line := range bytes.Lines(p) {
-		fw.format(&out, line)
+		var text bytes.Buffer
+		key := fw.format(&text, line)
+		fw.emit(&out, text.Bytes(), key)
 	}
 	if out.Len() > 0 {
 		if _, err := fw.w.Write(out.Bytes()); err != nil {
@@ -85,17 +115,55 @@ type event struct {
 	UUID                   string          `json:"uuid"`
 }
 
-// format formats a single line, if we know how to format it.
-func (fw *Writer) format(out *bytes.Buffer, line []byte) {
-	// 1. Parse the line, dropping the lines that are not events.
-	var ev event
-	if err := json.Unmarshal(line, &ev); err != nil {
+// emit writes the formatted text of a line, which is empty when we
+// dropped the line, replacing the previous line when needed.
+func (fw *Writer) emit(out *bytes.Buffer, text []byte, key string) {
+	// 1. Do nothing for dropped lines, so they do not end a sequence of samples.
+	if len(text) <= 0 {
 		return
 	}
 
-	// 2. Format the events we know.
-	if fw.formatNDT(out, &ev) || formatPtnop(out, &ev) {
+	// 2. Without replacing, write the text as is.
+	if !fw.replace {
+		out.Write(text)
 		return
+	}
+
+	// 3. Finish the pending line, if any, either replacing or terminating it.
+	if fw.pendingKey != "" {
+		if key == fw.pendingKey {
+			out.WriteString("\r\033[K")
+		} else {
+			out.WriteString("\n")
+		}
+	}
+
+	// 4. Hold back the newline of the lines that the next line may replace.
+	fw.pendingKey = key
+	if key != "" {
+		text = bytes.TrimSuffix(text, []byte("\n"))
+	}
+	out.Write(text)
+}
+
+// format formats a single line, if we know how to format it, and returns
+// the key of the line: lines with the same nonempty key replace each other.
+func (fw *Writer) format(out *bytes.Buffer, line []byte) string {
+	// 1. Parse the line, dropping the lines that are not events.
+	var ev event
+	if err := json.Unmarshal(line, &ev); err != nil {
+		return ""
+	}
+
+	// 2. Format the events we know.
+	if fw.formatNDT(out, &ev) {
+		if ev.Msg == "gotIOSample" {
+			return "sample/" + ev.SpanID + "/" + ev.Subtest
+		}
+		return ""
+	}
+	if formatPtnop(out, &ev) {
+		return ""
 	}
 
 	// 3. Format the other warnings and errors.
@@ -103,10 +171,11 @@ func (fw *Writer) format(out *bytes.Buffer, line []byte) {
 	case "WARN", "ERROR":
 		if ev.Err != nil {
 			fmt.Fprintf(out, "  %s %s: %s\n", ev.Level, ev.Msg, *ev.Err)
-			return
+			return ""
 		}
 		fmt.Fprintf(out, "  %s %s\n", ev.Level, ev.Msg)
 	}
+	return ""
 }
 
 // formatDuration formats a duration with one decimal digit.

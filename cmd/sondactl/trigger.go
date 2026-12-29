@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
@@ -16,6 +17,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/journalfmt"
 	"github.com/bassosimone/vflag"
+	"golang.org/x/term"
 )
 
 const triggerShortDescr = "Run a workflow as soon as possible."
@@ -94,7 +96,8 @@ func triggerMain(ctx context.Context, args []string) error {
 	// 5. Follow the triggered run. When ctx is done (e.g., Ctrl-C), the user
 	// asked to stop, so this is a success.
 	if err == nil && follow {
-		var w io.Writer = journalfmt.NewWriter(env.Stdout)
+		fw := journalfmt.NewWriter(env.Stdout, isTerminal(env.Stdout))
+		var w io.Writer = fw
 		if jsonOutput {
 			w = env.Stdout
 		}
@@ -105,6 +108,9 @@ func triggerMain(ctx context.Context, args []string) error {
 			Since:    since,
 			Workflow: workflow,
 		})
+		if ferr := fw.Flush(); err == nil {
+			err = ferr
+		}
 		apiName = "controlrpc.Journal"
 		if ctx.Err() != nil {
 			return nil
@@ -124,4 +130,10 @@ func triggerMain(ctx context.Context, args []string) error {
 		env.Exit(4)
 	}
 	return nil
+}
+
+// isTerminal returns whether w is a terminal.
+func isTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
 }
