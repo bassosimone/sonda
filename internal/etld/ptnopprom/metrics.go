@@ -49,7 +49,7 @@ var metricsSpanLabels = append([]string{
 	"http_status",
 }, metricsStageLabels...)
 
-// metricsIOLabels are the labels of [*metricsSet.IOBytes].
+// metricsIOLabels are the labels of [*metricsSet.ConnAvgSpeeds].
 var metricsIOLabels = append([]string{"op"}, metricsStageLabels...)
 
 // metricsTimeBuckets are the histogram buckets in seconds.
@@ -69,7 +69,7 @@ var metricsSpeedBuckets = []float64{
 // newMetricsSet creates a [*metricsSet] registered into reg.
 func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 	f := promauto.With(reg)
-	return &metricsSet{
+	ms := &metricsSet{
 		Spans: f.NewCounterVec(prometheus.CounterOpts{
 			Name: "sonda_ptnop_spans_total",
 			Help: "Number of ptnop spans processed.",
@@ -108,7 +108,7 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 		IOBytes: f.NewCounterVec(prometheus.CounterOpts{
 			Name: "sonda_ptnop_io_bytes_total",
 			Help: "Application-layer bytes read and written on ptnop conns.",
-		}, metricsIOLabels),
+		}, []string{"op"}),
 
 		ConnAvgSpeeds: f.NewHistogramVec(prometheus.HistogramOpts{
 			Name:    "sonda_ptnop_conn_avg_speed_bits_per_second",
@@ -116,6 +116,11 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Buckets: metricsSpeedBuckets,
 		}, metricsIOLabels),
 	}
+
+	// Create the series now. Otherwise, increase() misses the first span,
+	// because it does not see the change from zero.
+	ms.addIOBytes(0, 0)
+	return ms
 }
 
 // Observe updates the metrics using the given unified event.
@@ -164,11 +169,8 @@ func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
 	metricsObserveStageDuration(
 		ms.TLSHandshakeSeconds, stage, uue.TLSHandshakeDuration, uue.TLSHandshakeErr)
 
-	// 3. Count the bytes, skipping zero-bytes entries to avoid creating series for
-	// spans that never exchanged data (e.g., a failed TCP connect).
-	metricsAddIOBytes(ms.IOBytes, stage, "read", uue.ReadBytesTot)
-
-	metricsAddIOBytes(ms.IOBytes, stage, "write", uue.WriteBytesTot)
+	// 3. Count the bytes.
+	ms.addIOBytes(uue.ReadBytesTot, uue.WriteBytesTot)
 
 	// 4. Measure average speed since connectDone until closeStart
 	metricsObserveConnAverageSpeed(
@@ -178,12 +180,10 @@ func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
 		ms.ConnAvgSpeeds, uue.ConnLifetime, uue.WriteBytesTot, "write", stage)
 }
 
-func metricsAddIOBytes(cv *prometheus.CounterVec, stage prometheus.Labels, op string, count int64) {
-	if count > 0 {
-		labels := prometheus.Labels{"op": op}
-		maps.Copy(labels, stage)
-		cv.With(labels).Add(float64(count))
-	}
+// addIOBytes counts the bytes read and written by a span.
+func (ms *metricsSet) addIOBytes(read, written int64) {
+	ms.IOBytes.WithLabelValues("read").Add(float64(max(0, read)))
+	ms.IOBytes.WithLabelValues("write").Add(float64(max(0, written)))
 }
 
 // metricsObserveStageDuration observes the duration of a stage if it succeeded.

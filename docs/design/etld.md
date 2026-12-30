@@ -116,6 +116,9 @@ At startup, and then every hour, ETL maintains each archive:
   those read during the upload, are the overhead of the TLS handshake
   and of the counterflow messages.
 
+- The ptnop and ndt I/O bytes measure how much sonda consumes, so
+  they have no labels for the destination and the network.
+
 - On Linux, ETL also exports the resource usage of the sonda cgroup
   slice (`sonda_slice_*`), read at each fetch.
 
