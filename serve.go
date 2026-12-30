@@ -42,6 +42,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
+	"github.com/bassosimone/sonda/internal/scand/workflows"
 	"github.com/bassosimone/vflag"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -339,16 +340,16 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.MeasuredRuntimeDir = measuredRunDir
 	cfg.SpoolDir = spoolDir
 	cfg.StateDir = stateDir
-	cfg.WorkflowDirs = []string{workflowsDir, userWorkflows}
+	store := workflows.NewStore(env, workflowsDir, userWorkflows)
 	jobs := jobcontrol.NewJobs()
 	wakeup := scand.NewWakeup()
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, jobs, wakeup, jx)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, jobs, wakeup, jx, store)
 	})
 
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, store, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jobs, jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

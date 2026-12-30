@@ -9,10 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"maps"
 	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/bassosimone/runtimex"
@@ -27,6 +24,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
 	"github.com/bassosimone/sonda/internal/scand/spool"
+	"github.com/bassosimone/sonda/internal/scand/workflows"
 )
 
 // Config contains the [Run] configuration.
@@ -44,21 +42,15 @@ type Config struct {
 
 	// StateDir is the state directory containing scand's state.
 	StateDir string
-
-	// WorkflowDirs contains the directories containing the `*.yml` workflow
-	// files. When a file name appears in more than one directory, the file
-	// in the last directory wins.
-	WorkflowDirs []string
 }
 
-// NewConfig returns a [*Config] using the default paths and no workflow directories.
+// NewConfig returns a [*Config] using the default paths.
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
 		SpoolDir:           config.SpoolDir,
 		StateDir:           config.ScanStateDir,
-		WorkflowDirs:       []string{},
 	}
 }
 
@@ -88,13 +80,11 @@ type Journal interface {
 	WorkflowWriter(name string) io.Writer
 }
 
-// Run loads the scheduler state and the `*.yml` workflow files in the
-// workflow directories, sorted by name, runs, in order, the enabled due
-// workflows (see [Config]) and those with a pending job, and asks
+// Run loads the scheduler state and the workflows in store, runs, sorted
+// by name, the enabled due workflows (see [Config]) and those with a pending job, and asks
 // `sonda-etld` to ingest the results of each workflow.
 //
-// It skips, with a warning, each workflow directory that does not exist
-// and each workflow file that it cannot load.
+// It skips, with a warning, each workflow that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot load the scheduler
 // state, when it cannot read a workflow directory or the `disabled`
@@ -112,6 +102,7 @@ func Run(
 	cfg *Config,
 	jobs *jobcontrol.Jobs,
 	journal Journal,
+	store *workflows.Store,
 ) (*Result, error) {
 	result := &Result{}
 
@@ -137,55 +128,29 @@ func Run(
 		// continue like we succeeded
 	}
 
-	// 2. Load the workflow files, skipping those we cannot load.
-	//
-	// We first map each file name to its path, so that, when a file name
-	// appears in more than one directory, the last directory wins. Then,
-	// we load the files sorted by name.
-	paths := map[string]string{}
-	for _, dir := range cfg.WorkflowDirs {
-		entries, err := env.ReadDir(dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			logger.Warn(
-				"reading workflow dir",
-				slog.Any("err", err),
-				slog.String("path", dir),
-			)
-			continue
-		}
-		if err != nil {
-			logger.Error(
-				"reading workflow dir",
-				slog.Any("err", err),
-				slog.String("path", dir),
-			)
-			return nil, err
-		}
-		for _, dentry := range entries {
-			if dentry.IsDir() || !strings.HasSuffix(dentry.Name(), ".yml") {
-				continue
-			}
-			paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
-		}
+	// 2. Load the workflows, skipping those we cannot load.
+	names, err := store.List(logger)
+	if err != nil {
+		logger.Error("store.List", slog.Any("err", err))
+		return nil, err
 	}
 	disabled, err := readMarkers(env, logger, cfg.DisabledDir())
 	if err != nil {
 		return nil, err
 	}
 	var specs []*scheduler.WorkflowSpec
-	for _, name := range slices.Sorted(maps.Keys(paths)) {
-		entry := paths[name]
-		spec, err := state.LoadWorkflowSpec(env, entry)
+	for _, name := range names {
+		data, err := store.ReadSpec(name)
 		if err != nil {
 			logger.Warn(
 				"loading workflow spec",
 				slog.Any("err", err),
-				slog.String("path", entry),
+				slog.String("workflow", name),
 			)
 			result.Errors = append(result.Errors, err)
 			continue
 		}
-		specs = append(specs, spec)
+		specs = append(specs, &scheduler.WorkflowSpec{Data: data, Name: name})
 	}
 	if len(specs) <= 0 {
 		logger.Error("no workflow spec loaded; nothing to do.")

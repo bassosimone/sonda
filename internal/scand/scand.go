@@ -13,6 +13,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
+	"github.com/bassosimone/sonda/internal/scand/workflows"
 )
 
 // retryDelay is the delay before the next scan when a scan fails.
@@ -29,11 +30,12 @@ const retryDelay = time.Minute
 // changes to the workflows (e.g., enabling one) without waiting for
 // the next run. Senders must not block (see [NewWakeup]).
 func ScanLoop(ctx context.Context, env *testable.Environ, logger *slog.Logger,
-	cfg *scan.Config, jobs *jobcontrol.Jobs, wakeup <-chan struct{}, journal scan.Journal) {
+	cfg *scan.Config, jobs *jobcontrol.Jobs, wakeup <-chan struct{}, journal scan.Journal,
+	store *workflows.Store) {
 	for {
 		logger.Debug("running")
 		wait := retryDelay
-		if result, err := scan.Run(ctx, env, logger, cfg, jobs, journal); err == nil {
+		if result, err := scan.Run(ctx, env, logger, cfg, jobs, journal, store); err == nil {
 			wait = max(0, time.Until(result.NextRun))
 		}
 		logger.Debug("waiting", slog.Duration("wait", wait))

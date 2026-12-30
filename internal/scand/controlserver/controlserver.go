@@ -16,6 +16,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/scan"
+	"github.com/bassosimone/sonda/internal/scand/workflows"
 )
 
 // workflowNameRegexp matches the workflow file names that we accept.
@@ -31,15 +32,16 @@ type Handler struct {
 	cfg    *scan.Config
 	env    *testable.Environ
 	jobs   *jobcontrol.Jobs
+	store  *workflows.Store
 	wakeup chan<- struct{}
 }
 
-// NewHandler constructs a [*Handler] using the workflow and state directories
-// in cfg, and adding the triggered jobs to jobs. The caller must not modify
-// cfg afterwards.
+// NewHandler constructs a [*Handler] using the state directory in cfg and
+// the workflows in store, and adding the triggered jobs to jobs. The caller
+// must not modify cfg afterwards.
 func NewHandler(env *testable.Environ, cfg *scan.Config,
-	jobs *jobcontrol.Jobs, wakeup chan<- struct{}) *Handler {
-	return &Handler{cfg: cfg, env: env, jobs: jobs, wakeup: wakeup}
+	jobs *jobcontrol.Jobs, store *workflows.Store, wakeup chan<- struct{}) *Handler {
+	return &Handler{cfg: cfg, env: env, jobs: jobs, store: store, wakeup: wakeup}
 }
 
 var _ controlrpc.Handler = &Handler{}
@@ -138,8 +140,8 @@ func (h *Handler) checkWorkflowExists(workflow string) error {
 		return fmt.Errorf("%w: invalid workflow name: %q", controlrpc.ErrNotFound, workflow)
 	}
 
-	// 2. Search the workflow dirs.
-	found, err := h.findWorkflow(workflow)
+	// 2. Search the store.
+	found, err := h.store.Contains(workflow)
 	if err != nil {
 		return err
 	}
@@ -147,26 +149,6 @@ func (h *Handler) checkWorkflowExists(workflow string) error {
 		return fmt.Errorf("%w: no such workflow: %q", controlrpc.ErrNotFound, workflow)
 	}
 	return nil
-}
-
-// findWorkflow returns whether a workflow directory contains a regular
-// file named name, skipping the directories that do not exist.
-func (h *Handler) findWorkflow(name string) (bool, error) {
-	for _, dir := range h.cfg.WorkflowDirs {
-		entries, err := h.env.ReadDir(dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return false, err
-		}
-		for _, dentry := range entries {
-			if !dentry.IsDir() && dentry.Name() == name {
-				return true, nil
-			}
-		}
-	}
-	return false, nil
 }
 
 // createMarker creates the empty marker file for name inside dir, if it

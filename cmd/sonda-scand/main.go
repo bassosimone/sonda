@@ -25,6 +25,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/promhandler"
 	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/spool"
+	"github.com/bassosimone/sonda/internal/scand/workflows"
 	"github.com/bassosimone/vflag"
 )
 
@@ -44,6 +45,7 @@ func mainMain(ctx context.Context, args []string) error {
 		httpAddress   = presets.Metrics.HTTP.Address
 		runtimeDir    = config.ScandRuntimeDir
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
+		workflowDirs  = []string{}
 	)
 
 	// Parse command line flags.
@@ -100,7 +102,7 @@ func mainMain(ctx context.Context, args []string) error {
 		"Remove spans older than `DURATION` from the spool.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringSliceVar(&cfg.WorkflowDirs, 0, "workflow-dir",
+	fset.StringSliceVar(&workflowDirs, 0, "workflow-dir",
 		"Load the `*.yml` workflow files from `DIR` (required).",
 		"Can be repeated. When a file name appears in more than one `DIR`, the last `DIR` wins.")
 
@@ -122,7 +124,7 @@ func mainMain(ctx context.Context, args []string) error {
 	}
 
 	// Make sure there is something to do.
-	if len(cfg.WorkflowDirs) <= 0 {
+	if len(workflowDirs) <= 0 {
 		logger.Error("no `--workflow-dir` specified; nothing to do.")
 		env.Exit(2)
 	}
@@ -175,6 +177,8 @@ func mainMain(ctx context.Context, args []string) error {
 		})
 	}
 
+	store := workflows.NewStore(env, workflowDirs...)
+
 	// The control server adds the triggered jobs, and wakes up the
 	// scan loop after each change.
 	jobs := jobcontrol.NewJobs()
@@ -183,7 +187,7 @@ func mainMain(ctx context.Context, args []string) error {
 	// Serve the control requests in the background.
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, store, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jobs, jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))
@@ -196,7 +200,7 @@ func mainMain(ctx context.Context, args []string) error {
 
 	// Run the scan service in the background.
 	wg.Go(func() {
-		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, jobs, wakeup, jx)
+		scand.ScanLoop(ctx, env, logger.With(slog.String("service", "scan")), cfg, jobs, wakeup, jx, store)
 	})
 
 	// Run the gc service in the background.
