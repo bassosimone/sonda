@@ -22,6 +22,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld"
 	"github.com/bassosimone/sonda/internal/etld/archive"
+	"github.com/bassosimone/sonda/internal/etld/diskprom"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
@@ -248,6 +249,9 @@ func serveMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
+	diskUsage := diskprom.NewUpdater(env,
+		logger.With(slog.String("updater", "disk")), reg, spoolDir, archiveDir)
+
 	// 10. Register the pipelines using the names that the workflows list.
 	ingestHandler := ingestserver.NewHandler(reg)
 	ingestHandler.AddPipeline("ndt", "archive", ndtArchive)
@@ -328,11 +332,15 @@ func serveMain(ctx context.Context, args []string) error {
 		})
 	}
 
-	// 16. Run the archive maintenance, the scan, and the spool gc loops,
+	// 16. Run the archive maintenance, disk usage, scan, and spool gc loops,
 	// and the control server, which shares the scan config with the scan loop
 	// and wakes it up after each change.
 	wg.Go(func() {
 		etld.MaintainLoop(ctx, ndtArchive, ptnopArchive)
+	})
+
+	wg.Go(func() {
+		diskUsage.Loop(ctx)
 	})
 
 	cfg := scan.NewConfig()

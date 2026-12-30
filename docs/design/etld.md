@@ -122,6 +122,10 @@ At startup, and then every hour, ETL maintains each archive:
 - The ptnop and ndt I/O bytes measure how much sonda consumes, so
   they have no labels for the destination and the network.
 
+- `sonda_disk_usage_bytes` is the disk space used by the spool and the
+  archive, for each data type. ETL visits the directories every 5
+  minutes, not at each fetch.
+
 - On Linux, ETL also exports the resource usage of the sonda cgroup
   slice (`sonda_slice_*`), read at each fetch.
 

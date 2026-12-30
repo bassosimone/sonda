@@ -17,6 +17,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld"
 	"github.com/bassosimone/sonda/internal/etld/archive"
+	"github.com/bassosimone/sonda/internal/etld/diskprom"
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
 	"github.com/bassosimone/sonda/internal/etld/ingestserver"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
@@ -172,6 +173,10 @@ func mainMain(ctx context.Context, args []string) error {
 		env.Exit(1)
 	}
 
+	// Export the disk usage.
+	diskUsage := diskprom.NewUpdater(env,
+		logger.With(slog.String("updater", "disk")), reg, spoolDir, archiveDir)
+
 	// Export the slice resource usage if needed.
 	if sliceDir != "" {
 		reg.MustRegister(sliceprom.NewCollector(env,
@@ -228,6 +233,10 @@ func mainMain(ctx context.Context, args []string) error {
 
 	wg.Go(func() {
 		etld.MaintainLoop(ctx, ndtArchive, ptnopArchive)
+	})
+
+	wg.Go(func() {
+		diskUsage.Loop(ctx)
 	})
 
 	// Wait for the goroutines to stop.
