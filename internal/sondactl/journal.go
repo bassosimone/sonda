@@ -64,14 +64,14 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 		"    4 (any other error, including an unknown job, or a workflow that did not run yet)")
 
 	upr.AddExamples(
-		"Printing the events of the ndt.yml runs",
-		"    "+c.cfg.Prog+" journal -w ndt.yml",
-		"Following the ndt.yml runs",
-		"    "+c.cfg.Prog+" journal -f -w ndt.yml",
-		"Following the ndt.yml runs, in a human readable form",
-		"    "+c.cfg.Prog+" journal -f -o short -w ndt.yml",
-		"Running ndt.yml and following its events until the end",
-		"    "+c.cfg.Prog+" journal -f -j \"$("+c.cfg.Prog+" trigger ndt.yml)\"",
+		"Printing the events of the ndt runs",
+		"    "+c.cfg.Prog+" journal -w ndt",
+		"Following the ndt runs",
+		"    "+c.cfg.Prog+" journal -f -w ndt",
+		"Following the ndt runs, in a human readable form",
+		"    "+c.cfg.Prog+" journal -f -o short -w ndt",
+		"Running ndt and following its events until the end",
+		"    "+c.cfg.Prog+" journal -f -j \"$("+c.cfg.Prog+" trigger ndt)\"",
 		"Following the logs of sonda-scand",
 		"    "+c.cfg.Prog+" journal -f")
 
@@ -93,7 +93,7 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 		"The `short` format requires `--job` or `--workflow`.")
 
 	fset.StringVar(&workflow, 'w', "workflow",
-		"Print the events of the `WORKFLOW` (e.g., `ndt.yml`).")
+		"Print the events of the `WORKFLOW` (e.g., `ndt`).")
 
 	runtimex.PanicOnError0(fset.Parse(args)) // cannot fail: using vflag.ExitOnError
 	var jobID jobcontrol.JobID

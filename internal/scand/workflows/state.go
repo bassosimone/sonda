@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/bassosimone/runtimex"
@@ -81,8 +80,6 @@ func (s *Store) writeState(name string, state State) error {
 	return s.env.Rename(tmpPath, path)
 }
 
-// statePath returns the path of the state file, whose name does not
-// include the `.yml` suffix.
 func (s *Store) statePath(name string) string {
-	return filepath.Join(s.stateDir, "state", strings.TrimSuffix(name, ".yml"))
+	return filepath.Join(s.stateDir, "state", name)
 }

@@ -20,7 +20,7 @@ import (
 
 // Store gives access to the workflows on disk.
 //
-// The name of a workflow is its file name (e.g., `ndt.yml`).
+// The name of a workflow is its file name without the `.yml` suffix (e.g., `ndt`).
 //
 // Construct using [NewStore]. The methods are concurrency safe.
 type Store struct {
@@ -32,7 +32,8 @@ type Store struct {
 
 // NewStore creates a [*Store] reading the `*.yml` files in the given
 // directories. When a file name appears in more than one directory, the
-// file in the last directory wins.
+// file in the last directory wins. We ignore the hidden files, so a name
+// is never empty, `.`, or `..`.
 //
 // The state files are in the `state` directory inside stateDir. Use a single
 // [*Store] for each stateDir, because its lock protects them.
@@ -92,9 +93,11 @@ func (s *Store) findPaths(logger *slog.Logger) (map[string]string, error) {
 			return nil, err
 		}
 		for _, dentry := range entries {
-			if !dentry.IsDir() && strings.HasSuffix(dentry.Name(), ".yml") {
-				paths[dentry.Name()] = filepath.Join(dir, dentry.Name())
+			name, ok := strings.CutSuffix(dentry.Name(), ".yml")
+			if !ok || dentry.IsDir() || strings.HasPrefix(dentry.Name(), ".") {
+				continue
 			}
+			paths[name] = filepath.Join(dir, dentry.Name())
 		}
 	}
 	return paths, nil

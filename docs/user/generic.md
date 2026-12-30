@@ -39,9 +39,9 @@ gives up.
   [workflows](workflows.md)):
 
   ```sh
-  ./sonda enable dns.yml
-  ./sonda enable ndt.yml
-  ./sonda enable web.yml
+  ./sonda enable dns
+  ./sonda enable ndt
+  ./sonda enable web
   ```
 
 - sonda keeps all its files in `.sonda` inside your home directory

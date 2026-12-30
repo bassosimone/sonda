@@ -15,6 +15,9 @@ pipelines ingest the results.
 The daemon reads the files ending in
 .I .yml
 from both directories, sorted by file name.
+It ignores hidden files.
+The name of a workflow is its file name without
+.IR .yml .
 When both directories contain a file with the same name, the file in
 .I @sysconfdir@/sonda/workflows/
 replaces the default one.
@@ -31,14 +34,15 @@ The change takes effect at once.
 To run a workflow at the next scan, also when it is disabled or not due, use
 .BR "sondactl trigger" .
 .PP
-The scheduler state uses the file name to identify a workflow.
+The scheduler state uses the workflow name.
 A workflow without a scheduler state, such as a new file, is disabled.
 When it is enabled for the first time, it runs at once.
 A file that cannot be loaded is skipped with a warning.
 .SH KEYS
 .TP
 .B name
-Name of the workflow, used in the logs.
+Label of the workflow, used in the logs.
+It may differ from the workflow name, which comes from the file name.
 .TP
 .B cadence
 How often the workflow runs.

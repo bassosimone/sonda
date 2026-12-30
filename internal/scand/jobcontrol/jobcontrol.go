@@ -36,7 +36,7 @@ const (
 
 // Job is a pending or running workflow.
 type Job struct {
-	// Workflow is the workflow file name (e.g., `ndt.yml`).
+	// Workflow is the workflow name (e.g., `ndt`).
 	Workflow string
 
 	id      JobID

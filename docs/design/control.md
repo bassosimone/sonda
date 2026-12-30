@@ -20,7 +20,7 @@ change the workflows, and the journal.
 ## Workflow Requests
 
 - `POST /api/disable`, `/api/enable`, and `/api/trigger`, with body
-  `{"workflow": "ndt.yml"}`, answer `{"error": ""}`. The status is 400
+  `{"workflow": "ndt"}`, answer `{"error": ""}`. The status is 400
   for a bad body, 404 for an unknown or invalid workflow name, and 500
   for any other error.
 

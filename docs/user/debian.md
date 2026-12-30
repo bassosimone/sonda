@@ -28,9 +28,9 @@ This file explains how to install sonda on Debian and Ubuntu. See
   yet. Enable the ones you want (see [workflows](workflows.md)):
 
   ```sh
-  sudo sondactl enable dns.yml
-  sudo sondactl enable ndt.yml
-  sudo sondactl enable web.yml
+  sudo sondactl enable dns
+  sudo sondactl enable ndt
+  sudo sondactl enable web
   ```
 
   `sudo` is not needed if you are in the `_sonda` group (see below).

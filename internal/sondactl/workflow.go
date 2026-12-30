@@ -89,7 +89,7 @@ func (c *Commands) workflowMain(
 	upr.PositionalArgumentsUsage = "WORKFLOW"
 	upr.AddDescription(description...)
 	upr.AddDescription(
-		"The `WORKFLOW` is the workflow file name (e.g., `ndt.yml`), "+
+		"The `WORKFLOW` is the workflow name (e.g., `ndt`), "+
 			"see `"+c.cfg.Prog+" workflows`.",
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Exit Code",
@@ -99,8 +99,8 @@ func (c *Commands) workflowMain(
 		"    4 (any other error)")
 
 	upr.AddExamples(
-		"Using the ndt.yml workflow",
-		"    "+c.cfg.Prog+" "+name+" ndt.yml")
+		"Using the ndt workflow",
+		"    "+c.cfg.Prog+" "+name+" ndt")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 

@@ -31,9 +31,9 @@ systemctl status 'sonda-*'
 
 # the workflows are disabled by default
 # (`sudo` is not needed if you are in the `_sonda` group)
-sudo sondactl enable dns.yml
-sudo sondactl enable ndt.yml
-sudo sondactl enable web.yml
+sudo sondactl enable dns
+sudo sondactl enable ndt
+sudo sondactl enable web
 ```
 
 You also need Go, at the version that [go.mod](go.mod) requires.

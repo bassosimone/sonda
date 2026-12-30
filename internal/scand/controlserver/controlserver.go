@@ -14,11 +14,11 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/workflows"
 )
 
-// workflowNameRegexp matches the workflow file names that we accept.
+// workflowNameRegexp matches the workflow names that we accept.
 //
-// It is stricter than [scan.Run], which loads any `*.yml` file, but it
-// keeps the name inside the directory (e.g., it rejects "../x.yml").
-var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$`)
+// It is stricter than [scan.Run], which loads any workflow in the store, but it
+// keeps the name inside the directory (e.g., it rejects "../x").
+var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
 
 // Handler implements [controlrpc.Handler].
 //

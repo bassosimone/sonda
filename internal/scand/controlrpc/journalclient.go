@@ -41,7 +41,7 @@ type JournalOptions struct {
 	// Logger reports lost bytes.
 	Logger *slog.Logger
 
-	// Workflow is the workflow name (e.g., `ndt.yml`), or the empty
+	// Workflow is the workflow name (e.g., `ndt`), or the empty
 	// string to read the logs of the process serving the control socket.
 	Workflow string
 }

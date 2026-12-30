@@ -10,6 +10,8 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   `ndt.yml`, and `web.yml`). Do not edit them: the package owns them,
   and an upgrade replaces them.
 
+- The name of a workflow is its file name without `.yml` (e.g., `dns`).
+
 - `/etc/sonda/workflows` holds your workflows. A file there with the
   same name as a default replaces it. The package never changes this
   directory.
@@ -45,8 +47,8 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   and to stop doing that:
 
   ```sh
-  sondactl enable ndt.yml
-  sondactl disable ndt.yml
+  sondactl enable ndt
+  sondactl disable ndt
   ```
 
 - `sondactl` needs `sudo` unless you are in the `_sonda` group (see
@@ -60,7 +62,7 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 - To run a workflow at once, also when it is disabled:
 
   ```sh
-  sondactl trigger ndt.yml
+  sondactl trigger ndt
   ```
 
 - If another workflow is running, the workflow runs after it.
@@ -76,14 +78,14 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 - To run a workflow and print its events until the end:
 
   ```sh
-  sondactl journal -f -j "$(sondactl trigger ndt.yml)"
+  sondactl journal -f -j "$(sondactl trigger ndt)"
   ```
 
 - To print the recent events of the workflow, and then the new ones
   (Ctrl-C to stop):
 
   ```sh
-  sondactl journal -f -w ndt.yml
+  sondactl journal -f -w ndt
   ```
 
   It prints one JSON object per line. Add `-o short` to print one

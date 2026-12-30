@@ -16,8 +16,8 @@ const bufferSize = 1 << 18
 
 // ScandName is the name of the [*Buffer] containing the logs of `sonda-scand`.
 //
-// Workflow names are the base names of `*.yml` files (see the
-// `scheduler` package), so they never collide with it.
+// Workflow names are never empty (see the `workflows` package), so
+// they never collide with it.
 const ScandName = ""
 
 // State contains the journal state.

@@ -42,7 +42,7 @@ spans, and exports the metrics over HTTP.
 
 - Scan keeps the state of each workflow (enabled, last run, and next
   run) in its own file in the state directory (e.g.,
-  `/var/lib/sonda/scan/state/ndt` for `ndt.yml`). It is separate from the
+  `/var/lib/sonda/scan/state/ndt`). It is separate from the
   workflow files, so that the control requests can change it (see
   [control](control.md)).
 
