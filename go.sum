@@ -34,8 +34,8 @@ github.com/bassosimone/netstub v0.0.0-20261113074738-03fd34d8f10c h1:HgLyEv+ycZY
 github.com/bassosimone/netstub v0.0.0-20261113074738-03fd34d8f10c/go.mod h1:PcBHcF2bjpWjClnnID1zblawQa+9PQljlMFoxt/p0bQ=
 github.com/bassosimone/pkitest v0.0.0-20261113074826-65c806423194 h1:IcegZJbVOXg6aPiPh7F8YCSyUrF/KSlQfyXDGLzFoi0=
 github.com/bassosimone/pkitest v0.0.0-20261113074826-65c806423194/go.mod h1:6cRIrIAQIVY+qmLbOYs0Gf1AjDPsbwM1UvApqlOX04c=
-github.com/bassosimone/ptnop v0.0.0-20261217131156-aafb035f4c3a h1:FgIbfOS4pwm21nkm3uKJYRmR8g0UVFWmMvFFIwctmME=
-github.com/bassosimone/ptnop v0.0.0-20261217131156-aafb035f4c3a/go.mod h1:Vl9S2PfA2B1v52fY2TLve7qqJb46cW9b3l4egFE+WoU=
+github.com/bassosimone/ptnop v0.0.0-20261230105342-f710aa7505b5 h1:PQC6e2cWt52Acp5LJuTPIDob3OsA+kM4fZ1p9eknp0E=
+github.com/bassosimone/ptnop v0.0.0-20261230105342-f710aa7505b5/go.mod h1:Vl9S2PfA2B1v52fY2TLve7qqJb46cW9b3l4egFE+WoU=
 github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877 h1:bf/g4kHzmIqdP0PuFzFRdi1fd/zdqGqDEXYLFDZh8/8=
 github.com/bassosimone/runtimex v0.0.0-20261113074051-8e818250d877/go.mod h1:ZPlomTmASo7JAfSnY4hBxzLul6apx3QJn15Z7Kg5o3k=
 github.com/bassosimone/safeconn v0.0.0-20261113075213-4332a3e1eabb h1:YQ476xihyBKwuQYG467UTG6bj+sYP5vB4Xbxta6hXcg=
