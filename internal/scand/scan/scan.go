@@ -67,6 +67,9 @@ func (c *Config) DisabledDir() string {
 	return filepath.Join(c.StateDir, "disabled")
 }
 
+// idleDelay is the delay before the next run when all the workflows are disabled.
+const idleDelay = time.Minute
+
 // Result contains the [Run] result.
 type Result struct {
 	// Errors contains the nonfatal errors, in the order in which they
@@ -84,10 +87,9 @@ type Journal interface {
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
-// workflow directories, sorted by name, skips the disabled ones that are
-// without a pending job (see [Config]), runs the due workflows and those
-// with a pending job in
-// order, and asks `sonda-etld` to ingest the results of each workflow.
+// workflow directories, sorted by name, runs, in order, the enabled due
+// workflows (see [Config]) and those with a pending job, and asks
+// `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow directory that does not exist
 // and each workflow file that it cannot load.
@@ -99,8 +101,8 @@ type Journal interface {
 // it cannot persist the scheduler state. Otherwise, returns a [*Result]
 // and no error.
 //
-// [Result.NextRun] includes the disabled workflows with a pending job. Thus, the
-// caller may run again when nothing is due, which is harmless.
+// [Result.NextRun] excludes the disabled workflows. When all the workflows
+// are disabled, it is one minute from now.
 func Run(
 	ctx context.Context,
 	env *testable.Environ,
@@ -137,8 +139,7 @@ func Run(
 	//
 	// We first map each file name to its path, so that, when a file name
 	// appears in more than one directory, the last directory wins. Then,
-	// we remove the disabled files without a pending job. Then, we load
-	// the files sorted by name.
+	// we load the files sorted by name.
 	paths := map[string]string{}
 	for _, dir := range cfg.WorkflowDirs {
 		entries, err := env.ReadDir(dir)
@@ -169,18 +170,6 @@ func Run(
 	if err != nil {
 		return nil, err
 	}
-	triggered := jobs.Pending()
-	for _, name := range slices.Sorted(maps.Keys(disabled)) {
-		if _, found := paths[name]; !found {
-			continue
-		}
-		if triggered[name] {
-			logger.Info("running triggered disabled workflow", slog.String("name", name))
-			continue
-		}
-		logger.Info("skipping disabled workflow", slog.String("name", name))
-		delete(paths, name)
-	}
 	var specs []*scheduler.WorkflowSpec
 	for _, name := range slices.Sorted(maps.Keys(paths)) {
 		entry := paths[name]
@@ -210,7 +199,9 @@ func Run(
 
 	// 4. Loop over all workflows syncing the scheduler as we proceed.
 	for _, spec := range specs {
-		if !state.ShouldRun(spec) && !triggered[spec.Name] {
+		scheduled := !disabled[spec.Name] && state.ShouldRun(spec)
+		runCtx, job, ok := jobs.Start(ctx, spec.Name, scheduled)
+		if !ok {
 			continue
 		}
 
@@ -223,6 +214,7 @@ func Run(
 		uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 		if err != nil {
 			logger.Error("connecting to the ptnop server", slog.Any("err", err))
+			jobs.Done(job)
 			return nil, err
 		}
 		ptnopConn := ptnoprpc.NewClientConn(uconn)
@@ -230,11 +222,9 @@ func Run(
 		if err := state.WillStart(env, spec); err != nil {
 			logger.Error("state.WillStart", slog.Any("err", err))
 			ptnopConn.Close()
+			jobs.Done(job)
 			return nil, err
 		}
-
-		// A trigger received since step 2 is satisfied by this run.
-		runCtx, job := jobs.Start(ctx, spec.Name)
 
 		// A single runner per loop to collect the spans per workflow
 		// such that we ingest them as soon as the workflow is done.
@@ -274,12 +264,18 @@ func Run(
 		}
 	}
 
-	// 5. Compute the earliest next run time.
-	result.NextRun = state.GetOrCreateWorkflowState(specs[0]).NextRun
-	for _, spec := range specs[1:] {
-		if next := state.GetOrCreateWorkflowState(spec).NextRun; next.Before(result.NextRun) {
+	// 5. Compute the earliest next run time of the enabled workflows.
+	result.NextRun = time.Now().Add(idleDelay)
+	enabled := 0
+	for _, spec := range specs {
+		if disabled[spec.Name] {
+			continue
+		}
+		next := state.GetOrCreateWorkflowState(spec).NextRun
+		if enabled <= 0 || next.Before(result.NextRun) {
 			result.NextRun = next
 		}
+		enabled++
 	}
 	return result, nil
 }

@@ -49,30 +49,18 @@ func (js *Jobs) Add(workflow string) {
 	}
 }
 
-// Pending returns the names of the workflows with a pending job. The caller
-// owns the returned map, which does not change when the jobs change.
+// Start marks the job for workflow as running, and returns a context for the
+// run. It creates the job when scheduled is true. It returns false when there
+// is no job to run. Otherwise, the caller must call [*Jobs.Done].
 //
 // This method is concurrency safe.
-func (js *Jobs) Pending() map[string]bool {
-	js.mu.Lock()
-	defer js.mu.Unlock()
-	names := make(map[string]bool, len(js.jobs))
-	for name, job := range js.jobs {
-		if !job.running {
-			names[name] = true
-		}
-	}
-	return names
-}
-
-// Start marks the job for workflow as running, creating it if needed, and
-// returns a context for the run. The caller must call [*Jobs.Done].
-//
-// This method is concurrency safe.
-func (js *Jobs) Start(ctx context.Context, workflow string) (context.Context, *Job) {
+func (js *Jobs) Start(ctx context.Context, workflow string, scheduled bool) (context.Context, *Job, bool) {
 	js.mu.Lock()
 	defer js.mu.Unlock()
 	job, found := js.jobs[workflow]
+	if !found && !scheduled {
+		return nil, nil, false
+	}
 	if !found {
 		job = &Job{Workflow: workflow, running: false, cancel: nil}
 		js.jobs[workflow] = job
@@ -80,7 +68,7 @@ func (js *Jobs) Start(ctx context.Context, workflow string) (context.Context, *J
 	runtimex.Assert(!job.running)
 	job.running = true
 	ctx, job.cancel = context.WithCancel(ctx)
-	return ctx, job
+	return ctx, job, true
 }
 
 // Done removes the running job and cancels its context.
