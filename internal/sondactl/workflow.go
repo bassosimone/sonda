@@ -31,7 +31,7 @@ const enableShortDescr = "Enable a workflow."
 func (c *Commands) enableMain(ctx context.Context, args []string) error {
 	return c.workflowMain(ctx, args, "enable", (*controlrpc.Client).Enable,
 		enableShortDescr,
-		"An enabled workflow runs on schedule. Workflows are enabled by default.")
+		"An enabled workflow runs on schedule. Workflows are disabled by default.")
 }
 
 const triggerShortDescr = "Run a workflow as soon as possible."

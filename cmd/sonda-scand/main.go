@@ -45,6 +45,7 @@ func mainMain(ctx context.Context, args []string) error {
 		httpAddress   = presets.Metrics.HTTP.Address
 		runtimeDir    = config.ScandRuntimeDir
 		spoolGCMaxAge = time.Duration(presets.Spool.GC.MaxAge)
+		stateDir      = config.ScanStateDir
 		workflowDirs  = []string{}
 	)
 
@@ -94,7 +95,7 @@ func mainMain(ctx context.Context, args []string) error {
 		"Top-level spool `DIR` containing the data type directories.",
 		"Default: `@DEFAULT_VALUE@`.")
 
-	fset.StringVar(&cfg.StateDir, 0, "state-dir",
+	fset.StringVar(&stateDir, 0, "state-dir",
 		"State `DIR` in which to write the scheduler state.",
 		"Default: `@DEFAULT_VALUE@`.")
 
@@ -177,7 +178,7 @@ func mainMain(ctx context.Context, args []string) error {
 		})
 	}
 
-	store := workflows.NewStore(env, cfg.StateDir, workflowDirs...)
+	store := workflows.NewStore(env, stateDir, workflowDirs...)
 
 	// The control server adds the triggered jobs, and wakes up the
 	// scan loop after each change.
@@ -187,7 +188,7 @@ func mainMain(ctx context.Context, args []string) error {
 	// Serve the control requests in the background.
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, store, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(jobs, store, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jobs, jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

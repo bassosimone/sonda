@@ -51,7 +51,7 @@ single process, for systems where sonda has no dedicated packaging
 - It creates `etc/sonda/config.toml` only when it does not exist,
   since the user edits it.
 
-- The user's workflows and disabled markers live at the same relative
+- The user's workflows and the state live at the same relative
   paths as on Linux.
 
 ## Lifecycle

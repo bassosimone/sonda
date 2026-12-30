@@ -6,7 +6,7 @@ sonda\-scand \- sonda scan daemon
 .RI [ options ]
 .SH DESCRIPTION
 .B sonda\-scand
-runs the
+runs the enabled
 .B sonda
 workflows when they are due and, optionally, exports the
 .B sonda
@@ -91,11 +91,10 @@ Only root and members of the
 group can connect to it.
 .TP
 .I @statedir@/sonda/scan/
-State directory, containing the scheduler state, which records
-when each workflow last ran and when it is next due, and the
-.I disabled
-directory (see
-.BR sonda\-workflow (5)).
+State directory, whose
+.I state
+directory contains one file per workflow, which records whether the
+workflow is enabled, when it last ran, and when it is next due.
 .TP
 .I @localstatedir@/spool/sonda/
 Spool in which the daemon stores the measurement results.

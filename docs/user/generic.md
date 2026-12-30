@@ -34,6 +34,16 @@ gives up.
 
 (On Windows: `.\sonda.exe serve`.)
 
+- The workflows are disabled by default, so sonda does not measure
+  yet. Enable the ones you want from another terminal (see
+  [workflows](workflows.md)):
+
+  ```sh
+  ./sonda enable dns.yml
+  ./sonda enable ndt.yml
+  ./sonda enable web.yml
+  ```
+
 - sonda keeps all its files in `.sonda` inside your home directory
   (`$HOME/.sonda`; on Windows, `%USERPROFILE%\.sonda`), or in
   `$SONDA_ROOT_PATH` when it is set. The layout mirrors the Debian
@@ -56,10 +66,6 @@ gives up.
   every start. Write your workflows in `$HOME/.sonda/etc/sonda/workflows`
   instead (see [workflows](workflows.md), without `sudo`). A file there
   with the same name as a default replaces it.
-
-- To disable a workflow, use `sonda disable` (see Controlling), or
-  create a file with the same name in
-  `$HOME/.sonda/var/lib/sonda/scan/disabled`.
 
 - The metrics over HTTP are off by default. If you enable them, use
   a loopback address (e.g., `127.0.0.1:9774`): unlike on Linux, no

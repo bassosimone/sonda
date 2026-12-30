@@ -14,8 +14,8 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   same name as a default replaces it. The package never changes this
   directory.
 
-- `/var/lib/sonda/scan/disabled` holds the disabled markers (see
-  Disabling a Workflow).
+- `/var/lib/sonda/scan/state` holds the state of each workflow, such
+  as whether it is enabled. Do not edit it: use `sondactl`.
 
 ## Changing a Workflow
 
@@ -27,26 +27,26 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   ```
 
 - To add a workflow, create a file with a new name in
-  `/etc/sonda/workflows`.
+  `/etc/sonda/workflows`, then enable it.
 
 - For example, to archive the results, enable the `archive` trigger
   in your copy. The default workflows only update the metrics.
 
-## Disabling a Workflow
+## Enabling a Workflow
 
-- To disable a workflow, and to enable it again:
+- The workflows are disabled by default. To run a workflow on schedule,
+  and to stop doing that:
 
   ```sh
-  sondactl disable ndt.yml
   sondactl enable ndt.yml
+  sondactl disable ndt.yml
   ```
 
 - `sondactl` needs `sudo` unless you are in the `_sonda` group (see
   [debian](debian.md#joining-the-_sonda-group)).
 
-- `sondactl disable` creates a marker with the same name in
-  `/var/lib/sonda/scan/disabled`, so it also disables your copy in
-  `/etc/sonda/workflows`, if any.
+- A default workflow and your copy in `/etc/sonda/workflows` have the
+  same name, so they share the same state.
 
 ## Running a Workflow Now
 
@@ -84,7 +84,7 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 ## When Changes Take Effect
 
-- Scan reads the workflow files and the markers each time it wakes up
+- Scan reads the workflow files each time it wakes up
   to run a workflow, so a change takes effect at the next run (e.g.,
   within about 12 minutes, since the default `dns` workflow is
   `@frequent`).

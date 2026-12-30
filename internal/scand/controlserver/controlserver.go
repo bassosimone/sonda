@@ -5,17 +5,11 @@ package controlserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 
-	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
-	"github.com/bassosimone/sonda/internal/scand/scan"
 	"github.com/bassosimone/sonda/internal/scand/workflows"
 )
 
@@ -29,19 +23,15 @@ var workflowNameRegexp = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*\.yml$
 //
 // Construct using [NewHandler].
 type Handler struct {
-	cfg    *scan.Config
-	env    *testable.Environ
 	jobs   *jobcontrol.Jobs
 	store  *workflows.Store
 	wakeup chan<- struct{}
 }
 
-// NewHandler constructs a [*Handler] using the state directory in cfg and
-// the workflows in store, and adding the triggered jobs to jobs. The caller
-// must not modify cfg afterwards.
-func NewHandler(env *testable.Environ, cfg *scan.Config,
-	jobs *jobcontrol.Jobs, store *workflows.Store, wakeup chan<- struct{}) *Handler {
-	return &Handler{cfg: cfg, env: env, jobs: jobs, store: store, wakeup: wakeup}
+// NewHandler constructs a [*Handler] using the workflows in store, and
+// adding the triggered jobs to jobs.
+func NewHandler(jobs *jobcontrol.Jobs, store *workflows.Store, wakeup chan<- struct{}) *Handler {
+	return &Handler{jobs: jobs, store: store, wakeup: wakeup}
 }
 
 var _ controlrpc.Handler = &Handler{}
@@ -62,17 +52,17 @@ func (h *Handler) Cancel(ctx context.Context, jobID jobcontrol.JobID) error {
 
 // Disable implements [controlrpc.Handler].
 //
-// It creates the marker file in [scan.Config.DisabledDir]. The scan loop
-// reads the markers at each run, so a run that is in progress is not
-// affected. Then, it wakes up the scan loop, so that the next run sees
-// the change and recomputes the next run time without this workflow.
+// It updates the state of the workflow in the store. A run that is in
+// progress is not affected. Then, it wakes up the scan loop, so that the
+// next run sees the change and recomputes the next run time without this
+// workflow.
 //
 // This method is concurrency safe.
 func (h *Handler) Disable(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	if err := h.createMarker(h.cfg.DisabledDir(), workflow); err != nil {
+	if err := h.setEnabled(workflow, false); err != nil {
 		return err
 	}
 	h.wakeupScanLoop()
@@ -81,7 +71,7 @@ func (h *Handler) Disable(ctx context.Context, workflow string) error {
 
 // Enable implements [controlrpc.Handler].
 //
-// It removes the marker file from [scan.Config.DisabledDir]. Then, it
+// It updates the state of the workflow in the store. Then, it
 // wakes up the scan loop, so that the workflow runs at once if it is
 // due. See also [*Handler.Disable].
 //
@@ -90,11 +80,17 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 	if err := h.checkWorkflowExists(workflow); err != nil {
 		return err
 	}
-	if err := h.removeMarker(workflow); err != nil {
+	if err := h.setEnabled(workflow, true); err != nil {
 		return err
 	}
 	h.wakeupScanLoop()
 	return nil
+}
+
+func (h *Handler) setEnabled(workflow string, enabled bool) error {
+	return h.store.UpdateState(workflow, func(state *workflows.State) {
+		state.Enabled = enabled
+	})
 }
 
 // Jobs implements [controlrpc.Handler].
@@ -133,7 +129,7 @@ func (h *Handler) wakeupScanLoop() {
 // checkWorkflowExists returns nil when the workflow exists. Otherwise, it returns an
 // error that wraps [controlrpc.ErrNotFound], or an I/O error.
 //
-// We check that the workflow exists, to avoid creating markers for nonexisting workflows.
+// We check that the workflow exists, to avoid creating state files for nonexisting workflows.
 func (h *Handler) checkWorkflowExists(workflow string) error {
 	// 1. An invalid name cannot belong to an existing workflow.
 	if !workflowNameRegexp.MatchString(workflow) {
@@ -149,35 +145,4 @@ func (h *Handler) checkWorkflowExists(workflow string) error {
 		return fmt.Errorf("%w: no such workflow: %q", controlrpc.ErrNotFound, workflow)
 	}
 	return nil
-}
-
-// createMarker creates the empty marker file for name inside dir, if it
-// does not exist.
-//
-// We do not overwrite an existing marker, because the administrator may
-// have created it, and scand cannot write files owned by root.
-func (h *Handler) createMarker(dir, name string) error {
-	if err := h.env.MkdirAll(dir, 0750); err != nil {
-		return err
-	}
-	fp, err := h.env.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0640)
-	if errors.Is(err, fs.ErrExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return fp.Close()
-}
-
-// removeMarker removes the marker file for name, if it exists.
-//
-// This works for markers owned by root too, because the directory
-// does not have the sticky bit (see `tmpfiles.d/sonda.conf`).
-func (h *Handler) removeMarker(name string) error {
-	err := h.env.Remove(filepath.Join(h.cfg.DisabledDir(), name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
 }

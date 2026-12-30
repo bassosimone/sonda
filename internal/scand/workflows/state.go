@@ -16,8 +16,9 @@ import (
 
 // State is the state of a workflow that its definition does not contain.
 //
-// The zero value is the state of a workflow that never ran.
+// The zero value is the state of a disabled workflow that never ran.
 type State struct {
+	Enabled bool      `json:"enabled"`
 	LastRun time.Time `json:"lastRun"`
 	NextRun time.Time `json:"nextRun"`
 }

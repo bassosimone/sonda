@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"io/fs"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -38,9 +37,6 @@ type Config struct {
 
 	// SpoolDir is the top-level spool directory containing the data type directories.
 	SpoolDir string
-
-	// StateDir is the state directory containing scand's state.
-	StateDir string
 }
 
 // NewConfig returns a [*Config] using the default paths.
@@ -49,14 +45,7 @@ func NewConfig() *Config {
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
 		SpoolDir:           config.SpoolDir,
-		StateDir:           config.ScanStateDir,
 	}
-}
-
-// DisabledDir returns the directory containing the disabled workflow markers. A
-// workflow is disabled when this directory contains a file with the same name.
-func (c *Config) DisabledDir() string {
-	return filepath.Join(c.StateDir, "disabled")
 }
 
 // idleDelay is the delay before the next run when all the workflows are disabled.
@@ -86,15 +75,15 @@ type workflow struct {
 }
 
 // Run loads the workflows in store, runs, sorted by name, the enabled due
-// workflows (see [Config]) and those with a pending job, and asks
+// workflows and those with a pending job, and asks
 // `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow that it cannot load.
 //
 // Returns an error, and a nil [*Result], when it cannot read a workflow
-// directory or the `disabled` directory that exists, when it cannot load
-// any workflow file (including when there is none), when it cannot connect
-// to `sonda-measured`, or when it cannot update the state of a workflow.
+// directory that exists, when it cannot load any workflow file (including
+// when there is none), when it cannot connect to `sonda-measured`, or when
+// it cannot update the state of a workflow.
 // Otherwise, returns a [*Result] and no error.
 //
 // [Result.NextRun] excludes the disabled workflows. When all the workflows
@@ -114,10 +103,6 @@ func Run(
 	names, err := store.List(logger)
 	if err != nil {
 		logger.Error("store.List", slog.Any("err", err))
-		return nil, err
-	}
-	disabled, err := readMarkers(env, logger, cfg.DisabledDir())
-	if err != nil {
 		return nil, err
 	}
 	var specs []*workflow
@@ -151,9 +136,9 @@ func Run(
 		state, err := store.ReadState(spec.Name)
 		if err != nil {
 			logger.Warn("store.ReadState", slog.Any("err", err))
-			// continue with the zero state
+			// continue with the zero state: disabled
 		}
-		scheduled := !disabled[spec.Name] && state.NextRun.Before(time.Now())
+		scheduled := state.Enabled && state.NextRun.Before(time.Now())
 		runCtx, job, ok := jobs.Start(ctx, spec.Name, scheduled)
 		if !ok {
 			continue
@@ -229,13 +214,9 @@ func Run(
 	result.NextRun = time.Now().Add(idleDelay)
 	enabled := 0
 	for _, spec := range specs {
-		if disabled[spec.Name] {
-			continue
-		}
 		state, err := store.ReadState(spec.Name)
-		if err != nil {
-			logger.Error("store.ReadState", slog.Any("err", err))
-			return nil, err
+		if err != nil || !state.Enabled { // warning already printed above
+			continue
 		}
 		if enabled <= 0 || state.NextRun.Before(result.NextRun) {
 			result.NextRun = state.NextRun
@@ -252,23 +233,4 @@ func updateTimes(store *workflows.Store, spec *workflow) error {
 		state.LastRun = now
 		state.NextRun = scheduler.NextRun(spec.Data.Cadence, now)
 	})
-}
-
-// readMarkers returns the names of the files in the given markers
-// directory. It returns an empty map when the directory does not exist.
-func readMarkers(env *testable.Environ, logger *slog.Logger, dir string) (map[string]bool, error) {
-	entries, err := env.ReadDir(dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		logger.Error(
-			"reading markers dir",
-			slog.Any("err", err),
-			slog.String("path", dir),
-		)
-		return nil, err
-	}
-	names := map[string]bool{}
-	for _, dentry := range entries {
-		names[dentry.Name()] = true
-	}
-	return names, nil
 }

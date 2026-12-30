@@ -24,6 +24,17 @@ This file explains how to install sonda on Debian and Ubuntu. See
   journalctl -u 'sonda-*'
   ```
 
+- The workflows are disabled by default, so sonda does not measure
+  yet. Enable the ones you want (see [workflows](workflows.md)):
+
+  ```sh
+  sudo sondactl enable dns.yml
+  sudo sondactl enable ndt.yml
+  sudo sondactl enable web.yml
+  ```
+
+  `sudo` is not needed if you are in the `_sonda` group (see below).
+
 ## Joining the `_sonda` Group
 
 - To use `sondactl` and read the results without `sudo`, add your

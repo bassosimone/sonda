@@ -28,6 +28,12 @@ cd sonda
 sudo apt install ./sonda_<version>_<arch>.deb
 
 systemctl status 'sonda-*'
+
+# the workflows are disabled by default
+# (`sudo` is not needed if you are in the `_sonda` group)
+sudo sondactl enable dns.yml
+sudo sondactl enable ndt.yml
+sudo sondactl enable web.yml
 ```
 
 You also need Go, at the version that [go.mod](go.mod) requires.

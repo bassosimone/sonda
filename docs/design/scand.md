@@ -33,17 +33,21 @@ spans, and exports the metrics over HTTP.
   replaces the default with the same name. See `sonda-workflow(5)` for
   the format.
 
-- A workflow is disabled when a file with the same name exists in
-  `/var/lib/sonda/scan/disabled`. Workflows are enabled by default, so
-  a fresh install measures without any configuration.
+- Workflows are disabled by default, so sonda only measures what the
+  user chose to measure.
 
 - A workflow runs at the next scan, also when it is disabled or not
   due, when it has a pending job (see [control](control.md)). Scan removes
   the job when the run ends.
 
-- The markers are in the state directory, separate from the workflow
-  files, so that the control requests can change them (see
+- Scan keeps the state of each workflow (enabled, last run, and next
+  run) in its own file in the state directory (e.g.,
+  `/var/lib/sonda/scan/state/ndt` for `ndt.yml`). It is separate from the
+  workflow files, so that the control requests can change it (see
   [control](control.md)).
+
+- A missing or corrupt state file means that the workflow is disabled
+  and never ran.
 
 - The format follows GitHub Actions: each step names an action (`run`)
   and its parameters (`with`). The steps are explicit, so the file
@@ -86,8 +90,7 @@ spans, and exports the metrics over HTTP.
   ends, so the time a workflow takes does not shorten the delay.
 
 - Scan stores the state before starting a workflow, so a crash during
-  a workflow does not make it run again at once. There is one file per
-  workflow (e.g., `/var/lib/sonda/scan/state/ndt` for `ndt.yml`).
+  a workflow does not make it run again at once.
 
 - When a scan cannot run (e.g., measure is not running), scan retries
   after one minute.

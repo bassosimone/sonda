@@ -110,8 +110,8 @@ func serveMain(ctx context.Context, args []string) error {
 		"At every start, replace the default workflows in `usr/share/sonda/workflows` "+
 			"and create `etc/sonda/config.toml` when it does not exist. "+
 			"To add workflows, or to replace a default one, write files "+
-			"in `etc/sonda/workflows`. To disable a workflow, create a file "+
-			"with the same name in `var/lib/sonda/scan/disabled`.",
+			"in `etc/sonda/workflows`. The workflows are disabled by default: "+
+			"use `sonda enable` to run them on schedule.",
 		"Any fatal error stops all the daemons.")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
@@ -185,7 +185,7 @@ func serveMain(ctx context.Context, args []string) error {
 		{filepath.Join(archiveDir, "ndt"), 0750},
 		{filepath.Join(archiveDir, "ptnop"), 0750},
 		{stateDir, 0750},
-		{filepath.Join(stateDir, "disabled"), 0750},
+		{filepath.Join(stateDir, "state"), 0750},
 		{userWorkflows, 0750},
 		{filepath.Join(spoolDir, "ndt"), 0750},
 		{filepath.Join(spoolDir, "ptnop"), 0750},
@@ -339,7 +339,6 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.EtldRuntimeDir = etldRunDir
 	cfg.MeasuredRuntimeDir = measuredRunDir
 	cfg.SpoolDir = spoolDir
-	cfg.StateDir = stateDir
 	store := workflows.NewStore(env, stateDir, workflowsDir, userWorkflows)
 	jobs := jobcontrol.NewJobs()
 	wakeup := scand.NewWakeup()
@@ -349,7 +348,7 @@ func serveMain(ctx context.Context, args []string) error {
 
 	wg.Go(func() {
 		mux := http.NewServeMux()
-		controlrpc.NewHTTPHandler(controlserver.NewHandler(env, cfg, jobs, store, wakeup)).Register(mux)
+		controlrpc.NewHTTPHandler(controlserver.NewHandler(jobs, store, wakeup)).Register(mux)
 		controlrpc.NewJournalHTTPHandler(jobs, jx).Register(mux)
 		srvr := localhttp.NewServer(controlListener)
 		srvr.Logger = logger.With(slog.String("service", "control"))

@@ -18,22 +18,22 @@ from both directories, sorted by file name.
 When both directories contain a file with the same name, the file in
 .I @sysconfdir@/sonda/workflows/
 replaces the default one.
-A workflow is disabled when a file with the same name exists in
-.IR @statedir@/sonda/scan/disabled/ .
 The daemon reads the files again at each scan, so a change takes
 effect at the next scan.
 To apply a change at once, restart the daemon.
 .PP
+Workflows are disabled by default.
 Use
 .BR sondactl (1)
-to create and remove these markers: it also wakes up the daemon, so
-that the change takes effect at once.
+to enable and disable them.
+The change takes effect at once.
 .PP
 To run a workflow at the next scan, also when it is disabled or not due, use
 .BR "sondactl trigger" .
 .PP
 The scheduler state uses the file name to identify a workflow.
-A workflow without a scheduler state, such as a new file, runs at the next scan.
+A workflow without a scheduler state, such as a new file, is disabled.
+When it is enabled for the first time, it runs at once.
 A file that cannot be loaded is skipped with a warning.
 .SH KEYS
 .TP
@@ -247,9 +247,6 @@ whose amount of data grows with the access speed.
 .I @sysconfdir@/sonda/workflows/*.yml
 Workflows of the administrator, which add to the default ones or
 replace them.
-.TP
-.I @statedir@/sonda/scan/disabled/
-Files named like the workflows to disable.
 .SH BUGS
 Unknown keys inside
 .B with
