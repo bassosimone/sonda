@@ -42,7 +42,7 @@ func triggerMain(ctx context.Context, args []string) error {
 		triggerShortDescr,
 		"The workflow runs even when it is disabled. If a run is in progress, "+
 			"the workflow runs after it. If the workflow is already pending or "+
-			"running, and not cancelled, we do nothing. When it is running, we "+
+			"running, we do nothing. When it is running, we "+
 			"print a note on the standard error.",
 		"We print the job ID on the standard output (see `sondactl jobs`).",
 		"We do not wait for the run to start or to finish. To print its events, "+

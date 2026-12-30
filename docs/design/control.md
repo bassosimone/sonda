@@ -25,7 +25,7 @@ change the workflows, and the journal.
 
 - Disable and enable create or remove a marker (see [scand](scand.md)).
   Trigger adds a pending job for the workflow, unless the workflow has
-  a pending job or a running job that is not cancelled. Then, each
+  a pending or running job. Then, each
   request wakes up the scan loop, so the change takes effect at once.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
@@ -39,10 +39,10 @@ change the workflows, and the journal.
   yet to run.
 
 - `POST /api/cancel`, with body `{"jobId": "..."}`, removes the pending
-  job, or cancels the context of the running one. The status is 404
-  when there is no such pending or running job. The scan does not
-  ingest a cancelled run. Cancel does not wake up the scan loop, and
-  does not wait for the run to stop.
+  or running job, and cancels the context of the running one. The
+  status is 404 when there is no such job. The scan does not ingest a
+  cancelled run. Cancel does not wake up the scan loop, and does not
+  wait for the run to stop.
 
 ## Journal
 

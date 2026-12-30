@@ -35,12 +35,10 @@ type Job struct {
 	// Workflow is the workflow file name (e.g., `ndt.yml`).
 	Workflow string
 
-	id       JobID
-	buffer   *journal.Buffer // set by SetBuffer
-	running  bool
-	cancel   context.CancelFunc // set by Start
-	canceled bool
-	rerun    bool // triggered after being canceled
+	id      JobID
+	buffer  *journal.Buffer // set by SetBuffer
+	running bool
+	cancel  context.CancelFunc // set by Start
 }
 
 // historySize is the number of terminated jobs we remember.
@@ -68,8 +66,7 @@ func NewJobs() *Jobs {
 }
 
 // Add creates a pending job for workflow, unless the workflow already
-// has a pending or running job. When the running job is canceled, the
-// workflow runs again after it.
+// has a pending or running job.
 //
 // It returns the job ID, and [StateRunning] when the running job serves the request, and
 // [StatePending] when the workflow has yet to run.
@@ -83,10 +80,6 @@ func (js *Jobs) Add(workflow string) (JobID, State) {
 	case !found:
 		job = newPendingJob(workflow)
 		js.jobs[workflow] = job
-	case job.canceled:
-		// TODO(bassosimone): we return the ID of the canceled job, but
-		// the workflow runs again as a new job with another ID.
-		job.rerun = true
 	case job.running:
 		return job.id, StateRunning
 	}
@@ -100,8 +93,6 @@ func newPendingJob(workflow string) *Job {
 		buffer:   nil,
 		running:  false,
 		cancel:   nil,
-		canceled: false,
-		rerun:    false,
 	}
 }
 
@@ -164,44 +155,38 @@ func (js *Jobs) SetBuffer(job *Job, buffer *journal.Buffer) {
 }
 
 // Done moves the running job to the terminated jobs, possibly evicting the
-// oldest one, and cancels its context. When the job
-// was triggered after being canceled, it replaces it with a pending job.
+// oldest one, and cancels its context.
 //
 // This method is concurrency safe.
 func (js *Jobs) Done(job *Job) {
 	js.mu.Lock()
 	defer js.mu.Unlock()
-	runtimex.Assert(job.running && js.jobs[job.Workflow] == job)
-	delete(js.jobs, job.Workflow)
+	runtimex.Assert(job.running)
+	if js.jobs[job.Workflow] == job { // false when canceled
+		delete(js.jobs, job.Workflow)
+	}
 	job.running = false
 	js.terminated[js.p%historySize] = job
 	js.p++
-	if job.rerun {
-		js.jobs[job.Workflow] = newPendingJob(job.Workflow)
-	}
 	job.cancel()
 }
 
-// Cancel removes the pending job with the given ID, or cancels the context of
-// the running one. It returns false when there is no such pending or running job.
+// Cancel removes the pending or running job with the given ID, and cancels the
+// context of the running one. It returns false when there is no such job.
 //
-// It never removes a running job: the caller of [*Jobs.Start] owns it
-// until [*Jobs.Done].
+// The caller of [*Jobs.Start] must still call [*Jobs.Done].
 //
 // This method is concurrency safe.
 func (js *Jobs) Cancel(id JobID) bool {
 	js.mu.Lock()
 	defer js.mu.Unlock()
 	for workflow, job := range js.jobs {
-		switch {
-		case job.id != id:
+		if job.id != id {
 			continue
-		case job.running:
-			job.canceled = true
-			job.rerun = false
+		}
+		delete(js.jobs, workflow)
+		if job.running {
 			job.cancel()
-		default:
-			delete(js.jobs, workflow)
 		}
 		return true
 	}
