@@ -16,7 +16,7 @@ import (
 	"github.com/bassosimone/vflag"
 )
 
-const jobsShortDescr = "List the pending and running jobs."
+const jobsShortDescr = "List the pending, running, and last terminated jobs."
 
 func (c *Commands) jobsMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
@@ -36,9 +36,10 @@ func (c *Commands) jobsMain(ctx context.Context, args []string) error {
 	fset.UsagePrinter = upr
 	upr.AddDescription(
 		jobsShortDescr,
-		"We print one line per job, sorted by workflow, containing the job ID, "+
-			"the state (`pending` or `running`), and the workflow. Without "+
-			"jobs, we print nothing.",
+		"We print one line per job, containing the job ID, the state (`pending`, "+
+			"`running`, or `terminated`), and the workflow. The terminated jobs "+
+			"come last, starting from the last terminated. Without jobs, we "+
+			"print nothing.",
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Exit Code",
 		"    0 (success)",

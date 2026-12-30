@@ -107,16 +107,21 @@ type Info struct {
 	Workflow string
 }
 
-// List returns the pending and running jobs, sorted by workflow.
+// List returns the pending and running jobs, sorted by workflow, and
+// then the terminated jobs we remember, the last terminated first.
 //
 // This method is concurrency safe.
 func (js *Jobs) List() []Info {
 	js.mu.Lock()
 	defer js.mu.Unlock()
-	infos := make([]Info, 0, len(js.jobs))
+	infos := make([]Info, 0, len(js.jobs)+historySize)
 	for _, workflow := range slices.Sorted(maps.Keys(js.jobs)) {
 		job := js.jobs[workflow]
 		infos = append(infos, Info{ID: job.id, State: job.liveState(), Workflow: workflow})
+	}
+	for n := uint64(1); n <= min(js.p, historySize); n++ {
+		job := js.terminated[(js.p-n)%historySize]
+		infos = append(infos, Info{ID: job.id, State: StateTerminated, Workflow: job.Workflow})
 	}
 	return infos
 }

@@ -31,8 +31,10 @@ change the workflows, and the journal.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 
-- `GET /api/jobs` lists the pending and running jobs, sorted by workflow:
-  `{"error": "", "jobs": [{"jobId", "jobState", "workflow"}]}`.
+- `GET /api/jobs` lists the pending and running jobs, sorted by workflow,
+  and then the last 16 terminated jobs, the last terminated first:
+  `{"error": "", "jobs": [{"jobId", "jobState", "workflow"}]}`. All the
+  workflows share the 16 places, and a restart of scan drops the jobs.
 
 - `GET /api/workflows` lists the workflows, sorted by name: `{"error": "",
   "workflows": [{"enabled", "lastRun", "nextRun", "workflow"}]}`. The

@@ -73,12 +73,17 @@ group rather than with
 .B jobs
 Ask
 .BR sonda\-scand (8)
-for the pending and running jobs, and print one line per job, sorted by
-workflow, containing the job ID, the state
-.RB ( pending
+for the pending and running jobs, and the last 16 terminated jobs.
+Print one line per job, containing the job ID, the state
+.RB ( pending ,
+.BR running ,
 or
-.BR running ),
+.BR terminated ),
 and the workflow.
+The terminated jobs come last, starting from the last terminated.
+A restart of
+.BR sonda\-scand (8)
+drops the jobs.
 .TP
 \fBjournal\fR [\fB\-f\fR] [\fB\-j\fR \fIjobid\fR | \fB\-w\fR \fIworkflow\fR] [\fB\-o short\fR]
 With

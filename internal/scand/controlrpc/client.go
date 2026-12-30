@@ -61,7 +61,8 @@ func (c *Client) Enable(ctx context.Context, workflow string) error {
 	return c.call(ctx, pathEnable, workflowRequest{Workflow: workflow})
 }
 
-// Jobs returns the pending and running jobs, sorted by workflow.
+// Jobs returns the pending and running jobs, sorted by workflow, and
+// then the last terminated jobs, the last terminated first.
 func (c *Client) Jobs(ctx context.Context) ([]jobcontrol.Info, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)

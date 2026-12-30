@@ -98,7 +98,8 @@ type Handler interface {
 	// Enable enables a workflow.
 	Enable(ctx context.Context, workflow string) error
 
-	// Jobs returns the pending and running jobs, sorted by workflow.
+	// Jobs returns the pending and running jobs, sorted by workflow, and
+	// then the last terminated jobs, the last terminated first.
 	Jobs(ctx context.Context) ([]jobcontrol.Info, error)
 
 	// Trigger asks to run a workflow as soon as possible, and
