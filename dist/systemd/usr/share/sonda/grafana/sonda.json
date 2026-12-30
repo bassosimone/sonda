@@ -2721,6 +2721,204 @@
             }
           }
         }
+      },
+      "panel-30": {
+        "kind": "Panel",
+        "spec": {
+          "id": 30,
+          "title": "STUN",
+          "description": "Does each STUN server address answer? \"Some failed\": in the last 15 minutes, some worked and some did not. \"No route\": the network cannot reach this address family, or sonda is offline.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "((((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"})) or sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"})) > 0)) > bool 0) + (((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!~\"|ENETUNREACH\"})) or sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"})) > 0)) >= bool 1)) or ((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class=\"ENETUNREACH\"})) > 0) unless (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"stun\",err_class!=\"ENETUNREACH\"})) > 0)) * 0 + 3",
+                        "legendFormat": "{{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "state-timeline",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "alignValue": "left",
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "mergeValues": true,
+                "rowHeight": 0.8,
+                "showValue": "never",
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "text"
+                  },
+                  "custom": {
+                    "fillOpacity": 80,
+                    "lineWidth": 0
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "works",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "some failed",
+                          "color": "yellow",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "no answer",
+                          "color": "red",
+                          "index": 2
+                        },
+                        "3": {
+                          "text": "no route",
+                          "color": "#808080",
+                          "index": 3
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-31": {
+        "kind": "Panel",
+        "spec": {
+          "id": 31,
+          "title": "DNS over UDP",
+          "description": "Does each resolver answer? 8.8.8.8:53 includes the lookups that sonda does for itself. \"Some failed\": in the last 15 minutes, some worked and some did not. \"No route\": the network cannot reach this address family, or sonda is offline.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "((((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"})) or sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"})) > 0)) > bool 0) + (((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!~\"|ENETUNREACH\"})) or sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"})) > 0)) >= bool 1)) or ((sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class=\"ENETUNREACH\"})) > 0) unless (sum by (remote_addr) ((((sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"} offset 15m) >= 0) or sonda_ptnop_spans_total{pipeline=\"dns-over-udp\",err_class!=\"ENETUNREACH\"})) > 0)) * 0 + 3",
+                        "legendFormat": "{{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "state-timeline",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "alignValue": "left",
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "mergeValues": true,
+                "rowHeight": 0.8,
+                "showValue": "never",
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "text"
+                  },
+                  "custom": {
+                    "fillOpacity": 80,
+                    "lineWidth": 0
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "works",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "some failed",
+                          "color": "yellow",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "no answer",
+                          "color": "red",
+                          "index": 2
+                        },
+                        "3": {
+                          "text": "no route",
+                          "color": "#808080",
+                          "index": 3
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
       }
     },
     "layout": {
@@ -3111,7 +3309,7 @@
             "kind": "RowsLayoutRow",
             "spec": {
               "title": "ptnop",
-              "collapse": true,
+              "collapse": false,
               "layout": {
                 "kind": "GridLayout",
                 "spec": {
@@ -3121,6 +3319,32 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
+                        "width": 24,
+                        "height": 6,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-30"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 6,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-31"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 15,
                         "width": 24,
                         "height": 7,
                         "element": {
@@ -3133,7 +3357,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 7,
+                        "y": 22,
                         "width": 12,
                         "height": 8,
                         "element": {
@@ -3146,7 +3370,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 7,
+                        "y": 22,
                         "width": 12,
                         "height": 8,
                         "element": {
