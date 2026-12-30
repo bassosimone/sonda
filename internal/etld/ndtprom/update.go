@@ -78,5 +78,62 @@ func (p *Pipeline) Ingest(spanID string) error {
 		slog.Int64("numResultsProcessed", numProcessed),
 		slog.String("spanId", spanID),
 	)
+
+	return p.ingestIOBytes(spanDir)
+}
+
+// updateIOSample is the "gotIOSample" event in `stdout.txt`.
+type updateIOSample struct {
+	Msg            string `json:"msg"`
+	Subtest        string `json:"subtest"`
+	TotalBytesRecv int64  `json:"totalBytesRecv"`
+	TotalBytesSent int64  `json:"totalBytesSent"`
+}
+
+// ingestIOBytes counts the I/O bytes using the last sample of each subtest,
+// since the samples are cumulative.
+//
+// We use `stdout.txt` because `result.json` only has the bytes received by the
+// download and those sent by the upload, not those of the counterflow messages.
+func (p *Pipeline) ingestIOBytes(spanDir *spool.SpanDir) error {
+	// 1. Open the source entity.
+	source, err := spanDir.OpenEntity("stdout.txt")
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+
+	// 2. Find the last sample of each subtest.
+	scanner := bufio.NewScanner(source)
+	scanner.Buffer(nil, updateMaxLineSize)
+	var download, upload updateIOSample
+	for scanner.Scan() {
+		var sample updateIOSample
+		if err := json.Unmarshal(scanner.Bytes(), &sample); err != nil {
+			p.logger.Warn(
+				"json.Unmarshal",
+				slog.Any("err", err),
+				slog.String("entity", "stdout.txt"),
+				slog.String("spanID", spanDir.ID()),
+			)
+			continue
+		}
+		if sample.Msg != "gotIOSample" {
+			continue
+		}
+		switch sample.Subtest {
+		case "download":
+			download = sample
+		case "upload":
+			upload = sample
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+
+	// 3. Update the metrics.
+	p.metrics.AddIOBytes("download", download.TotalBytesRecv, download.TotalBytesSent)
+	p.metrics.AddIOBytes("upload", upload.TotalBytesRecv, upload.TotalBytesSent)
 	return nil
 }

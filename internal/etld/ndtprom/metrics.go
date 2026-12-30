@@ -43,6 +43,9 @@ type metricsSet struct {
 	// Each side measures the elapsed time from its own zero, so compare
 	// it with [ndtguts.SubtestDuration] rather than across sides.
 	LastElapsed *prometheus.HistogramVec
+
+	// IOBytes counts the bytes read and written by each subtest.
+	IOBytes *prometheus.CounterVec
 }
 
 // metricsSideLabels are the labels of the [*metricsSet] histograms.
@@ -81,7 +84,7 @@ var metricsSpeedBuckets = []float64{
 // newMetricsSet creates a [*metricsSet] registered into reg.
 func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 	f := promauto.With(reg)
-	return &metricsSet{
+	ms := &metricsSet{
 		Tests: f.NewCounterVec(prometheus.CounterOpts{
 			Name: "sonda_ndt_tests_total",
 			Help: "Number of ndt results processed.",
@@ -116,7 +119,25 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Help:    "Elapsed time of the last measurement of each subtest and side.",
 			Buckets: metricsElapsedBuckets,
 		}, metricsSideLabels),
+
+		IOBytes: f.NewCounterVec(prometheus.CounterOpts{
+			Name: "sonda_ndt_io_bytes_total",
+			Help: "Bytes read and written on the ndt conns, below TLS.",
+		}, []string{"direction", "op"}),
 	}
+
+	// Create the series now. Otherwise, increase() misses the first test,
+	// because it does not see the change from zero.
+	for _, direction := range []string{"download", "upload"} {
+		ms.AddIOBytes(direction, 0, 0)
+	}
+	return ms
+}
+
+// AddIOBytes counts the bytes read and written by the given subtest.
+func (ms *metricsSet) AddIOBytes(direction string, read, written int64) {
+	ms.IOBytes.WithLabelValues(direction, "read").Add(float64(max(0, read)))
+	ms.IOBytes.WithLabelValues(direction, "write").Add(float64(max(0, written)))
 }
 
 // Observe updates the metrics using the given ndt result.

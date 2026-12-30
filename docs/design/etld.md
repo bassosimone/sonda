@@ -111,6 +111,11 @@ At startup, and then every hour, ETL maintains each archive:
   side (client or server). Speed, minimum RTT, and loss ratio follow
   the definitions of the M-Lab ETL.
 
+- The ndt I/O bytes are also counted on the socket, below TLS, per
+  subtest and operation. The bytes written during the download, and
+  those read during the upload, are the overhead of the TLS handshake
+  and of the counterflow messages.
+
 - On Linux, ETL also exports the resource usage of the sonda cgroup
   slice (`sonda_slice_*`), read at each fetch.
 
