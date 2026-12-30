@@ -32,6 +32,9 @@ func (fw *Writer) formatPtnop(out *bytes.Buffer, ev *event) bool {
 	case "dnsExchangeDone":
 		fmt.Fprintf(out, "  dns exchange: %s %s\n", fw.formatResult(ev.Err), fw.formatElapsed(ev))
 
+	case "stunExchangeDone":
+		fmt.Fprintf(out, "  stun exchange: %s %s\n", fw.formatResult(ev.Err), fw.formatElapsed(ev))
+
 	case "httpRoundTripDone":
 		fmt.Fprintf(out, "  http round trip: %s %s\n", fw.formatHTTPResult(ev), fw.formatElapsed(ev))
 

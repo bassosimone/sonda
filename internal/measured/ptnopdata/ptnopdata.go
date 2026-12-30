@@ -32,6 +32,7 @@ type Event struct {
 	// --- nop pipeline: common fields ---
 	// Used by: connectStart/Done, closeStart/Done, tlsHandshakeStart/Done,
 	// httpRoundTripStart/Done, httpBodyStreamStart/Done, dnsExchangeStart/Done,
+	// stunExchangeStart/Done, stunBindingResult (T only),
 	// readStart/Done, writeStart/Done, setDeadline, setReadDeadline, setWriteDeadline
 
 	T          time.Time `json:"t"`
@@ -51,7 +52,8 @@ type Event struct {
 
 	// --- nop pipeline: error fields ---
 	// Used by: connectDone, closeDone, tlsHandshakeDone, httpRoundTripDone,
-	// httpBodyStreamDone, dnsExchangeDone, readDone, writeDone, sondaFailure
+	// httpBodyStreamDone, dnsExchangeDone, stunExchangeDone, readDone, writeDone,
+	// sondaFailure
 
 	Err      *Failure `json:"err,omitempty"`
 	ErrClass string   `json:"errClass,omitempty"`

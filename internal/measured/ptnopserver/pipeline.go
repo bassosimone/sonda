@@ -396,47 +396,82 @@ func runPipelineSTUN(ctx context.Context, input *pipelineInput,
 	conn := res.V
 	defer conn.Close()
 
-	// 2. Build STUN binding request using pion/stun as codec.
-	req := stun.MustBuild(stun.TransactionID, stun.BindingRequest)
-
-	// 3. Write the binding request.
-	if _, err := conn.Write(req.Raw); err != nil {
-		return logPipelineFailure(input.logger, "stunWriteBindingRequest", err, 1)
-	}
-
-	// 4. Read the binding response.
-	buf := make([]byte, 1024)
-	bytesRead, err := conn.Read(buf)
+	// 2. Perform the exchange and log its events, like ptnop does for DNS.
+	deadline, _ := ctx.Deadline()
+	localAddr, remoteAddr := conn.LocalAddr().String(), conn.RemoteAddr().String()
+	t0 := time.Now()
+	input.logger.Debug("stunExchangeStart",
+		slog.Time("deadline", deadline),
+		slog.String("localAddr", localAddr),
+		slog.String("protocol", "udp"),
+		slog.String("remoteAddr", remoteAddr),
+		slog.Time("t", t0),
+	)
+	xorAddr, operation, err := stunExchange(conn)
+	t := time.Now()
+	input.logger.Info("stunExchangeDone",
+		slog.Time("deadline", deadline),
+		slog.Any("err", err),
+		slog.String("errClass", ptnop.DefaultErrClassifier().Classify(err)),
+		slog.String("localAddr", localAddr),
+		slog.String("protocol", "udp"),
+		slog.String("remoteAddr", remoteAddr),
+		slog.Time("t", t),
+		slog.Time("t0", t0),
+	)
 	if err != nil {
-		return logPipelineFailure(input.logger, "stunReadBindingResponse", err, 1)
+		return logPipelineFailure(input.logger, operation, err, 1)
 	}
 
-	// 5. Decode the response using pion/stun as codec.
-	resp := new(stun.Message)
-	resp.Raw = buf[:bytesRead]
-	if err := resp.Decode(); err != nil {
-		return logPipelineFailure(input.logger, "stunDecodeBindingResponse", err, 1)
-	}
-	if reqTID, respTID := req.TransactionID, resp.TransactionID; reqTID != respTID {
-		err := fmt.Errorf("stun: transaction ID mismatch: expected %q, got %q", reqTID, respTID)
-		return logPipelineFailure(input.logger, "stunDecodeBindingResponse", err, 1)
-	}
-	if rt := resp.Type; rt != stun.BindingSuccess {
-		err := fmt.Errorf("stun: expected stun.BindingSuccess, got %v", rt)
-		return logPipelineFailure(input.logger, "stunDecodeBindingResponse", err, 1)
-	}
-
-	// 6. Extract and log the reflexive address.
-	var xorAddr stun.XORMappedAddress
-	if err := xorAddr.GetFrom(resp); err != nil {
-		return logPipelineFailure(input.logger, "stunDecodeBindingResponse", err, 1)
-	}
+	// 3. Log the reflexive address.
 	input.logger.Info("stunBindingResult",
 		slog.String("stunReflexiveAddr", xorAddr.IP.String()),
 		slog.Int("stunReflexivePort", xorAddr.Port),
-		slog.Time("t", time.Now()),
+		slog.Time("t", t),
 	)
 	return nil
+}
+
+// stunExchange sends a binding request and returns the address in the response.
+//
+// On failure, it returns the name of the operation that failed and the error.
+func stunExchange(conn net.Conn) (*stun.XORMappedAddress, string, error) {
+	// 1. Build STUN binding request using pion/stun as codec.
+	req := stun.MustBuild(stun.TransactionID, stun.BindingRequest)
+
+	// 2. Write the binding request.
+	if _, err := conn.Write(req.Raw); err != nil {
+		return nil, "stunWriteBindingRequest", err
+	}
+
+	// 3. Read the binding response.
+	buf := make([]byte, 1024)
+	bytesRead, err := conn.Read(buf)
+	if err != nil {
+		return nil, "stunReadBindingResponse", err
+	}
+
+	// 4. Decode the response using pion/stun as codec.
+	resp := new(stun.Message)
+	resp.Raw = buf[:bytesRead]
+	if err := resp.Decode(); err != nil {
+		return nil, "stunDecodeBindingResponse", err
+	}
+	if reqTID, respTID := req.TransactionID, resp.TransactionID; reqTID != respTID {
+		err := fmt.Errorf("stun: transaction ID mismatch: expected %q, got %q", reqTID, respTID)
+		return nil, "stunDecodeBindingResponse", err
+	}
+	if rt := resp.Type; rt != stun.BindingSuccess {
+		err := fmt.Errorf("stun: expected stun.BindingSuccess, got %v", rt)
+		return nil, "stunDecodeBindingResponse", err
+	}
+
+	// 5. Extract the reflexive address.
+	xorAddr := &stun.XORMappedAddress{}
+	if err := xorAddr.GetFrom(resp); err != nil {
+		return nil, "stunDecodeBindingResponse", err
+	}
+	return xorAddr, "", nil
 }
 
 // logPipelineFailure logs a sondaFailure event and returns the exit code.

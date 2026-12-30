@@ -80,6 +80,7 @@ type Request struct {
 	//   - sondaDnsRecordsAAAA
 	//   - sondaPtnopRunContext
 	//   - stunBindingResult
+	//   - stunExchangeDone
 	//   - tlsHandshakeDone
 	//
 	// The "speed" value is like "size" but also includes:
