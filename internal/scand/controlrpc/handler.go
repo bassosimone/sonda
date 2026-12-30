@@ -12,6 +12,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/localhttp"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 )
 
 // SocketName is the control socket name inside the `sonda-scand` runtime
@@ -32,6 +33,9 @@ type workflowRequest struct {
 
 type simpleResponse struct {
 	Error string `json:"error"`
+
+	// Job is only set by a successful trigger.
+	Job jobcontrol.State `json:"job,omitempty"`
 }
 
 // ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
@@ -50,8 +54,9 @@ type Handler interface {
 	// Enable enables a workflow.
 	Enable(ctx context.Context, workflow string) error
 
-	// Trigger asks to run a workflow as soon as possible.
-	Trigger(ctx context.Context, workflow string) error
+	// Trigger asks to run a workflow as soon as possible, and
+	// returns the state of its job.
+	Trigger(ctx context.Context, workflow string) (jobcontrol.State, error)
 }
 
 // HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
@@ -121,9 +126,9 @@ func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 	logger = logger.With(slog.String("workflow", req.Workflow))
-	err := h.h.Trigger(ctx, req.Workflow)
+	state, err := h.h.Trigger(ctx, req.Workflow)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
-	h.simpleResponse("trigger", errorMessage, logger, rw, statusCode)
+	h.writeResponse("trigger", simpleResponse{Error: errorMessage, Job: state}, logger, rw, statusCode)
 }
 
 func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {
@@ -161,11 +166,21 @@ func (h *HTTPHandler) simpleResponse(
 	rw http.ResponseWriter,
 	statusCode int,
 ) {
+	h.writeResponse(apiName, simpleResponse{Error: errorMessage, Job: ""}, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) writeResponse(
+	apiName string,
+	resp simpleResponse,
+	logger *slog.Logger,
+	rw http.ResponseWriter,
+	statusCode int,
+) {
 	rw.Header().Set("Content-Type", "application/json")
 	logger = logger.With(slog.Int("statusCode", statusCode))
 	rw.WriteHeader(statusCode)
-	h.logCallResult(logger, apiName, errorMessage)
-	rw.Write(runtimex.PanicOnError1(json.Marshal(simpleResponse{Error: errorMessage})))
+	h.logCallResult(logger, apiName, resp.Error)
+	rw.Write(runtimex.PanicOnError1(json.Marshal(resp)))
 }
 
 func (h *HTTPHandler) logCallResult(logger *slog.Logger, apiName, errorMessage string) {

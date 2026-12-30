@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/vflag"
 )
 
@@ -47,14 +49,24 @@ func enableMain(ctx context.Context, args []string) error {
 const triggerShortDescr = "Run a workflow as soon as possible."
 
 func triggerMain(ctx context.Context, args []string) error {
-	return workflowMain(ctx, args, "trigger", (*controlrpc.Client).Trigger,
+	return workflowMain(ctx, args, "trigger", triggerCall,
 		triggerShortDescr,
 		"The workflow runs even when it is disabled. If a run is in progress, "+
 			"the workflow runs after it. If the workflow is already pending or "+
-			"running, and not cancelled, we do nothing.",
+			"running, and not cancelled, we do nothing. When it is running, we "+
+			"print a note on the standard error.",
 		"We do not wait for the run to start or to finish. To print its events, "+
 			"use `sondactl journal -f -w WORKFLOW`, which prints the newest run "+
 			"first, and then the next runs.")
+}
+
+func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) error {
+	state, err := clnt.Trigger(ctx, workflow)
+	if state == jobcontrol.StateRunning {
+		env := testable.ContextEnviron(ctx)
+		fmt.Fprintf(env.Stderr, "%s is already running: no new run\n", workflow)
+	}
+	return err
 }
 
 // workflowMain implements the commands that send a single workflow name

@@ -104,13 +104,13 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 // after it. This method does not wait for the workflow to run.
 //
 // This method is concurrency safe.
-func (h *Handler) Trigger(ctx context.Context, workflow string) error {
+func (h *Handler) Trigger(ctx context.Context, workflow string) (jobcontrol.State, error) {
 	if err := h.checkWorkflowExists(workflow); err != nil {
-		return err
+		return "", err
 	}
-	h.jobs.Add(workflow)
+	state := h.jobs.Add(workflow)
 	h.wakeupScanLoop()
-	return nil
+	return state, nil
 }
 
 func (h *Handler) wakeupScanLoop() {

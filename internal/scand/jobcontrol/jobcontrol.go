@@ -12,6 +12,17 @@ import (
 	"github.com/bassosimone/runtimex"
 )
 
+// State is the state of a [*Job].
+type State string
+
+const (
+	// StatePending means that the job did not start yet.
+	StatePending = State("pending")
+
+	// StateRunning means that the job is running.
+	StateRunning = State("running")
+)
+
 // Job is a pending or running workflow.
 type Job struct {
 	// Workflow is the workflow file name (e.g., `ndt.yml`).
@@ -43,8 +54,11 @@ func NewJobs() *Jobs {
 // has a pending or running job. When the running job is canceled, the
 // workflow runs again after it.
 //
+// It returns [StateRunning] when the running job serves the request, and
+// [StatePending] when the workflow has yet to run.
+//
 // This method is concurrency safe.
-func (js *Jobs) Add(workflow string) {
+func (js *Jobs) Add(workflow string) State {
 	js.mu.Lock()
 	defer js.mu.Unlock()
 	job, found := js.jobs[workflow]
@@ -53,7 +67,10 @@ func (js *Jobs) Add(workflow string) {
 		js.jobs[workflow] = newPendingJob(workflow)
 	case job.canceled:
 		job.rerun = true
+	case job.running:
+		return StateRunning
 	}
+	return StatePending
 }
 
 func newPendingJob(workflow string) *Job {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 )
 
 // maxResponseBodySize is the maximum response body size that [*Client] reads.
@@ -60,12 +61,19 @@ func (c *Client) Enable(ctx context.Context, workflow string) error {
 	return c.call(ctx, pathEnable, workflow)
 }
 
-// Trigger asks to run a workflow as soon as possible.
-func (c *Client) Trigger(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathTrigger, workflow)
+// Trigger asks to run a workflow as soon as possible, and
+// returns the state of its job.
+func (c *Client) Trigger(ctx context.Context, workflow string) (jobcontrol.State, error) {
+	resp, err := c.roundTrip(ctx, pathTrigger, workflow)
+	return resp.Job, err
 }
 
 func (c *Client) call(ctx context.Context, path, workflow string) error {
+	_, err := c.roundTrip(ctx, path, workflow)
+	return err
+}
+
+func (c *Client) roundTrip(ctx context.Context, path, workflow string) (simpleResponse, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -75,7 +83,7 @@ func (c *Client) call(ctx context.Context, path, workflow string) error {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return err
+		return simpleResponse{}, err
 	}
 	defer resp.Body.Close()
 
@@ -86,10 +94,10 @@ func (c *Client) call(ctx context.Context, path, workflow string) error {
 	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&sresp)
 	switch {
 	case sresp.Error != "":
-		return errors.New(sresp.Error)
+		return sresp, errors.New(sresp.Error)
 	case resp.StatusCode != http.StatusOK:
-		return fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
+		return sresp, fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
 	default:
-		return err
+		return sresp, err
 	}
 }
