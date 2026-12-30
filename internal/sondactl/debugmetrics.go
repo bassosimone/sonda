@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/etld/metricsrpc"
@@ -19,16 +18,16 @@ import (
 
 const debugMetricsShortDescr = "Print the Prometheus metrics gathered by sonda-etld."
 
-func debugMetricsMain(ctx context.Context, args []string) error {
+func (c *Commands) debugMetricsMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
 	// 2. Parse command line flags.
 	var (
-		metricsSocket = filepath.Join(config.DefaultEtldRuntimeDir(env), metricsrpc.SocketName)
+		metricsSocket = filepath.Join(c.cfg.RunDir, "etld", metricsrpc.SocketName)
 		timeout       = 10 * time.Second
 	)
-	fset := vflag.NewFlagSet("sondactl debug metrics", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" debug metrics", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout

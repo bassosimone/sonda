@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
@@ -20,8 +19,8 @@ import (
 
 const disableShortDescr = "Disable a workflow."
 
-func disableMain(ctx context.Context, args []string) error {
-	return workflowMain(ctx, args, "disable", (*controlrpc.Client).Disable,
+func (c *Commands) disableMain(ctx context.Context, args []string) error {
+	return c.workflowMain(ctx, args, "disable", (*controlrpc.Client).Disable,
 		disableShortDescr,
 		"A disabled workflow does not run on schedule. It runs only when triggered.",
 		"It stays disabled when `sonda-scand` restarts.")
@@ -29,24 +28,24 @@ func disableMain(ctx context.Context, args []string) error {
 
 const enableShortDescr = "Enable a workflow."
 
-func enableMain(ctx context.Context, args []string) error {
-	return workflowMain(ctx, args, "enable", (*controlrpc.Client).Enable,
+func (c *Commands) enableMain(ctx context.Context, args []string) error {
+	return c.workflowMain(ctx, args, "enable", (*controlrpc.Client).Enable,
 		enableShortDescr,
 		"An enabled workflow runs on schedule. Workflows are enabled by default.")
 }
 
 const triggerShortDescr = "Run a workflow as soon as possible."
 
-func triggerMain(ctx context.Context, args []string) error {
-	return workflowMain(ctx, args, "trigger", triggerCall,
+func (c *Commands) triggerMain(ctx context.Context, args []string) error {
+	return c.workflowMain(ctx, args, "trigger", triggerCall,
 		triggerShortDescr,
 		"The workflow runs even when it is disabled. If a run is in progress, "+
 			"the workflow runs after it. If the workflow is already pending or "+
 			"running, we do nothing. When it is running, we "+
 			"print a note on the standard error.",
-		"We print the job ID on the standard output (see `sondactl jobs`).",
+		"We print the job ID on the standard output (see `"+c.cfg.Prog+" jobs`).",
 		"We do not wait for the run to start or to finish. To print its events, "+
-			"use `sondactl journal -f -j JOBID`.")
+			"use `"+c.cfg.Prog+" journal -f -j JOBID`.")
 }
 
 func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) error {
@@ -64,7 +63,7 @@ func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) 
 
 // workflowMain implements the commands that send a single workflow name
 // to the control socket of `sonda-scand`.
-func workflowMain(
+func (c *Commands) workflowMain(
 	ctx context.Context,
 	args []string,
 	name string,
@@ -76,9 +75,9 @@ func workflowMain(
 
 	// 2. Parse command line flags.
 	var (
-		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
+		controlSocket = filepath.Join(c.cfg.RunDir, "scand", controlrpc.SocketName)
 	)
-	fset := vflag.NewFlagSet("sondactl "+name, vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" "+name, vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -100,7 +99,7 @@ func workflowMain(
 
 	upr.AddExamples(
 		"Using the ndt.yml workflow",
-		"    sondactl "+name+" ndt.yml")
+		"    "+c.cfg.Prog+" "+name+" ndt.yml")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 

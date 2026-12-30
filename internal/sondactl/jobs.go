@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/vflag"
@@ -19,15 +18,15 @@ import (
 
 const jobsShortDescr = "List the pending and running jobs."
 
-func jobsMain(ctx context.Context, args []string) error {
+func (c *Commands) jobsMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
 	// 2. Parse command line flags.
 	var (
-		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
+		controlSocket = filepath.Join(c.cfg.RunDir, "scand", controlrpc.SocketName)
 	)
-	fset := vflag.NewFlagSet("sondactl jobs", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" jobs", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout

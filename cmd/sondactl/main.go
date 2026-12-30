@@ -7,6 +7,7 @@ import (
 
 	"github.com/bassosimone/sonda/internal/common/buildcfg"
 	"github.com/bassosimone/sonda/internal/common/command"
+	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/sondactl"
 	"github.com/bassosimone/vclip"
@@ -32,7 +33,11 @@ func mainMain(ctx context.Context, args []string) error {
 	disp.AddVersionHandlers(buildcfg.Version)
 
 	// Register the subcommands.
-	sondactl.AddCommands(disp)
+	cmds := sondactl.New(sondactl.Config{
+		Prog:   "sondactl",
+		RunDir: config.DefaultRunDir(env),
+	})
+	cmds.Register(disp)
 
 	// Dispatch to the selected subcommand.
 	return disp.Main(ctx, args)

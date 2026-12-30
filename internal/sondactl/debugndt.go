@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
@@ -20,7 +19,7 @@ import (
 
 const debugNdtShortDescr = "Run an ndt7 download and upload test."
 
-func debugNdtMain(ctx context.Context, args []string) error {
+func (c *Commands) debugNdtMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
@@ -28,9 +27,9 @@ func debugNdtMain(ctx context.Context, args []string) error {
 	opts := &ndtrpc.Request{}
 	var (
 		dryRun    = false
-		ndtSocket = filepath.Join(config.DefaultMeasuredRuntimeDir(env), ndtrpc.SocketName)
+		ndtSocket = filepath.Join(c.cfg.RunDir, "measured", ndtrpc.SocketName)
 	)
-	fset := vflag.NewFlagSet("sondactl debug ndt", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" debug ndt", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -63,9 +62,9 @@ func debugNdtMain(ctx context.Context, args []string) error {
 
 	upr.AddExamples(
 		"Using locate to select the server",
-		"    sondactl debug ndt",
+		"    "+c.cfg.Prog+" debug ndt",
 		"Using a specific server",
-		"    sondactl debug ndt --address ndt.example.com")
+		"    "+c.cfg.Prog+" debug ndt --address ndt.example.com")
 
 	fset.StringVar(&opts.Address, 'A', "address",
 		"Set the server `ADDR` to use.",

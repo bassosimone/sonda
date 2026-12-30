@@ -36,44 +36,24 @@ const ScanStateDir = "/var/lib/sonda/scan"
 // Not configurable: it must match the value in `sonda-measured.service`.
 const MeasuredRuntimeDir = "/run/sonda/measured"
 
-// DefaultMeasuredRuntimeDir returns `$SONDA_RUN_PATH/measured`, or
-// [MeasuredRuntimeDir] when `SONDA_RUN_PATH` is empty.
-func DefaultMeasuredRuntimeDir(env *testable.Environ) string {
-	runPath := env.Getenv("SONDA_RUN_PATH")
-	if runPath == "" {
-		return MeasuredRuntimeDir
-	}
-	return filepath.Join(runPath, "measured")
-}
-
 // EtldRuntimeDir is the `sonda-etld` runtime directory.
 //
 // Not configurable: it must match the value in `sonda-etld.service`.
 const EtldRuntimeDir = "/run/sonda/etld"
-
-// DefaultEtldRuntimeDir returns `$SONDA_RUN_PATH/etld`, or
-// [EtldRuntimeDir] when `SONDA_RUN_PATH` is empty.
-func DefaultEtldRuntimeDir(env *testable.Environ) string {
-	runPath := env.Getenv("SONDA_RUN_PATH")
-	if runPath == "" {
-		return EtldRuntimeDir
-	}
-	return filepath.Join(runPath, "etld")
-}
 
 // ScandRuntimeDir is the `sonda-scand` runtime directory.
 //
 // Not configurable: it must match the value in `sonda-scand.service`.
 const ScandRuntimeDir = "/run/sonda/scand"
 
-// DefaultScandRuntimeDir returns `$SONDA_RUN_PATH/scand`, or
-// [ScandRuntimeDir] when `SONDA_RUN_PATH` is empty.
-func DefaultScandRuntimeDir(env *testable.Environ) string {
+// DefaultRunDir returns `$SONDA_RUN_PATH`, or `/run/sonda` when
+// `SONDA_RUN_PATH` is empty.
+func DefaultRunDir(env *testable.Environ) string {
 	runPath := env.Getenv("SONDA_RUN_PATH")
 	if runPath == "" {
-		return ScandRuntimeDir
+		return "/run/sonda"
 	}
-	return filepath.Join(runPath, "scand")
+	return runPath
 }
 
 // ArchiveDir is the top-level archive directory.

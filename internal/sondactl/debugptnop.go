@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
 	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
@@ -23,7 +22,7 @@ import (
 
 const debugPtnopShortDescr = "Run a measurement pipeline using the ptnop engine."
 
-func debugPtnopMain(ctx context.Context, args []string) error {
+func (c *Commands) debugPtnopMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
@@ -32,10 +31,10 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 	var (
 		bodyFile    = ""
 		dryRun      = false
-		ptnopSocket = filepath.Join(config.DefaultMeasuredRuntimeDir(env), ptnoprpc.SocketName)
+		ptnopSocket = filepath.Join(c.cfg.RunDir, "measured", ptnoprpc.SocketName)
 		timeout     = 30 * time.Second
 	)
-	fset := vflag.NewFlagSet("sondactl debug ptnop", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" debug ptnop", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -120,7 +119,7 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 
 	upr.AddExamples(
 		"dns-over-https",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline dns-over-https \\\n"+
 			"          --addr-port 8.8.8.8:443 \\\n"+
 			"          --sni dns.google \\\n"+
@@ -132,13 +131,13 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 			"          --dns-query-type A \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"dns-over-tcp",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline dns-over-tcp \\\n"+
 			"          --addr-port 8.8.8.8:53 \\\n"+
 			"          --dns-query-name www.example.com \\\n"+
 			"          --dns-query-type A",
 		"dns-over-tls",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline dns-over-tls \\\n"+
 			"          --addr-port 8.8.8.8:853 \\\n"+
 			"          --sni dns.google \\\n"+
@@ -146,13 +145,13 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 			"          --dns-query-type A \\\n"+
 			"          --alpn dot",
 		"dns-over-udp",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline dns-over-udp \\\n"+
 			"          --addr-port 8.8.8.8:53 \\\n"+
 			"          --dns-query-name www.example.com \\\n"+
 			"          --dns-query-type A",
 		"http",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline http \\\n"+
 			"          --addr-port 1.1.1.1:80 \\\n"+
 			"          --http-method GET \\\n"+
@@ -160,7 +159,7 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 			"          --http-host 1.1.1.1 \\\n"+
 			"          --url-path /",
 		"https",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline https \\\n"+
 			"          --addr-port 1.1.1.1:443 \\\n"+
 			"          --sni 1.1.1.1 \\\n"+
@@ -170,17 +169,17 @@ func debugPtnopMain(ctx context.Context, args []string) error {
 			"          --url-path / \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"tcp",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline tcp \\\n"+
 			"          --addr-port 1.1.1.1:443",
 		"tls",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline tls \\\n"+
 			"          --addr-port 1.1.1.1:443 \\\n"+
 			"          --sni 1.1.1.1 \\\n"+
 			"          --alpn h2 --alpn http/1.1",
 		"stun",
-		"    sondactl debug ptnop \\\n"+
+		"    "+c.cfg.Prog+" debug ptnop \\\n"+
 			"          --pipeline stun \\\n"+
 			"          --addr-port 74.125.250.129:19302",
 	)

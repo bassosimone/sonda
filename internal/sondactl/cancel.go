@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
@@ -19,15 +18,15 @@ import (
 
 const cancelShortDescr = "Cancel a pending or running job."
 
-func cancelMain(ctx context.Context, args []string) error {
+func (c *Commands) cancelMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
 	// 2. Parse command line flags.
 	var (
-		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
+		controlSocket = filepath.Join(c.cfg.RunDir, "scand", controlrpc.SocketName)
 	)
-	fset := vflag.NewFlagSet("sondactl cancel", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" cancel", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -39,7 +38,7 @@ func cancelMain(ctx context.Context, args []string) error {
 	upr.PositionalArgumentsUsage = "JOBID"
 	upr.AddDescription(
 		cancelShortDescr,
-		"The `JOBID` is the job ID that `sondactl jobs` and `sondactl trigger` print.",
+		"The `JOBID` is the job ID that `"+c.cfg.Prog+" jobs` and `"+c.cfg.Prog+" trigger` print.",
 		"The results of a cancelled job are not ingested. We do not wait for "+
 			"the job to stop. It is an error if the job is not pending or running.",
 		"We communicate with `sonda-scand` using a Unix domain socket.",

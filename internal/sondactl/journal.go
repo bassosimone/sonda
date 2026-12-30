@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 
 	"github.com/bassosimone/runtimex"
-	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
@@ -25,19 +24,19 @@ import (
 
 const journalShortDescr = "Print the events of a workflow or of a job, or the logs of sonda-scand."
 
-func journalMain(ctx context.Context, args []string) error {
+func (c *Commands) journalMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
 
 	// 2. Parse command line flags.
 	var (
-		controlSocket = filepath.Join(config.DefaultScandRuntimeDir(env), controlrpc.SocketName)
+		controlSocket = filepath.Join(c.cfg.RunDir, "scand", controlrpc.SocketName)
 		follow        = false
 		jobIDs        = []string{}
 		output        = "json"
 		workflow      = journal.ScandName
 	)
-	fset := vflag.NewFlagSet("sondactl journal", vflag.ExitOnError)
+	fset := vflag.NewFlagSet(c.cfg.Prog+" journal", vflag.ExitOnError)
 
 	fset.Exit = env.Exit
 	fset.Stdout = env.UsageStdout
@@ -66,15 +65,15 @@ func journalMain(ctx context.Context, args []string) error {
 
 	upr.AddExamples(
 		"Printing the events of the ndt.yml runs",
-		"    sondactl journal -w ndt.yml",
+		"    "+c.cfg.Prog+" journal -w ndt.yml",
 		"Following the ndt.yml runs",
-		"    sondactl journal -f -w ndt.yml",
+		"    "+c.cfg.Prog+" journal -f -w ndt.yml",
 		"Following the ndt.yml runs, in a human readable form",
-		"    sondactl journal -f -o short -w ndt.yml",
+		"    "+c.cfg.Prog+" journal -f -o short -w ndt.yml",
 		"Running ndt.yml and following its events until the end",
-		"    sondactl journal -f -j \"$(sondactl trigger ndt.yml)\"",
+		"    "+c.cfg.Prog+" journal -f -j \"$("+c.cfg.Prog+" trigger ndt.yml)\"",
 		"Following the logs of sonda-scand",
-		"    sondactl journal -f")
+		"    "+c.cfg.Prog+" journal -f")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
@@ -87,7 +86,7 @@ func journalMain(ctx context.Context, args []string) error {
 
 	// We use a slice to distinguish an empty ID from a missing flag.
 	fset.StringSliceVar(&jobIDs, 'j', "job",
-		"Print the events of the job with the given `JOBID` (see `sondactl jobs`).")
+		"Print the events of the job with the given `JOBID` (see `"+c.cfg.Prog+" jobs`).")
 
 	fset.StringVar(&output, 'o', "output",
 		"Print the journal in the given `FORMAT`: `json` (the default) or `short`.",
