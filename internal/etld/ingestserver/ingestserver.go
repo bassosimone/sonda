@@ -9,6 +9,8 @@ import (
 	"fmt"
 
 	"github.com/bassosimone/sonda/internal/etld/ingestrpc"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
 // ErrNoSuchPipeline indicates that no pipeline exists for the requested
@@ -32,12 +34,18 @@ type pipelineKey struct {
 // Handler routes the ingest requests to the [Pipeline] registered
 // for the requested data type and pipeline name.
 type Handler struct {
-	pm map[pipelineKey]Pipeline
+	ingests *prometheus.CounterVec
+	pm      map[pipelineKey]Pipeline
 }
 
-// NewHandler constructs a [*Handler] associated with no [Pipeline].
-func NewHandler() *Handler {
+// NewHandler constructs a [*Handler] associated with no [Pipeline]
+// and whose metrics are registered into reg.
+func NewHandler(reg prometheus.Registerer) *Handler {
 	return &Handler{
+		ingests: promauto.With(reg).NewCounterVec(prometheus.CounterOpts{
+			Name: "sonda_ingests_total",
+			Help: "Number of spans that each pipeline ingested.",
+		}, []string{"data_type", "pipeline", "result"}),
 		pm: map[pipelineKey]Pipeline{},
 	}
 }
@@ -48,6 +56,11 @@ func NewHandler() *Handler {
 // uses dataType only to route the requests.
 func (h *Handler) AddPipeline(dataType, pipeline string, p Pipeline) {
 	h.pm[pipelineKey{dataType: dataType, pipeline: pipeline}] = p
+
+	// Create the series now. Otherwise, increase() misses the first span,
+	// because it does not see the change from zero.
+	h.ingests.WithLabelValues(dataType, pipeline, "error")
+	h.ingests.WithLabelValues(dataType, pipeline, "ok")
 }
 
 var _ ingestrpc.Handler = &Handler{}
@@ -60,5 +73,11 @@ func (h *Handler) Handle(ctx context.Context, req *ingestrpc.Request) error {
 	if !ok {
 		return fmt.Errorf("%w: dataType %q, pipeline %q", ErrNoSuchPipeline, req.DataType, req.Pipeline)
 	}
-	return p.Ingest(req.SpanID)
+	err := p.Ingest(req.SpanID)
+	result := "ok"
+	if err != nil {
+		result = "error"
+	}
+	h.ingests.WithLabelValues(req.DataType, req.Pipeline, result).Inc()
+	return err
 }

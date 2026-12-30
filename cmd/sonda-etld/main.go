@@ -197,7 +197,7 @@ func mainMain(ctx context.Context, args []string) error {
 	metricsServer.MaxConns = int(maxConns)
 
 	// Register the pipelines for each data type using the names that the workflows list.
-	ingestHandler := ingestserver.NewHandler()
+	ingestHandler := ingestserver.NewHandler(reg)
 	ingestHandler.AddPipeline("ndt", "archive", ndtArchive)
 	ingestHandler.AddPipeline("ndt", "prom", ndtProm)
 	ingestHandler.AddPipeline("ptnop", "archive", ptnopArchive)

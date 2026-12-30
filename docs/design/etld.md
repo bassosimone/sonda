@@ -85,6 +85,9 @@ At startup, and then every hour, ETL maintains each archive:
   Clients fetch them in the Prometheus text format from
   `metrics.sock`.
 
+- `sonda_ingests_total` counts the ingests by data type, pipeline, and
+  result (`ok` or `error`), so it shows whether sonda does its work.
+
 - ptnop metrics (`sonda_ptnop_*`): spans by failing stage and error,
   duration histograms per stage (only for stages that succeeded), I/O
   bytes, and average speed per connection.
