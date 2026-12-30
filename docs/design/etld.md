@@ -114,6 +114,14 @@ At startup, and then every hour, ETL maintains each archive:
   fails in its own way. Both come from the request, so they are there
   also when the connect fails.
 
+- `sonda_ptnop_last_duration_seconds` is the duration of the last
+  successful stage (e.g., `dnsExchange`) with the given labels, and
+  `sonda_ptnop_last_duration_timestamp_seconds` is when it ended. The
+  labels include the DNS query, because the exchange also depends on
+  the time the resolver needs to find the answer. A new value replaces
+  the previous one, so Prometheus only sees the last value before each
+  fetch.
+
 - `sonda_client_ip_last_seen_timestamp_seconds` is the time of the last
   STUN lookup returning each client address (IPv4 or IPv6), so it shows
   when the client changes address. It needs one sample per address.

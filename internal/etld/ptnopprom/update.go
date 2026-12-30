@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
@@ -58,6 +59,9 @@ type updateUnifiedEvent struct {
 	STUNReflexiveAddr string
 	STUNTime          time.Time
 
+	// Stages contains the stages that did not fail, in order.
+	Stages []updateStage
+
 	ReadBytesTot  int64
 	WriteBytesTot int64
 	ConnLifetime  time.Duration
@@ -68,6 +72,31 @@ type updateUnifiedEvent struct {
 
 	// FailedErr is the `errClass` of the FailedAt stage.
 	FailedErr string
+}
+
+// updateStage is a stage of a span (e.g., the DNS exchange).
+type updateStage struct {
+	// Name is the `msg` of the event without the `Done` suffix.
+	Name string
+
+	// Duration is the time between the start and the end.
+	Duration time.Duration
+
+	// End is when the stage ended.
+	End time.Time
+}
+
+// maybeAddStage adds the stage that ev ends unless the stage failed.
+//
+// We also skip durations <= 0, like [metricsObserveStageDuration].
+func (uue *updateUnifiedEvent) maybeAddStage(ev *ptnopdata.Event) {
+	if d := ev.T.Sub(ev.T0); d > 0 && ev.ErrClass == "" {
+		uue.Stages = append(uue.Stages, updateStage{
+			Name:     strings.TrimSuffix(ev.Msg, "Done"),
+			Duration: d,
+			End:      ev.T,
+		})
+	}
 }
 
 // maybeSetFailedAt sets the name of the first event message that failed thus
@@ -103,11 +132,13 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.ConnectDuration = ev.T.Sub(ev.T0)
 		uue.ConnectErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 
 	case "dnsExchangeDone":
 		uue.DNSExchangeDuration = ev.T.Sub(ev.T0)
 		uue.DNSExchangeErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 		uue.DNSQueryName = ev.DNSQueryName
 		uue.DNSQueryType = ev.DNSQueryType
 		uue.DNSServerProtocol = ev.DNSServerProtocol
@@ -116,11 +147,13 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.HTTPBodyStreamDuration = ev.T.Sub(ev.T0)
 		uue.HTTPBodyStreamErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 
 	case "httpRoundTripDone":
 		uue.HTTPRoundTripDuration = ev.T.Sub(ev.T0)
 		uue.HTTPRoundTripErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 		uue.HTTPRequestMethod = ev.HTTPRequestMethod
 		uue.HTTPRequestUrl = ev.HTTPRequestUrl
 		uue.HTTPResponseStatusCode = ev.HTTPResponseStatusCode
@@ -142,11 +175,13 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 
 	case "stunExchangeDone":
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 
 	case "tlsHandshakeDone":
 		uue.TLSHandshakeDuration = ev.T.Sub(ev.T0)
 		uue.TLSHandshakeErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
+		uue.maybeAddStage(ev)
 		uue.TLSServerName = ev.TLSServerName
 		uue.TLSCipherSuite = ev.TLSCipherSuite
 		uue.TLSNegotiatedProtocol = ev.TLSNegotiatedProtocol

@@ -24,6 +24,14 @@ type metricsSet struct {
 	HTTPRoundTripSeconds  *prometheus.HistogramVec
 	TLSHandshakeSeconds   *prometheus.HistogramVec
 
+	// LastDuration is the duration of the last successful stage with the
+	// given labels, and LastDurationTime is when that stage ended.
+	//
+	// A new value replaces the previous one, so we lose the values that
+	// live less than the interval between two scrapes.
+	LastDuration     *prometheus.GaugeVec
+	LastDurationTime *prometheus.GaugeVec
+
 	// Bytes read and written by spans.
 	IOBytes *prometheus.CounterVec
 
@@ -54,6 +62,9 @@ var metricsSpanLabels = append([]string{
 	"http_status",
 	"pipeline",
 }, metricsStageLabels...)
+
+// metricsLastLabels are the labels of [*metricsSet.LastDuration].
+var metricsLastLabels = append([]string{"pipeline", "stage"}, metricsStageLabels...)
 
 // metricsIOLabels are the labels of [*metricsSet.ConnAvgSpeeds].
 var metricsIOLabels = append([]string{"op"}, metricsStageLabels...)
@@ -110,6 +121,16 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Help:    "Duration of successful TLS handshakes.",
 			Buckets: metricsTimeBuckets,
 		}, metricsStageLabels),
+
+		LastDuration: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ptnop_last_duration_seconds",
+			Help: "Duration of the last successful stage.",
+		}, metricsLastLabels),
+
+		LastDurationTime: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ptnop_last_duration_timestamp_seconds",
+			Help: "Unix time when the last successful stage ended.",
+		}, metricsLastLabels),
 
 		IOBytes: f.NewCounterVec(prometheus.CounterOpts{
 			Name: "sonda_ptnop_io_bytes_total",
@@ -181,6 +202,13 @@ func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
 
 	metricsObserveStageDuration(
 		ms.TLSHandshakeSeconds, stage, uue.TLSHandshakeDuration, uue.TLSHandshakeErr)
+
+	for _, entry := range uue.Stages {
+		labels := prometheus.Labels{"pipeline": uue.Pipeline, "stage": entry.Name}
+		maps.Copy(labels, stage)
+		ms.LastDuration.With(labels).Set(entry.Duration.Seconds())
+		ms.LastDurationTime.With(labels).Set(float64(entry.End.UnixMilli()) / 1000)
+	}
 
 	// 3. Count the bytes.
 	ms.addIOBytes(uue.ReadBytesTot, uue.WriteBytesTot)
