@@ -43,19 +43,27 @@ type Job struct {
 	rerun    bool // triggered after being canceled
 }
 
-// Jobs contains the jobs, at most one per workflow.
+// historySize is the number of terminated jobs we remember.
+const historySize = 16
+
+// Jobs contains the pending and running jobs, at most one per workflow, and
+// the last [historySize] terminated jobs.
 //
 // Construct using [NewJobs].
 type Jobs struct {
-	mu   sync.Mutex
-	jobs map[string]*Job
+	mu         sync.Mutex
+	jobs       map[string]*Job
+	p          uint64 // counts the terminated jobs
+	terminated [historySize]*Job
 }
 
 // NewJobs returns a [*Jobs] without jobs.
 func NewJobs() *Jobs {
 	return &Jobs{
-		mu:   sync.Mutex{},
-		jobs: map[string]*Job{},
+		mu:         sync.Mutex{},
+		jobs:       map[string]*Job{},
+		p:          0,
+		terminated: [historySize]*Job{},
 	}
 }
 
@@ -155,7 +163,8 @@ func (js *Jobs) SetBuffer(job *Job, buffer *journal.Buffer) {
 	job.buffer = buffer
 }
 
-// Done removes the running job and cancels its context. When the job
+// Done moves the running job to the terminated jobs, possibly evicting the
+// oldest one, and cancels its context. When the job
 // was triggered after being canceled, it replaces it with a pending job.
 //
 // This method is concurrency safe.
@@ -164,6 +173,9 @@ func (js *Jobs) Done(job *Job) {
 	defer js.mu.Unlock()
 	runtimex.Assert(job.running && js.jobs[job.Workflow] == job)
 	delete(js.jobs, job.Workflow)
+	job.running = false
+	js.terminated[js.p%historySize] = job
+	js.p++
 	if job.rerun {
 		js.jobs[job.Workflow] = newPendingJob(job.Workflow)
 	}
