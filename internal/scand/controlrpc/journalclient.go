@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 )
 
 // journalRequestTimeout is the timeout of a single journal request. The
@@ -33,6 +34,10 @@ type JournalOptions struct {
 	// Follow keeps waiting for new lines.
 	Follow bool
 
+	// JobID is the job to read, or the empty string to use Workflow. It
+	// is an error to set both.
+	JobID jobcontrol.JobID
+
 	// Logger reports lost bytes.
 	Logger *slog.Logger
 
@@ -46,20 +51,21 @@ type JournalOptions struct {
 // Each Write contains one or more whole lines, each ending with a newline.
 // Thus, w may filter the lines without reassembling them.
 //
-// It reads the events of all the runs of the workflow. Without Follow, it
-// returns nil when it has read all the lines that exist. With Follow, it
-// waits for new lines, and returns only on error, including when ctx is done.
+// It reads the events of the job, or of all the runs of the workflow. Without
+// Follow, it returns nil when it has read all the lines that exist. With Follow,
+// it waits for new lines, and returns nil when the job has no more events, or
+// an error, including when ctx is done.
 //
 // Lines may be lost when the journal overwrites them before we read them,
 // in which case we log a warning.
 func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions) error {
-	req := &journalRequest{workflow: opts.Workflow, offset: 0, wait: opts.Follow}
+	req := &journalRequest{jobID: opts.JobID, workflow: opts.Workflow, offset: 0, wait: opts.Follow}
 	lines := journalLines{}
 	for {
 		// 1. Request the bytes at the offset. When following, a missing workflow
 		// did not run yet, possibly because the server restarted.
 		meta, data, err := c.journalOnce(ctx, req)
-		if errors.Is(err, ErrNotFound) && opts.Follow {
+		if errors.Is(err, ErrNotFound) && opts.Follow && opts.JobID == "" {
 			req.offset, lines = 0, journalLines{}
 			if err := journalSleep(ctx); err != nil {
 				return err
@@ -115,6 +121,7 @@ func journalSleep(ctx context.Context) error {
 func (c *Client) journalOnce(ctx context.Context, jr *journalRequest) (*journalMetadata, []byte, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	query := url.Values{}
+	query.Set("jobId", string(jr.jobID))
 	query.Set("workflow", jr.workflow)
 	query.Set("offset", strconv.FormatUint(jr.offset, 10))
 	query.Set("wait", strconv.FormatBool(jr.wait))

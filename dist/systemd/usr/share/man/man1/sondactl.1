@@ -66,27 +66,37 @@ or
 .BR running ),
 and the workflow.
 .TP
-\fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR [\fB\-o short\fR]]
+\fBjournal\fR [\fB\-f\fR] [\fB\-j\fR \fIjobid\fR | \fB\-w\fR \fIworkflow\fR] [\fB\-o short\fR]
 With
 .BR \-w ,
 print the events of the runs of
 .IR workflow .
-Without it, print the logs of the process that serves the control socket:
+With
+.BR \-j ,
+print the events of the job with the given ID.
+Without them, print the logs of the process that serves the control socket:
 .BR sonda\-scand (8),
 or all the daemons with
 .BR "sonda serve" .
 The output contains one JSON object per line.
 With
 .BR "\-o short" ,
+which requires
+.B \-j
+or
+.BR \-w ,
 print one line per event that
 .B sondactl
 can format, and drop the other events.
 With
 .BR \-f ,
-keep printing new lines.
+keep printing new lines and, with
+.BR \-j ,
+stop when the job has no more events.
 The journal lives in the memory of
 .BR sonda\-scand (8)
-and keeps the last 256 KiB of the events of each workflow, and of the logs,
+and keeps the last 256 KiB of the events of each workflow, of each of the
+last jobs, and of the logs,
 so the output may miss lines.
 A cancelled run may leave an incomplete line.
 .TP
@@ -106,8 +116,7 @@ A restart of
 .BR sonda\-scand (8)
 before the run starts drops the request.
 To print the events of the run, use
-.BR "journal \-f \-w" ,
-which prints the past events first, and then the new ones.
+.BR "journal \-f \-j" .
 .PP
 The
 .I workflow

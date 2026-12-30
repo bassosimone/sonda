@@ -66,6 +66,12 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   sondactl cancel JOBID
   ```
 
+- To run a workflow and print its events until the end:
+
+  ```sh
+  sondactl journal -f -j "$(sondactl trigger ndt.yml)"
+  ```
+
 - To print the recent events of the workflow, and then the new ones
   (Ctrl-C to stop):
 
