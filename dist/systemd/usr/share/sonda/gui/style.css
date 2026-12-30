@@ -22,3 +22,7 @@ th, td {
 	padding: 0.2em 0.6em;
 	text-align: left;
 }
+
+td button + button {
+	margin-left: 0.4em;
+}

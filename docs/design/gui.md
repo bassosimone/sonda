@@ -44,7 +44,7 @@ and no build step. To keep it tidy:
   in `api.js` throw on failure, and `app.js` catches: the page shows the
   error, keeps the old data, and tries again at the next refresh.
 
-- Text enters the page through `textContent`, never `innerHTML`: the
+- Text enters the page through `textContent` or `append`, never `innerHTML`: the
   events may contain text that comes from the internet, and the page can
   change the workflows.
 

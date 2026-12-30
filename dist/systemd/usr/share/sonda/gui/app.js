@@ -2,14 +2,26 @@
 
 // Connects the API with the sections of the page.
 
-import {getJobs, getWorkflows} from "./api.js";
+import * as api from "./api.js";
 import {showJobs} from "./jobs.js";
 import {showWorkflows} from "./workflows.js";
 
 // refreshInterval is the time between two refreshes, in milliseconds.
 const refreshInterval = 2000;
 
+const actionElem = document.getElementById("action");
 const statusElem = document.getElementById("status");
+
+// actions contains the functions that the buttons call.
+const actions = {
+	cancel: (jobId) => runAction(`Cancel ${jobId}`, () => api.cancelJob(jobId)),
+	disable: (workflow) => runAction(`Disable ${workflow}`, () => api.disableWorkflow(workflow)),
+	enable: (workflow) => runAction(`Enable ${workflow}`, () => api.enableWorkflow(workflow)),
+	trigger: (workflow) => runAction(`Trigger ${workflow}`, () => api.triggerWorkflow(workflow)),
+};
+
+// actionRunning is true while an action runs.
+let actionRunning = false;
 
 // lastUpdate is the time of the last successful refresh.
 let lastUpdate = "never";
@@ -18,14 +30,33 @@ let lastUpdate = "never";
 // error, it shows the error and the page keeps the old data.
 async function refresh() {
 	try {
-		const [workflows, jobs] = await Promise.all([getWorkflows(), getJobs()]);
-		showWorkflows(workflows);
-		showJobs(jobs);
+		const [workflows, jobs] = await Promise.all([api.getWorkflows(), api.getJobs()]);
+		showWorkflows(workflows, actions);
+		showJobs(jobs, actions);
 		lastUpdate = new Date().toLocaleTimeString();
 		statusElem.textContent = `Last update: ${lastUpdate}`;
 	} catch (err) {
 		statusElem.textContent = `Last update: ${lastUpdate}. Error: ${err.message}`;
 	}
+}
+
+// runAction runs func, shows whether it worked, and refreshes the page. It
+// does not throw. While an action runs, it ignores the other ones, e.g., the
+// second click of a double click.
+async function runAction(name, func) {
+	if (actionRunning) {
+		return;
+	}
+	actionRunning = true;
+	actionElem.textContent = `${name}...`;
+	try {
+		await func();
+		actionElem.textContent = `${name}: ok`;
+	} catch (err) {
+		actionElem.textContent = `${name}: error: ${err.message}`;
+	}
+	actionRunning = false;
+	await refresh();
 }
 
 // refreshLoop refreshes the page forever. It waits for each refresh to
