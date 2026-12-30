@@ -11,6 +11,13 @@ async function get(path) {
 	return await resp.json();
 }
 
+// getJobs returns the pending and running jobs, sorted by workflow, or
+// throws an Error.
+export async function getJobs() {
+	const {jobs} = await get("/api/jobs");
+	return jobs;
+}
+
 // getWorkflows returns the workflows, sorted by name, or throws an Error.
 export async function getWorkflows() {
 	const {workflows} = await get("/api/workflows");

@@ -23,7 +23,9 @@ const pageFiles = {
     '/': ['index.html', 'text/html'],
     '/api.js': ['api.js', 'text/javascript'],
     '/app.js': ['app.js', 'text/javascript'],
+    '/jobs.js': ['jobs.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
+    '/table.js': ['table.js', 'text/javascript'],
     '/workflows.js': ['workflows.js', 'text/javascript'],
 };
 
@@ -89,6 +91,7 @@ function main() {
     }
     const session = new Soup.Session({
         remote_connectable: Gio.UnixSocketAddress.new(ARGV[0]),
+        timeout: 10, // seconds; must be longer than the journal long poll
     });
 
     // 2. Handle the `sonda://` scheme. Being secure and CORS enabled
