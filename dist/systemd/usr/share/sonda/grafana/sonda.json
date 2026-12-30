@@ -454,8 +454,8 @@
         "kind": "Panel",
         "spec": {
           "id": 6,
-          "title": "ndt speed",
-          "description": "One point per test, measured by the client. A new address starts a new series.",
+          "title": "ndt download speed",
+          "description": "Value of the last test, until the next one or for 24 hours, measured by the client. Each address has its own color.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -472,129 +472,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "sonda_ndt_last_speed_bits_per_second{source=\"client\"} unless (sonda_ndt_last_speed_timestamp_seconds{source=\"client\"} == (sonda_ndt_last_speed_timestamp_seconds{source=\"client\"} offset $__interval))",
-                        "legendFormat": "{{direction}} ({{client_ip}})"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "13.2.3",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "single",
-                  "sort": "none"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "drawStyle": "points",
-                    "fillOpacity": 0,
-                    "lineWidth": 1,
-                    "showPoints": "always",
-                    "spanNulls": false,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "pointSize": 8
-                  },
-                  "unit": "bps",
-                  "min": 0
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byRegexp",
-                      "options": "/^download/"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "fixed",
-                          "fixedColor": "blue"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byRegexp",
-                      "options": "/^upload/"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "fixed",
-                          "fixedColor": "orange"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-7": {
-        "kind": "Panel",
-        "spec": {
-          "id": 7,
-          "title": "ndt min RTT",
-          "description": "One point per test, measured by the server during the download. A new address starts a new series.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${ds}"
-                      },
-                      "spec": {
-                        "expr": "sonda_ndt_last_min_rtt_seconds unless (sonda_ndt_last_min_rtt_timestamp_seconds == (sonda_ndt_last_min_rtt_timestamp_seconds offset $__interval))",
+                        "expr": "last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"download\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h])))) and (time() - last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h]) < 86400)",
                         "legendFormat": "{{client_ip}}"
                       }
                     },
@@ -640,19 +518,110 @@
                     ]
                   },
                   "color": {
-                    "mode": "palette-classic"
+                    "mode": "palette-classic-by-name"
                   },
                   "custom": {
-                    "drawStyle": "points",
+                    "drawStyle": "line",
                     "fillOpacity": 0,
-                    "lineWidth": 1,
-                    "showPoints": "always",
+                    "lineWidth": 2,
+                    "showPoints": "never",
                     "spanNulls": false,
                     "stacking": {
                       "group": "A",
                       "mode": "none"
                     },
-                    "pointSize": 8
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "bps",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "id": 7,
+          "title": "ndt min RTT",
+          "description": "Value of the last test, until the next one or for 24 hours, measured by the server during the download. Each address has its own color.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ndt_last_min_rtt_seconds[24h]) and (last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h])))) and (time() - last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h]) < 86400)",
+                        "legendFormat": "{{client_ip}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
                   },
                   "unit": "s",
                   "min": 0
@@ -2075,8 +2044,7 @@
               "fieldConfig": {
                 "defaults": {
                   "color": {
-                    "mode": "fixed",
-                    "fixedColor": "blue"
+                    "mode": "palette-classic-by-name"
                   },
                   "custom": {
                     "fillOpacity": 80,
@@ -2122,7 +2090,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"download\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h]))))",
+                        "expr": "max(last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"download\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"download\",source=\"client\"}[24h])))))",
                         "legendFormat": ""
                       }
                     },
@@ -2200,7 +2168,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"upload\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h]))))",
+                        "expr": "max(last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"upload\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h])))))",
                         "legendFormat": ""
                       }
                     },
@@ -2356,7 +2324,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "last_over_time(sonda_ndt_last_min_rtt_seconds[24h]) and (last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h]))))",
+                        "expr": "max(last_over_time(sonda_ndt_last_min_rtt_seconds[24h]) and (last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_min_rtt_timestamp_seconds[24h])))))",
                         "legendFormat": ""
                       }
                     },
@@ -2434,7 +2402,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "last_over_time(sonda_ndt_last_loss_ratio[24h]) and (last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h]))))",
+                        "expr": "max(last_over_time(sonda_ndt_last_loss_ratio[24h]) and (last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h])))))",
                         "legendFormat": ""
                       }
                     },
@@ -2495,7 +2463,7 @@
         "spec": {
           "id": 27,
           "title": "ndt loss",
-          "description": "Retransmitted bytes divided by sent bytes, measured by the server during the download. It estimates the packet loss. One point per test.",
+          "description": "Retransmitted bytes divided by sent bytes, measured by the server during the download. It estimates the packet loss. Value of the last test, until the next one or for 24 hours. Each address has its own color.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -2512,7 +2480,7 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "sonda_ndt_last_loss_ratio unless (sonda_ndt_last_loss_ratio_timestamp_seconds == (sonda_ndt_last_loss_ratio_timestamp_seconds offset $__interval))",
+                        "expr": "last_over_time(sonda_ndt_last_loss_ratio[24h]) and (last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h]) == scalar(max(last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h])))) and (time() - last_over_time(sonda_ndt_last_loss_ratio_timestamp_seconds[24h]) < 86400)",
                         "legendFormat": "{{client_ip}}"
                       }
                     },
@@ -2558,19 +2526,19 @@
                     ]
                   },
                   "color": {
-                    "mode": "palette-classic"
+                    "mode": "palette-classic-by-name"
                   },
                   "custom": {
-                    "drawStyle": "points",
+                    "drawStyle": "line",
                     "fillOpacity": 0,
-                    "lineWidth": 1,
-                    "showPoints": "always",
+                    "lineWidth": 2,
+                    "showPoints": "never",
                     "spanNulls": false,
                     "stacking": {
                       "group": "A",
                       "mode": "none"
                     },
-                    "pointSize": 8
+                    "lineInterpolation": "stepAfter"
                   },
                   "unit": "percentunit",
                   "min": 0
@@ -2656,6 +2624,97 @@
                     "mode": "thresholds"
                   },
                   "decimals": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-29": {
+        "kind": "Panel",
+        "spec": {
+          "id": 29,
+          "title": "ndt upload speed",
+          "description": "Value of the last test, until the next one or for 24 hours, measured by the client. Each address has its own color.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ndt_last_speed_bits_per_second{direction=\"upload\",source=\"client\"}[24h]) and (last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h]) == scalar(max(last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h])))) and (time() - last_over_time(sonda_ndt_last_speed_timestamp_seconds{direction=\"upload\",source=\"client\"}[24h]) < 86400)",
+                        "legendFormat": "{{client_ip}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "bps",
+                  "min": 0
                 },
                 "overrides": []
               }
@@ -2996,11 +3055,24 @@
                       "spec": {
                         "x": 0,
                         "y": 4,
-                        "width": 24,
+                        "width": 12,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-6"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 4,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-29"
                         }
                       }
                     },
