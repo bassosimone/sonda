@@ -88,7 +88,14 @@ func (c *Client) Jobs(ctx context.Context) ([]jobcontrol.Info, error) {
 	}
 	infos := make([]jobcontrol.Info, 0, len(jresp.Jobs))
 	for _, entry := range jresp.Jobs {
-		infos = append(infos, jobcontrol.Info{ID: entry.JobID, State: entry.JobState, Workflow: entry.Workflow})
+		infos = append(infos, jobcontrol.Info{
+			ID:        entry.JobID,
+			State:     entry.JobState,
+			Workflow:  entry.Workflow,
+			StartTime: entry.StartTime,
+			EndTime:   entry.EndTime,
+			Result:    entry.JobResult,
+		})
 	}
 	return infos, nil
 }

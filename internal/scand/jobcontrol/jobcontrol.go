@@ -10,6 +10,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/scand/journal"
@@ -34,6 +35,21 @@ const (
 	StateTerminated = State("terminated")
 )
 
+// Result tells how a terminated [*Job] ended.
+type Result string
+
+const (
+	// ResultCanceled means that [*Jobs.Cancel] canceled the job.
+	ResultCanceled = Result("canceled")
+
+	// ResultCompleted means that all the steps ran. The measurements may
+	// have failed: e.g., a server that does not answer is a valid result.
+	ResultCompleted = Result("completed")
+
+	// ResultFailed means that we could not run a step or ingest the results.
+	ResultFailed = Result("failed")
+)
+
 // Job is a pending or running workflow.
 type Job struct {
 	// Workflow is the workflow name (e.g., `ndt`).
@@ -43,6 +59,10 @@ type Job struct {
 	buffer  *journal.Buffer // set by SetBuffer
 	running bool
 	cancel  context.CancelFunc // set by Start
+
+	startTime time.Time // set by Start
+	endTime   time.Time // set by terminateLocked
+	result    Result    // set by terminateLocked
 }
 
 // historySize is the number of terminated jobs we remember.
@@ -97,6 +117,10 @@ func newPendingJob(workflow string) *Job {
 		buffer:   nil,
 		running:  false,
 		cancel:   nil,
+
+		startTime: time.Time{},
+		endTime:   time.Time{},
+		result:    "",
 	}
 }
 
@@ -105,6 +129,25 @@ type Info struct {
 	ID       JobID
 	State    State
 	Workflow string
+
+	// StartTime is zero when the job is pending.
+	StartTime time.Time
+
+	// EndTime and Result are zero unless the job is terminated.
+	EndTime time.Time
+	Result  Result
+}
+
+// info returns the [Info] of the job, given its state.
+func (job *Job) info(state State) Info {
+	return Info{
+		ID:        job.id,
+		State:     state,
+		Workflow:  job.Workflow,
+		StartTime: job.startTime,
+		EndTime:   job.endTime,
+		Result:    job.result,
+	}
 }
 
 // List returns the pending and running jobs, sorted by workflow, and
@@ -117,11 +160,11 @@ func (js *Jobs) List() []Info {
 	infos := make([]Info, 0, len(js.jobs)+historySize)
 	for _, workflow := range slices.Sorted(maps.Keys(js.jobs)) {
 		job := js.jobs[workflow]
-		infos = append(infos, Info{ID: job.id, State: job.liveState(), Workflow: workflow})
+		infos = append(infos, job.info(job.liveState()))
 	}
 	for n := uint64(1); n <= min(js.p, historySize); n++ {
 		job := js.terminated[(js.p-n)%historySize]
-		infos = append(infos, Info{ID: job.id, State: StateTerminated, Workflow: job.Workflow})
+		infos = append(infos, job.info(StateTerminated))
 	}
 	return infos
 }
@@ -173,6 +216,7 @@ func (js *Jobs) Start(ctx context.Context, workflow string, scheduled bool) (con
 	}
 	runtimex.Assert(!job.running)
 	job.running = true
+	job.startTime = time.Now()
 	ctx, job.cancel = context.WithCancel(ctx)
 	return ctx, job, true
 }
@@ -189,15 +233,20 @@ func (js *Jobs) SetBuffer(job *Job, buffer *journal.Buffer) {
 }
 
 // Done moves the running job to the terminated jobs, unless [*Jobs.Cancel]
-// already did it, and cancels its context.
+// already did it, and cancels its context. The err argument tells whether
+// the job completed (nil) or failed.
 //
 // This method is concurrency safe.
-func (js *Jobs) Done(job *Job) {
+func (js *Jobs) Done(job *Job, err error) {
 	js.mu.Lock()
 	defer js.mu.Unlock()
 	runtimex.Assert(job.running)
 	if js.jobs[job.Workflow] == job { // false when canceled
-		js.terminateLocked(job)
+		result := ResultCompleted
+		if err != nil {
+			result = ResultFailed
+		}
+		js.terminateLocked(job, result)
 	}
 	job.running = false
 	job.cancel()
@@ -205,7 +254,9 @@ func (js *Jobs) Done(job *Job) {
 
 // terminateLocked moves the job to the terminated jobs, possibly
 // evicting the oldest one.
-func (js *Jobs) terminateLocked(job *Job) {
+func (js *Jobs) terminateLocked(job *Job, result Result) {
+	job.endTime = time.Now()
+	job.result = result
 	delete(js.jobs, job.Workflow)
 	js.terminated[js.p%historySize] = job
 	js.p++
@@ -226,7 +277,7 @@ func (js *Jobs) Cancel(id JobID) bool {
 			continue
 		}
 		if job.running {
-			js.terminateLocked(job)
+			js.terminateLocked(job, ResultCanceled)
 			job.cancel()
 		} else {
 			delete(js.jobs, workflow)

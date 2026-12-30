@@ -55,6 +55,11 @@ type jobEntry struct {
 	JobID    jobcontrol.JobID `json:"jobId"`
 	JobState jobcontrol.State `json:"jobState"`
 	Workflow string           `json:"workflow"`
+
+	// Missing when they are zero: see [jobcontrol.Info].
+	StartTime time.Time         `json:"startTime,omitzero"`
+	EndTime   time.Time         `json:"endTime,omitzero"`
+	JobResult jobcontrol.Result `json:"jobResult,omitempty"`
 }
 
 type workflowsResponse struct {
@@ -177,7 +182,14 @@ func (h *HTTPHandler) jobs(rw http.ResponseWriter, httpReq *http.Request) {
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
 	resp := jobsResponse{Error: errorMessage, Jobs: make([]jobEntry, 0, len(infos))}
 	for _, info := range infos {
-		resp.Jobs = append(resp.Jobs, jobEntry{JobID: info.ID, JobState: info.State, Workflow: info.Workflow})
+		resp.Jobs = append(resp.Jobs, jobEntry{
+			JobID:     info.ID,
+			JobState:  info.State,
+			Workflow:  info.Workflow,
+			StartTime: info.StartTime,
+			EndTime:   info.EndTime,
+			JobResult: info.Result,
+		})
 	}
 	// Use Debug because a client may poll.
 	logger.Debug("jobs", slog.Int("statusCode", statusCode), slog.String("err", errorMessage))

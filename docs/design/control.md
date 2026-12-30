@@ -33,7 +33,11 @@ change the workflows, and the journal.
 
 - `GET /api/jobs` lists the pending and running jobs, sorted by workflow,
   and then the last 16 terminated jobs, the last terminated first:
-  `{"error": "", "jobs": [{"jobId", "jobState", "workflow"}]}`. All the
+  `{"error": "", "jobs": [{"jobId", "jobState", "workflow", "startTime",
+  "endTime", "jobResult"}]}`. A pending job has no `startTime`, and only a
+  terminated job has `endTime` and `jobResult`: `completed`, `failed` (a
+  step or the ingestion failed), or `canceled`. A completed job may contain
+  failed measurements: a server that does not answer is a result. All the
   workflows share the 16 places, and a restart of scan drops the jobs.
 
 - `GET /api/workflows` lists the workflows, sorted by name: `{"error": "",

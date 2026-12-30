@@ -158,7 +158,7 @@ func Run(
 		uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
 		if err != nil {
 			logger.Error("connecting to the ptnop server", slog.Any("err", err))
-			jobs.Done(job)
+			jobs.Done(job, err)
 			return nil, err
 		}
 		ptnopConn := ptnoprpc.NewClientConn(uconn)
@@ -168,7 +168,7 @@ func Run(
 		if err := updateTimes(store, spec); err != nil {
 			logger.Error("store.UpdateState", slog.Any("err", err))
 			ptnopConn.Close()
-			jobs.Done(job)
+			jobs.Done(job, err)
 			return nil, err
 		}
 
@@ -195,7 +195,7 @@ func Run(
 		if runCtx.Err() == nil { // do not ingest a cancelled run
 			ingestErr = ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
 		}
-		jobs.Done(job)
+		jobs.Done(job, errors.Join(runSpecErr, ingestErr))
 
 		// Update the state again, so that the workflow runtime does not
 		// reduce the delay before the next run.
