@@ -445,6 +445,7 @@ func logPipelineFailure(logger pipelineSLogger, operation string, err error, exi
 		"sondaFailure",
 		slog.String("operation", operation),
 		slog.Any("err", err),
+		slog.String("errClass", ptnop.DefaultErrClassifier().Classify(err)),
 		slog.Int("exitCode", exitCode),
 	)
 	return err
