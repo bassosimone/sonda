@@ -14,6 +14,10 @@ Homepage: https://github.com/bassosimone/sonda
 #
 # libc6: our PIEs link no shared library but need ld.so.
 Depends: adduser, libc6, systemd
+#
+# gjs, gir1.2-webkit-6.0: only `sondactl gui` needs them, and most
+# probes have no desktop.
+Suggests: gir1.2-webkit-6.0, gjs
 Description: Network quality of experience probe
  Experimental network probe that periodically measures STUN, DNS over
  UDP, DNS over HTTPS, and HTTPS, and stores the raw results in a local

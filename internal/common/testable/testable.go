@@ -12,9 +12,11 @@ import (
 	"maps"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/bassosimone/deferexit"
 	"github.com/bassosimone/runtimex"
@@ -53,6 +55,7 @@ type Environ struct {
 	Link             func(oldname, newname string) error
 	ListenConfig     ListenConfig
 	LogFatalOnError0 func(err error)
+	LookPath         func(file string) (string, error)
 	MkdirAll         func(path string, perm fs.FileMode) error
 	ReadDir          func(path string) ([]fs.DirEntry, error)
 	ReadFile         func(path string) ([]byte, error)
@@ -61,6 +64,7 @@ type Environ struct {
 	Rename           func(oldpath, newpath string) error
 	Stdin            io.Reader
 	Stderr           io.Writer
+	UnixExec         func(argv0 string, argv []string, envv []string) error // fails on Windows
 	UserHomeDir      func() (string, error)
 	WriteFile        func(name string, data []byte, perm fs.FileMode) error
 
@@ -96,6 +100,7 @@ func NewEnvironOS() *Environ {
 				deferexit.Panic(1)
 			}
 		},
+		LookPath:    exec.LookPath,
 		MkdirAll:    os.MkdirAll,
 		ReadDir:     os.ReadDir,
 		ReadFile:    os.ReadFile,
@@ -104,6 +109,7 @@ func NewEnvironOS() *Environ {
 		Rename:      os.Rename,
 		Stdin:       os.Stdin,
 		Stderr:      os.Stderr,
+		UnixExec:    syscall.Exec,
 		UserHomeDir: os.UserHomeDir,
 		WriteFile:   os.WriteFile,
 		OpenFile: func(name string, flag int, perm fs.FileMode) (File, error) {
@@ -129,6 +135,7 @@ func (e *Environ) Clone() *Environ {
 		Link:             e.Link,
 		ListenConfig:     e.ListenConfig,
 		LogFatalOnError0: e.LogFatalOnError0,
+		LookPath:         e.LookPath,
 		MkdirAll:         e.MkdirAll,
 		ReadFile:         e.ReadFile,
 		ReadDir:          e.ReadDir,
@@ -137,6 +144,7 @@ func (e *Environ) Clone() *Environ {
 		Rename:           e.Rename,
 		Stdin:            e.Stdin,
 		Stderr:           e.Stderr,
+		UnixExec:         e.UnixExec,
 		UserHomeDir:      e.UserHomeDir,
 		WriteFile:        e.WriteFile,
 		OpenFile:         e.OpenFile,

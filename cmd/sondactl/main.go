@@ -38,6 +38,7 @@ func mainMain(ctx context.Context, args []string) error {
 		RunDir: config.DefaultRunDir(env),
 	})
 	cmds.Register(disp)
+	disp.AddCommand("gui", vclip.CommandFunc(guiMain), guiShortDescr)
 
 	// Dispatch to the selected subcommand.
 	return disp.Main(ctx, args)

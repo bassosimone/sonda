@@ -58,6 +58,16 @@ func DefaultRunDir(env *testable.Environ) string {
 	return runPath
 }
 
+// DefaultDataDir returns `$SONDA_DATA_PATH`, or `/usr/share/sonda` when
+// `SONDA_DATA_PATH` is empty.
+func DefaultDataDir(env *testable.Environ) string {
+	dataPath := env.Getenv("SONDA_DATA_PATH")
+	if dataPath == "" {
+		return "/usr/share/sonda"
+	}
+	return dataPath
+}
+
 // ArchiveDir is the top-level archive directory.
 //
 // Not configurable: `tmpfiles.d` creates it and `sonda-etld.service`

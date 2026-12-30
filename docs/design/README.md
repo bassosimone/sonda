@@ -31,6 +31,8 @@ Shared mechanisms:
 
 - [events](events.md): the events that measure emits
 
+- [gui](gui.md): the web page that `sondactl gui` shows in a GTK window
+
 - [spool](spool.md): how the spool stores and removes spans
 
 - [unixrpc](unixrpc.md): the RPC protocol between the roles

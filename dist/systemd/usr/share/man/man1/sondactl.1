@@ -57,6 +57,19 @@ to enable
 An enabled workflow runs on schedule.
 Workflows are disabled by default.
 .TP
+.B gui
+Show a graphical user interface that talks to
+.BR sonda\-scand (8).
+It needs the
+.I gjs
+and
+.I gir1.2\-webkit\-6.0
+packages, which the sonda package only suggests.
+Run it as a member of the
+.B _sonda
+group rather than with
+.BR sudo (8).
+.TP
 .B jobs
 Ask
 .BR sonda\-scand (8)
@@ -145,6 +158,9 @@ For the options of each command, run:
 .RE
 .SH FILES
 .TP
+.I @datadir@/sonda/gui/
+Files of the graphical user interface.
+.TP
 .I @runstatedir@/sonda/measured/ndt.sock
 Socket used by
 .BR "debug ndt" .
@@ -171,6 +187,7 @@ Socket used by
 .BR cancel ,
 .BR disable ,
 .BR enable ,
+.BR gui ,
 .BR jobs ,
 .BR journal ,
 .BR trigger ,

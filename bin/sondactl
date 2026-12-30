@@ -13,4 +13,5 @@ cleanup() {
 trap cleanup EXIT
 ln -s "$treetop/run/sonda" "$tmpdir/sonda-run"
 
-env SONDA_RUN_PATH="$tmpdir/sonda-run" "$treetop/usr/libexec/sonda/sondactl" "$@"
+env SONDA_DATA_PATH="$treetop/usr/share/sonda" SONDA_RUN_PATH="$tmpdir/sonda-run" \
+	"$treetop/usr/libexec/sonda/sondactl" "$@"

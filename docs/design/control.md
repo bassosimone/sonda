@@ -10,9 +10,9 @@ change the workflows, and the journal.
 ## Overview
 
 - Scan serves HTTP on `scand/control.sock`. HTTP, rather than
-  [unixrpc](unixrpc.md), because a future web client (e.g., a GNOME
-  GUI) needs HTTP anyway. Today, the only clients are `sondactl` and
-  the same commands in `sonda` (see [generic](generic.md)).
+  [unixrpc](unixrpc.md), because the GUI is a web page. The clients
+  are `sondactl`, its GUI (see [gui](gui.md)), and the same commands
+  in `sonda`, without the GUI (see [generic](generic.md)).
 
 - Only root and the `_sonda` group can connect (see
   [systemd](systemd.md)).

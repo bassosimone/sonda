@@ -16,10 +16,14 @@ removed as a Debian package.
 - The package installs the daemons in `/usr/libexec/sonda`, the
   systemd units (see [systemd](systemd.md)), the config in
   `/etc/sonda`, the default workflows in `/usr/share/sonda/workflows`,
-  the manual pages, and a Grafana dashboard in `/usr/share/sonda/grafana`.
+  the manual pages, a Grafana dashboard in `/usr/share/sonda/grafana`,
+  and the GUI in `/usr/share/sonda/gui`.
 
-- `/usr/bin/sondactl` is a shell script that sets `SONDA_ETC_PATH` and
-  `SONDA_RUN_PATH` and runs `/usr/libexec/sonda/sondactl`.
+- The package only suggests `gjs` and `gir1.2-webkit-6.0`, which the GUI
+  needs, because most probes have no desktop.
+
+- `/usr/bin/sondactl` is a shell script that sets `SONDA_DATA_PATH`,
+  `SONDA_ETC_PATH`, and `SONDA_RUN_PATH`, and runs `/usr/libexec/sonda/sondactl`.
 
 ## Linking
 

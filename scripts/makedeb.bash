@@ -101,6 +101,10 @@ install -m 644 dist/systemd/usr/share/sonda/workflows/*.yml "$stage/usr/share/so
 install -d "$stage/usr/share/sonda/grafana"
 install -m 644 dist/systemd/usr/share/sonda/grafana/sonda.json "$stage/usr/share/sonda/grafana/"
 
+# Install the GUI.
+install -d "$stage/usr/share/sonda/gui"
+install -m 644 dist/systemd/usr/share/sonda/gui/* "$stage/usr/share/sonda/gui/"
+
 # Install copyright.
 install -d "$stage/usr/share/doc/sonda"
 install -m 644 dist/debian/copyright "$stage/usr/share/doc/sonda/"
