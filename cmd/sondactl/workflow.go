@@ -46,8 +46,8 @@ func triggerMain(ctx context.Context, args []string) error {
 			"print a note on the standard error.",
 		"We print the job ID on the standard output (see `sondactl jobs`).",
 		"We do not wait for the run to start or to finish. To print its events, "+
-			"use `sondactl journal -f -w WORKFLOW`, which prints the newest run "+
-			"first, and then the next runs.")
+			"use `sondactl journal -f -w WORKFLOW`, which prints the past events "+
+			"first, and then the new ones.")
 }
 
 func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) error {

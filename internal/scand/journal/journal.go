@@ -87,6 +87,20 @@ func (sx *State) WorkflowWriter(name string) io.Writer {
 	return buf
 }
 
+// LookupWorkflowBuffer returns the [*Buffer] containing the events of all the runs
+// of the given workflow. It returns false when the workflow did not run yet.
+//
+// With [ScandName], it returns the logs of `sonda-scand`.
+func (sx *State) LookupWorkflowBuffer(name string) (*Buffer, bool) {
+	if name == ScandName {
+		return sx.scand, true
+	}
+	sx.mu.Lock()
+	defer sx.mu.Unlock()
+	buf, found := sx.workflows[name]
+	return buf, found
+}
+
 // Lookup returns the newest [*Buffer] for the given workflow.
 //
 // With [ScandName], it returns the logs of `sonda-scand`.

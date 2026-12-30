@@ -30,7 +30,7 @@ const journalFollowInterval = time.Second
 
 // JournalOptions contains the options for [*Client.Journal].
 type JournalOptions struct {
-	// Follow keeps reading after the end of the run, switching to newer runs.
+	// Follow keeps waiting for new lines.
 	Follow bool
 
 	// Logger reports lost bytes and run switches.
@@ -46,15 +46,12 @@ type JournalOptions struct {
 // Each Write contains one or more whole lines, each ending with a newline.
 // Thus, w may filter the lines without reassembling them.
 //
-// It reads the newest run of the workflow. Without Follow, it returns nil
-// when the run is over or when it has read all the lines that exist. With
-// Follow, it waits for the run to start, and after the end of the run, it
-// switches to the next run. Then, it returns only on error, including
-// when ctx is done.
+// It reads the events of all the runs of the workflow. Without Follow, it
+// returns nil when it has read all the lines that exist. With Follow, it
+// waits for new lines, and returns only on error, including when ctx is done.
 //
 // Lines may be lost when the journal overwrites them before we read them,
-// in which case we log a warning. When following, we also miss a run when
-// two runs start between two consecutive checks for a new run.
+// in which case we log a warning.
 func (c *Client) Journal(ctx context.Context, w io.Writer, opts *JournalOptions) error {
 	jr := newJournalReader(opts)
 	for {
@@ -300,7 +297,7 @@ type journalLines struct {
 	skipping bool
 }
 
-// add adds data and returns the complete lines, if any. The returned
+// add adds data and returns the complete nonempty lines, if any. The returned
 // slice does not alias data or the internal state.
 func (la *journalLines) add(data []byte) []byte {
 	if la.skipping {
@@ -316,7 +313,12 @@ func (la *journalLines) add(data []byte) []byte {
 	if index < 0 {
 		return nil
 	}
-	out := slices.Clone(la.pending[:index+1])
+	var out []byte
+	for line := range bytes.Lines(la.pending[:index+1]) {
+		if len(line) > 1 { // each run starts with an empty line
+			out = append(out, line...)
+		}
+	}
 	la.pending = slices.Clone(la.pending[index+1:])
 	return out
 }

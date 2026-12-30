@@ -44,12 +44,13 @@ func journalMain(ctx context.Context, args []string) error {
 	upr := vflag.NewDefaultUsagePrinter()
 	fset.UsagePrinter = upr
 	upr.AddDescription(journalShortDescr,
-		"With `--workflow`, we print the events of the newest run of the workflow. "+
+		"With `--workflow`, we print the events of the runs of the workflow. "+
 			"Without it, we print the logs of the process serving the control socket "+
 			"(i.e., `sonda-scand`, or all the daemons with `sonda serve`).",
-		"The `sonda-scand` journal is in memory: it keeps the last 16 runs, and the last "+
-			"256 KiB of each run and of the logs. Thus, the output may miss lines, in "+
-			"which case we print a warning on the stderr.",
+		"The `sonda-scand` journal is in memory: it keeps the last 256 KiB of the "+
+			"events of each workflow, and of the logs. Thus, the output may miss lines, "+
+			"in which case we print a warning on the stderr. Also, a cancelled run may "+
+			"leave an incomplete line.",
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Output",
 		"    With `-o json` (the default), NDJSON. Each line is an event or a log record.",
@@ -61,7 +62,7 @@ func journalMain(ctx context.Context, args []string) error {
 		"    4 (any other error, including a workflow that did not run yet)")
 
 	upr.AddExamples(
-		"Printing the events of the newest ndt.yml run",
+		"Printing the events of the ndt.yml runs",
 		"    sondactl journal -w ndt.yml",
 		"Following the ndt.yml runs",
 		"    sondactl journal -f -w ndt.yml",
@@ -77,8 +78,7 @@ func journalMain(ctx context.Context, args []string) error {
 		"Default: `@DEFAULT_VALUE@`.")
 
 	fset.BoolVar(&follow, 'f', "follow",
-		"Keep printing new lines. At the end of the run, wait for the next run.",
-		"Without `--workflow`, keep printing the new log records.")
+		"Keep printing new lines.")
 
 	fset.StringVar(&output, 'o', "output",
 		"Print the journal in the given `FORMAT`: `json` (the default) or `short`.",

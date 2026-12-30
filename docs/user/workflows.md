@@ -66,7 +66,7 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
   sondactl cancel JOBID
   ```
 
-- To print the events of the newest run, and then of the next runs
+- To print the recent events of the workflow, and then the new ones
   (Ctrl-C to stop):
 
   ```sh

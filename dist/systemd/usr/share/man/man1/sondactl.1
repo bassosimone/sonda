@@ -69,7 +69,7 @@ and the workflow.
 \fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR [\fB\-o short\fR]]
 With
 .BR \-w ,
-print the events of the newest run of
+print the events of the runs of
 .IR workflow .
 Without it, print the logs of the process that serves the control socket:
 .BR sonda\-scand (8),
@@ -83,11 +83,12 @@ print one line per event that
 can format, and drop the other events.
 With
 .BR \-f ,
-keep printing new lines and, at the end of the run, wait for the next run.
+keep printing new lines.
 The journal lives in the memory of
 .BR sonda\-scand (8)
-and keeps the last 16 runs and the last 256 KiB of each run and of the logs,
+and keeps the last 256 KiB of the events of each workflow, and of the logs,
 so the output may miss lines.
+A cancelled run may leave an incomplete line.
 .TP
 \fBtrigger\fR \fIworkflow\fR
 Ask
@@ -106,7 +107,7 @@ A restart of
 before the run starts drops the request.
 To print the events of the run, use
 .BR "journal \-f \-w" ,
-which prints the newest run first, and then the next runs.
+which prints the past events first, and then the new ones.
 .PP
 The
 .I workflow

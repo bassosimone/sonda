@@ -65,10 +65,10 @@ func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathJournal, h.journal)
 }
 
-// journal handles `GET /api/journal?workflow=W&seq=S&offset=N&wait=B`.
+// journal handles `GET /api/journal?workflow=W&offset=N&wait=B`.
 //
-// Without seq, it reads the newest run of the workflow. Without offset,
-// it reads from the start of the run. When there are no new events, it
+// It reads the events of all the runs of the workflow. Without offset,
+// it reads from the oldest event. When there are no new events, it
 // waits up to [journalPollTimeout] and may answer with no events. With
 // a false wait (e.g., `wait=0`), it does not wait: this allows a client
 // to read the events that exist and exit.
@@ -99,16 +99,10 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 	}
 	logger = logger.With(slog.String("workflow", req.workflow))
 
-	// 2. Find the run.
-	var (
-		buf   *journal.Buffer
-		found bool
-	)
-	if req.hasSeq {
-		buf, found = h.jx.Get(req.workflow, req.seq)
-	} else {
-		buf, found = h.jx.Lookup(req.workflow)
-	}
+	// 2. Find the buffer.
+	//
+	// TODO(bassosimone): remove seq, which we ignore, from the API.
+	buf, found := h.jx.LookupWorkflowBuffer(req.workflow)
 	if !found {
 		journalError(logger, rw, http.StatusNotFound, "no such run")
 		return
