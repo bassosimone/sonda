@@ -50,8 +50,17 @@ This file defines the terms that the other design documents use.
   first resolves the server name, which is itself a measurement, and
   then measures each resolved address using a ptnop pipeline
 
-- a *scan* is one pass that runs the workflows that are due; the
-  *scan role* (`sonda-scand`) runs scans, among other things
+- a *job* is one run of a workflow, started by the schedule or
+  requested by a user (`sondactl trigger`); it is *pending*, then
+  *running*, then *terminated*; at most one job per workflow is
+  pending or running
+
+- a *jobId* identifies a job; it is a UUIDv7; running the workflow
+  again creates a new job
+
+- a *scan* is one pass that runs the workflows that are due, and those
+  with a pending job; the *scan role* (`sonda-scand`) runs scans, among
+  other things
 
 ## ETL
 
