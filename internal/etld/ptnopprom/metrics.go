@@ -4,6 +4,7 @@ package ptnopprom
 
 import (
 	"maps"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -28,6 +29,9 @@ type metricsSet struct {
 
 	// Average speed histo based on events between connectDone and closeStart.
 	ConnAvgSpeeds *prometheus.HistogramVec
+
+	// When a STUN lookup last returned each client address.
+	ClientIPLastSeen *prometheus.GaugeVec
 }
 
 // metricsStageLabels are the labels of [*metricsSet] histograms.
@@ -115,6 +119,11 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Help:    "Average speed in bit/s between connectDone and closeStart.",
 			Buckets: metricsSpeedBuckets,
 		}, metricsIOLabels),
+
+		ClientIPLastSeen: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_client_ip_last_seen_timestamp_seconds",
+			Help: "Unix time of the last STUN lookup returning this client address.",
+		}, []string{"client_ip", "family"}),
 	}
 
 	// Create the series now. Otherwise, increase() misses the first span,
@@ -178,6 +187,29 @@ func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
 
 	metricsObserveConnAverageSpeed(
 		ms.ConnAvgSpeeds, uue.ConnLifetime, uue.WriteBytesTot, "write", stage)
+
+	// 5. Remember when we last saw the client address.
+	ms.setClientIPLastSeen(uue.STUNReflexiveAddr, uue.STUNTime)
+}
+
+// setClientIPLastSeen records that a STUN lookup returned addr at time t.
+//
+// We skip an invalid addr, including the empty one of non-STUN spans,
+// and a zero t, since old spans have no time in the STUN event.
+func (ms *metricsSet) setClientIPLastSeen(addr string, t time.Time) {
+	parsed, err := netip.ParseAddr(addr)
+	if err != nil || t.IsZero() {
+		return
+	}
+	parsed = parsed.Unmap()
+	family := "ipv6"
+	if parsed.Is4() {
+		family = "ipv4"
+	}
+	ms.ClientIPLastSeen.With(prometheus.Labels{
+		"client_ip": parsed.String(),
+		"family":    family,
+	}).Set(float64(t.UnixMilli()) / 1000)
 }
 
 // addIOBytes counts the bytes read and written by a span.

@@ -51,6 +51,9 @@ type updateUnifiedEvent struct {
 	DNSQueryType      string
 	DNSServerProtocol string
 
+	STUNReflexiveAddr string
+	STUNTime          time.Time
+
 	ReadBytesTot  int64
 	WriteBytesTot int64
 	ConnLifetime  time.Duration
@@ -122,6 +125,10 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.ReadBytesTot = ev.IOTotalBytesRead
 		uue.WriteBytesTot = ev.IOTotalBytesWritten
 		uue.ConnLifetime = ev.ConnLifetime
+
+	case "stunBindingResult":
+		uue.STUNReflexiveAddr = ev.STUNReflexiveAddr
+		uue.STUNTime = ev.T
 
 	case "tlsHandshakeDone":
 		uue.TLSHandshakeDuration = ev.T.Sub(ev.T0)

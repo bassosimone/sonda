@@ -109,6 +109,10 @@ At startup, and then every hour, ETL maintains each archive:
   fails, and we keep these series, since dropping them would hide the
   workflows in which STUN failed.
 
+- `sonda_client_ip_last_seen_timestamp_seconds` is the time of the last
+  STUN lookup returning each client address (IPv4 or IPv6), so it shows
+  when the client changes address. It needs one sample per address.
+
 - ndt metrics (`sonda_ndt_*`): tests by exit code, speed, minimum RTT,
   loss ratio, and timing of the measurements, per direction and per
   side (client or server). Speed, minimum RTT, and loss ratio follow
