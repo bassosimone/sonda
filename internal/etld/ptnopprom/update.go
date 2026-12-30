@@ -140,6 +140,9 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.STUNReflexiveAddr = ev.STUNReflexiveAddr
 		uue.STUNTime = ev.T
 
+	case "stunExchangeDone":
+		uue.maybeSetFailedAt(ev)
+
 	case "tlsHandshakeDone":
 		uue.TLSHandshakeDuration = ev.T.Sub(ev.T0)
 		uue.TLSHandshakeErr = ev.ErrClass
