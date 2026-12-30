@@ -6,6 +6,7 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ndtrpc"
 	"github.com/bassosimone/sonda/internal/ndt/ndtarchival"
@@ -26,6 +27,14 @@ type metricsSet struct {
 
 	// Speeds is the average speed of each subtest and side.
 	Speeds *prometheus.HistogramVec
+
+	// LastSpeed is the speed of the last subtest for each client address,
+	// and LastSpeedTime is when that subtest ended.
+	//
+	// We keep the values of the old addresses. Use LastSpeedTime to tell
+	// whether a value is new.
+	LastSpeed     *prometheus.GaugeVec
+	LastSpeedTime *prometheus.GaugeVec
 
 	// MinRTTs is the min RTT measured by the server during the download.
 	MinRTTs *prometheus.HistogramVec
@@ -48,7 +57,7 @@ type metricsSet struct {
 	IOBytes *prometheus.CounterVec
 }
 
-// metricsSideLabels are the labels of the [*metricsSet] histograms.
+// metricsSideLabels are the labels of the [*metricsSet] histograms and gauges.
 var metricsSideLabels = []string{
 	"client_ip",
 	"direction",
@@ -94,6 +103,16 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Name:    "sonda_ndt_speed_bits_per_second",
 			Help:    "Average speed in bit/s of each subtest and side.",
 			Buckets: metricsSpeedBuckets,
+		}, metricsSideLabels),
+
+		LastSpeed: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_speed_bits_per_second",
+			Help: "Average speed in bit/s of the last subtest.",
+		}, metricsSideLabels),
+
+		LastSpeedTime: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_speed_timestamp_seconds",
+			Help: "Unix time when the last subtest with a speed ended.",
 		}, metricsSideLabels),
 
 		MinRTTs: f.NewHistogramVec(prometheus.HistogramOpts{
@@ -196,14 +215,21 @@ func (ms *metricsSet) observeSubtest(clientIP, direction string,
 	// 2. Observe the client speed.
 	if ai := metricsLastAppInfo(st.ClientMeasurements); ai != nil {
 		labels := prometheus.Labels{"client_ip": clientIP, "direction": direction, "source": "client"}
-		ms.Speeds.With(labels).Observe(8e6 * float64(ai.NumBytes) / float64(ai.ElapsedTime))
+		ms.observeSpeed(labels, 8e6*float64(ai.NumBytes)/float64(ai.ElapsedTime), st.EndTime)
 	}
 
 	// 3. Observe the server speed.
 	if ti := metricsLastTCPInfo(st.ServerMeasurements); ti != nil {
 		labels := prometheus.Labels{"client_ip": clientIP, "direction": direction, "source": "server"}
-		ms.Speeds.With(labels).Observe(8e6 * float64(serverBytes(ti)) / float64(ti.ElapsedTime))
+		ms.observeSpeed(labels, 8e6*float64(serverBytes(ti))/float64(ti.ElapsedTime), st.EndTime)
 	}
+}
+
+// observeSpeed observes the speed in bit/s of a subtest that ended at time t.
+func (ms *metricsSet) observeSpeed(labels prometheus.Labels, speed float64, t time.Time) {
+	ms.Speeds.With(labels).Observe(speed)
+	ms.LastSpeed.With(labels).Set(speed)
+	ms.LastSpeedTime.With(labels).Set(float64(t.UnixMilli()) / 1000)
 }
 
 // observeDownloadQuality observes the min RTT and the loss ratio of the last

@@ -118,6 +118,12 @@ At startup, and then every hour, ETL maintains each archive:
   side (client or server). Speed, minimum RTT, and loss ratio follow
   the definitions of the M-Lab ETL.
 
+- `sonda_ndt_last_speed_bits_per_second` is the speed of the last ndt
+  subtest for each client address, direction, and side.
+  `sonda_ndt_last_speed_timestamp_seconds` is when that subtest ended,
+  so a query can select the new values. We keep the values of the old
+  addresses until ETL restarts.
+
 - The ndt I/O bytes are also counted on the socket, below TLS, per
   subtest and operation. The bytes written during the download, and
   those read during the upload, are the overhead of the TLS handshake
