@@ -30,9 +30,10 @@ change the workflows, and the journal.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 
-- Trigger does not wait for the run. Its answer also contains the state
-  of the job: `"job": "running"` when a running job serves the request,
-  and `"job": "pending"` when the workflow has yet to run.
+- Trigger does not wait for the run. Its answer also contains the ID
+  of the job (`jobId`) and its state (`jobState`): `running` when a
+  running job serves the request, and `pending` when the workflow has
+  yet to run.
 
 - Cancel removes the pending job, or cancels the context of the running
   one. The scan does not ingest a cancelled run. Cancel does not wake up

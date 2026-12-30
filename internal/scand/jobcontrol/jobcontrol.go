@@ -10,7 +10,11 @@ import (
 	"sync"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/google/uuid"
 )
+
+// JobID is the unique identifier of a [*Job] (a UUIDv7).
+type JobID string
 
 // State is the state of a [*Job].
 type State string
@@ -28,6 +32,7 @@ type Job struct {
 	// Workflow is the workflow file name (e.g., `ndt.yml`).
 	Workflow string
 
+	id       JobID
 	running  bool
 	cancel   context.CancelFunc // set by Start
 	canceled bool
@@ -54,27 +59,37 @@ func NewJobs() *Jobs {
 // has a pending or running job. When the running job is canceled, the
 // workflow runs again after it.
 //
-// It returns [StateRunning] when the running job serves the request, and
+// It returns the job ID, and [StateRunning] when the running job serves the request, and
 // [StatePending] when the workflow has yet to run.
 //
 // This method is concurrency safe.
-func (js *Jobs) Add(workflow string) State {
+func (js *Jobs) Add(workflow string) (JobID, State) {
 	js.mu.Lock()
 	defer js.mu.Unlock()
 	job, found := js.jobs[workflow]
 	switch {
 	case !found:
-		js.jobs[workflow] = newPendingJob(workflow)
+		job = newPendingJob(workflow)
+		js.jobs[workflow] = job
 	case job.canceled:
+		// TODO(bassosimone): we return the ID of the canceled job, but
+		// the workflow runs again as a new job with another ID.
 		job.rerun = true
 	case job.running:
-		return StateRunning
+		return job.id, StateRunning
 	}
-	return StatePending
+	return job.id, StatePending
 }
 
 func newPendingJob(workflow string) *Job {
-	return &Job{Workflow: workflow, running: false, cancel: nil, canceled: false, rerun: false}
+	return &Job{
+		Workflow: workflow,
+		id:       JobID(runtimex.PanicOnError1(uuid.NewV7()).String()),
+		running:  false,
+		cancel:   nil,
+		canceled: false,
+		rerun:    false,
+	}
 }
 
 // Start marks the job for workflow as running, and returns a context for the

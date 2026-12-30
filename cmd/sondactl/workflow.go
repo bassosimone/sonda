@@ -61,8 +61,8 @@ func triggerMain(ctx context.Context, args []string) error {
 }
 
 func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) error {
-	state, err := clnt.Trigger(ctx, workflow)
-	if state == jobcontrol.StateRunning {
+	info, err := clnt.Trigger(ctx, workflow)
+	if err == nil && info.State == jobcontrol.StateRunning {
 		env := testable.ContextEnviron(ctx)
 		fmt.Fprintf(env.Stderr, "%s is already running: no new run\n", workflow)
 	}

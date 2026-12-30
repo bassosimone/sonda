@@ -15,7 +15,6 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/testable"
-	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 )
 
 // maxResponseBodySize is the maximum response body size that [*Client] reads.
@@ -62,10 +61,13 @@ func (c *Client) Enable(ctx context.Context, workflow string) error {
 }
 
 // Trigger asks to run a workflow as soon as possible, and
-// returns the state of its job.
-func (c *Client) Trigger(ctx context.Context, workflow string) (jobcontrol.State, error) {
+// returns the ID and the state of its job.
+func (c *Client) Trigger(ctx context.Context, workflow string) (JobInfo, error) {
 	resp, err := c.roundTrip(ctx, pathTrigger, workflow)
-	return resp.Job, err
+	if err != nil {
+		return JobInfo{}, err
+	}
+	return JobInfo{JobID: resp.JobID, State: resp.JobState}, nil
 }
 
 func (c *Client) call(ctx context.Context, path, workflow string) error {

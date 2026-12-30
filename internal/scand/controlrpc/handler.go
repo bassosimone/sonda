@@ -34,12 +34,19 @@ type workflowRequest struct {
 type simpleResponse struct {
 	Error string `json:"error"`
 
-	// Job is only set by a successful trigger.
-	Job jobcontrol.State `json:"job,omitempty"`
+	// Only set by a successful trigger.
+	JobID    jobcontrol.JobID `json:"jobId,omitempty"`
+	JobState jobcontrol.State `json:"jobState,omitempty"`
 }
 
 // ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
 var ErrNotFound = errors.New("controlrpc: not found")
+
+// JobInfo contains information about a triggered job.
+type JobInfo struct {
+	JobID jobcontrol.JobID
+	State jobcontrol.State
+}
 
 // Handler handles the control RPCs.
 //
@@ -55,8 +62,8 @@ type Handler interface {
 	Enable(ctx context.Context, workflow string) error
 
 	// Trigger asks to run a workflow as soon as possible, and
-	// returns the state of its job.
-	Trigger(ctx context.Context, workflow string) (jobcontrol.State, error)
+	// returns the ID and the state of its job.
+	Trigger(ctx context.Context, workflow string) (JobInfo, error)
 }
 
 // HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
@@ -126,9 +133,10 @@ func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 	logger = logger.With(slog.String("workflow", req.Workflow))
-	state, err := h.h.Trigger(ctx, req.Workflow)
+	info, err := h.h.Trigger(ctx, req.Workflow)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
-	h.writeResponse("trigger", simpleResponse{Error: errorMessage, Job: state}, logger, rw, statusCode)
+	resp := simpleResponse{Error: errorMessage, JobID: info.JobID, JobState: info.State}
+	h.writeResponse("trigger", resp, logger, rw, statusCode)
 }
 
 func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {
@@ -166,7 +174,7 @@ func (h *HTTPHandler) simpleResponse(
 	rw http.ResponseWriter,
 	statusCode int,
 ) {
-	h.writeResponse(apiName, simpleResponse{Error: errorMessage, Job: ""}, logger, rw, statusCode)
+	h.writeResponse(apiName, simpleResponse{Error: errorMessage, JobID: "", JobState: ""}, logger, rw, statusCode)
 }
 
 func (h *HTTPHandler) writeResponse(
