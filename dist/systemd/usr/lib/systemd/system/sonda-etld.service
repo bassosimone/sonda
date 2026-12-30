@@ -5,6 +5,7 @@ Description=Sonda ETL daemon
 
 [Service]
 Slice=system-sonda.slice
+IOAccounting=yes
 Type=exec
 Restart=on-failure
 User=_sonda

@@ -7,6 +7,7 @@ Wants=network-online.target sonda-etld.service sonda-measured.service
 
 [Service]
 Slice=system-sonda.slice
+IOAccounting=yes
 Type=exec
 Restart=on-failure
 User=_sonda

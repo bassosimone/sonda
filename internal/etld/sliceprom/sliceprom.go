@@ -36,6 +36,7 @@ type cgroupCollector struct {
 	sliceDir        string
 	tasks           *prometheus.Desc
 	unitCPUSeconds  *prometheus.Desc
+	unitIOBytes     *prometheus.Desc
 	unitMemoryBytes *prometheus.Desc
 }
 
@@ -89,6 +90,12 @@ func NewCollector(
 			[]string{"unit", "mode"}, nil,
 		),
 
+		unitIOBytes: prometheus.NewDesc(
+			"sonda_unit_io_bytes_total",
+			"Block I/O bytes of each unit of the sonda slice per device (io.stat).",
+			[]string{"unit", "device", "op"}, nil,
+		),
+
 		unitMemoryBytes: prometheus.NewDesc(
 			"sonda_unit_memory_bytes",
 			"Memory used by each unit of the sonda slice (memory.stat).",
@@ -105,6 +112,7 @@ func (cc *cgroupCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- cc.memoryPeakBytes
 	ch <- cc.tasks
 	ch <- cc.unitCPUSeconds
+	ch <- cc.unitIOBytes
 	ch <- cc.unitMemoryBytes
 }
 
@@ -113,18 +121,8 @@ func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
 	// 1. CPU time.
 	cc.collectCPU(ch, cc.cpuSeconds, "cpu.stat")
 
-	// 2. Block I/O per device. We do not sum across devices: stacked devices (e.g.,
-	// dm-crypt over NVMe) count the same bytes once per layer.
-	if devs, err := cc.readNestedKeyed("io.stat"); err == nil {
-		for dev, kv := range devs {
-			for op, key := range map[string]string{"read": "rbytes", "write": "wbytes"} {
-				if v, ok := kv[key]; ok {
-					ch <- prometheus.MustNewConstMetric(
-						cc.ioBytes, prometheus.CounterValue, float64(v), dev, op)
-				}
-			}
-		}
-	}
+	// 2. Block I/O.
+	cc.collectIO(ch, cc.ioBytes, "io.stat")
 
 	// 3. Memory.
 	cc.collectMemory(ch, cc.memoryBytes, "memory.stat")
@@ -138,8 +136,8 @@ func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
 		ch <- prometheus.MustNewConstMetric(cc.tasks, prometheus.GaugeValue, float64(v))
 	}
 
-	// 5. CPU time and memory per unit. Each subdirectory is a unit
-	// (e.g., `sonda-etld.service`).
+	// 5. CPU time, block I/O, and memory per unit. Each subdirectory is a
+	// unit (e.g., `sonda-etld.service`).
 	entries, err := cc.env.ReadDir(cc.sliceDir)
 	if err != nil {
 		cc.logger.Warn("cgroup: env.ReadDir", slog.Any("err", err))
@@ -148,6 +146,7 @@ func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
 	for _, entry := range entries {
 		if unit := entry.Name(); entry.IsDir() {
 			cc.collectCPU(ch, cc.unitCPUSeconds, filepath.Join(unit, "cpu.stat"), unit)
+			cc.collectIO(ch, cc.unitIOBytes, filepath.Join(unit, "io.stat"), unit)
 			cc.collectMemory(ch, cc.unitMemoryBytes, filepath.Join(unit, "memory.stat"), unit)
 		}
 	}
@@ -165,6 +164,27 @@ func (cc *cgroupCollector) collectCPU(
 		if v, ok := kv[mode+"_usec"]; ok {
 			ch <- prometheus.MustNewConstMetric(
 				desc, prometheus.CounterValue, float64(v)/1e6, append(labels, mode)...)
+		}
+	}
+}
+
+// collectIO emits the block I/O in the given `io.stat` file. The device and op
+// labels follow the given labels.
+//
+// We do not sum across devices: stacked devices (e.g., dm-crypt over
+// NVMe) count the same bytes once per layer.
+func (cc *cgroupCollector) collectIO(
+	ch chan<- prometheus.Metric, desc *prometheus.Desc, name string, labels ...string) {
+	devs, err := cc.readNestedKeyed(name)
+	if err != nil {
+		return
+	}
+	for dev, kv := range devs {
+		for op, key := range map[string]string{"read": "rbytes", "write": "wbytes"} {
+			if v, ok := kv[key]; ok {
+				ch <- prometheus.MustNewConstMetric(
+					desc, prometheus.CounterValue, float64(v), append(labels, dev, op)...)
+			}
 		}
 	}
 }
