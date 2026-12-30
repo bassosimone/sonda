@@ -89,7 +89,8 @@ func (c *Commands) workflowMain(
 	upr.PositionalArgumentsUsage = "WORKFLOW"
 	upr.AddDescription(description...)
 	upr.AddDescription(
-		"The `WORKFLOW` is the workflow file name (e.g., `ndt.yml`).",
+		"The `WORKFLOW` is the workflow file name (e.g., `ndt.yml`), "+
+			"see `"+c.cfg.Prog+" workflows`.",
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Exit Code",
 		"    0 (success)",

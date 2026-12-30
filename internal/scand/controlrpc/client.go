@@ -102,6 +102,33 @@ func (c *Client) Trigger(ctx context.Context, workflow string) (JobInfo, error) 
 	return JobInfo{JobID: resp.JobID, State: resp.JobState}, nil
 }
 
+// Workflows returns the workflows, sorted by name.
+func (c *Client) Workflows(ctx context.Context) ([]WorkflowInfo, error) {
+	// 1. Send the request. The host is ignored: we always dial the socket.
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	req := runtimex.PanicOnError1(http.NewRequestWithContext(
+		ctx, http.MethodGet, "http://localhost"+pathWorkflows, nil))
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	// 2. Read the response, choosing the error as in roundTrip.
+	var wresp workflowsResponse
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&wresp)
+	switch {
+	case wresp.Error != "":
+		return nil, errors.New(wresp.Error)
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
+	case err != nil:
+		return nil, err
+	}
+	return wresp.Workflows, nil
+}
+
 func (c *Client) call(ctx context.Context, path string, apiReq any) error {
 	_, err := c.roundTrip(ctx, path, apiReq)
 	return err

@@ -118,6 +118,18 @@ A restart of
 before the run starts drops the request.
 To print the events of the run, use
 .BR "journal \-f \-j" .
+.TP
+.B workflows
+Ask
+.BR sonda\-scand (8)
+for the workflows, and print one line per workflow, sorted by name,
+containing the name, the state
+.RB ( enabled
+or
+.BR disabled ),
+and the time of the next run, which is
+.B \-
+when the workflow is disabled or never ran.
 .PP
 The
 .I workflow
@@ -161,8 +173,9 @@ Socket used by
 .BR enable ,
 .BR jobs ,
 .BR journal ,
+.BR trigger ,
 and
-.BR trigger .
+.BR workflows .
 Only root and members of the
 .B _sonda
 group can connect to it.

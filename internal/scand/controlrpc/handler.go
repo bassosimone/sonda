@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/localhttp"
@@ -26,6 +27,7 @@ const (
 	pathEnable         = "/api/enable"
 	pathJobs           = "/api/jobs"
 	pathTrigger        = "/api/trigger"
+	pathWorkflows      = "/api/workflows"
 )
 
 type workflowRequest struct {
@@ -53,6 +55,25 @@ type jobEntry struct {
 	JobID    jobcontrol.JobID `json:"jobId"`
 	JobState jobcontrol.State `json:"jobState"`
 	Workflow string           `json:"workflow"`
+}
+
+type workflowsResponse struct {
+	Error     string         `json:"error"`
+	Workflows []WorkflowInfo `json:"workflows"`
+}
+
+// WorkflowInfo contains information about a workflow.
+type WorkflowInfo struct {
+	Enabled bool `json:"enabled"`
+
+	// LastRun is zero when the workflow never ran.
+	LastRun time.Time `json:"lastRun,omitzero"`
+
+	// NextRun is zero when the workflow never ran. It has no
+	// effect when the workflow is disabled.
+	NextRun time.Time `json:"nextRun,omitzero"`
+
+	Workflow string `json:"workflow"`
 }
 
 // ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
@@ -83,6 +104,9 @@ type Handler interface {
 	// Trigger asks to run a workflow as soon as possible, and
 	// returns the ID and the state of its job.
 	Trigger(ctx context.Context, workflow string) (JobInfo, error)
+
+	// Workflows returns the workflows, sorted by name.
+	Workflows(ctx context.Context) ([]WorkflowInfo, error)
 }
 
 // HTTPHandler is an [http.Handler] routing HTTP calls to [Handler].
@@ -104,6 +128,7 @@ func (h *HTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathDisable, h.disable)
 	mux.HandleFunc("GET "+pathJobs, h.jobs)
 	mux.HandleFunc("POST "+pathTrigger, h.trigger)
+	mux.HandleFunc("GET "+pathWorkflows, h.workflows)
 }
 
 func (h *HTTPHandler) cancel(rw http.ResponseWriter, httpReq *http.Request) {
@@ -172,6 +197,18 @@ func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
 	resp := simpleResponse{Error: errorMessage, JobID: info.JobID, JobState: info.State}
 	h.writeResponse("trigger", resp, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) workflows(rw http.ResponseWriter, httpReq *http.Request) {
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	infos, err := h.h.Workflows(ctx)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	resp := workflowsResponse{Error: errorMessage, Workflows: append([]WorkflowInfo{}, infos...)}
+	// Use Debug because a client may poll.
+	logger.Debug("workflows", slog.Int("statusCode", statusCode), slog.String("err", errorMessage))
+	rw.Header().Set("Content-Type", "application/json")
+	rw.WriteHeader(statusCode)
+	rw.Write(runtimex.PanicOnError1(json.Marshal(resp)))
 }
 
 func (h *HTTPHandler) decodeRequestBody(rw http.ResponseWriter, req *http.Request, vp any) error {

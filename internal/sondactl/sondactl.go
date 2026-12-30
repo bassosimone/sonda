@@ -36,4 +36,5 @@ func (c *Commands) Register(disp *vclip.DispatcherCommand) {
 	disp.AddCommand("jobs", vclip.CommandFunc(c.jobsMain), jobsShortDescr)
 	disp.AddCommand("journal", vclip.CommandFunc(c.journalMain), journalShortDescr)
 	disp.AddCommand("trigger", vclip.CommandFunc(c.triggerMain), triggerShortDescr)
+	disp.AddCommand("workflows", vclip.CommandFunc(c.workflowsMain), workflowsShortDescr)
 }

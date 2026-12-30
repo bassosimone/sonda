@@ -34,6 +34,10 @@ change the workflows, and the journal.
 - `GET /api/jobs` lists the pending and running jobs, sorted by workflow:
   `{"error": "", "jobs": [{"jobId", "jobState", "workflow"}]}`.
 
+- `GET /api/workflows` lists the workflows, sorted by name: `{"error": "",
+  "workflows": [{"enabled", "lastRun", "nextRun", "workflow"}]}`. The
+  times are missing when the workflow never ran.
+
 - Trigger does not wait for the run. Its answer also contains the ID
   of the job (`jobId`) and its state (`jobState`): `running` when a
   running job serves the request, and `pending` when the workflow has

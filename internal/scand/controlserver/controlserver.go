@@ -6,6 +6,7 @@ package controlserver
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"regexp"
 
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
@@ -115,6 +116,30 @@ func (h *Handler) Trigger(ctx context.Context, workflow string) (controlrpc.JobI
 	jobID, state := h.jobs.Add(workflow)
 	h.wakeupScanLoop()
 	return controlrpc.JobInfo{JobID: jobID, State: state}, nil
+}
+
+// Workflows implements [controlrpc.Handler].
+//
+// It does not check whether the workflow files are valid. Like the scan
+// loop, it considers a workflow with a corrupt state file disabled.
+//
+// This method is concurrency safe.
+func (h *Handler) Workflows(ctx context.Context) ([]controlrpc.WorkflowInfo, error) {
+	names, err := h.store.List(slog.New(slog.DiscardHandler))
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]controlrpc.WorkflowInfo, 0, len(names))
+	for _, name := range names {
+		state, _ := h.store.ReadState(name) // on error, the state is zero
+		infos = append(infos, controlrpc.WorkflowInfo{
+			Enabled:  state.Enabled,
+			LastRun:  state.LastRun,
+			NextRun:  state.NextRun,
+			Workflow: name,
+		})
+	}
+	return infos, nil
 }
 
 func (h *Handler) wakeupScanLoop() {

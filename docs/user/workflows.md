@@ -34,6 +34,13 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 ## Enabling a Workflow
 
+- To list the workflows, whether they are enabled, and when they run
+  next:
+
+  ```sh
+  sondactl workflows
+  ```
+
 - The workflows are disabled by default. To run a workflow on schedule,
   and to stop doing that:
 
