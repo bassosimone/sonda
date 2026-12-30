@@ -72,9 +72,13 @@ spans, and exports the metrics over HTTP.
   AAAA.
 
 - The actions resolve server names through `dns-over-udp`
-  measurements to a resolver that sonda chooses (`8.8.8.8:53`), not
-  through the resolver of the host, so the addresses they measure do
-  not depend on the host configuration.
+  measurements to the resolvers in `scan.dns.resolvers` (by default,
+  only `8.8.8.8:53`), not through the resolver of the host, so the
+  addresses they measure do not depend on the host configuration.
+
+- They try the resolvers in order, and use the next one only when the
+  previous one returns no address. Each attempt is a measurement, so
+  the spool shows which resolver failed and which one we used.
 
 ## Scheduling
 
@@ -109,8 +113,11 @@ spans, and exports the metrics over HTTP.
 
 ## Known Limitations
 
-- The resolver that the actions use is hardcoded: neither a workflow
-  nor the config file can change it.
+- A workflow cannot choose its resolvers: they come from the config
+  file.
+
+- Each lookup starts from the first resolver. When it does not respond,
+  each name takes up to 10 seconds more (5 for A and 5 for AAAA).
 
 - On a host without IPv6, each `stun` step still measures the IPv6
   addresses of its server, which fail, because IPv6 support is only

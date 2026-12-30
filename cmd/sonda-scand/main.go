@@ -49,6 +49,8 @@ func mainMain(ctx context.Context, args []string) error {
 		workflowDirs  = []string{}
 	)
 
+	cfg.Resolvers = presets.Scan.DNS.Resolvers
+
 	// Parse command line flags.
 	fset := vflag.NewFlagSet("sonda-scand", vflag.ExitOnError)
 

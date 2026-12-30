@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -102,6 +103,7 @@ type actionConstructor func(WorkflowMeasured, *WorkflowRunner) workflowAction
 type WorkflowRunner struct {
 	actions      map[string]actionConstructor
 	mu           sync.Mutex
+	resolvers    []netip.AddrPort
 	spans        []ingestclient.CreatedSpan
 	spoolRootDir *spool.RootDir
 	tagm         map[string]string
@@ -109,7 +111,9 @@ type WorkflowRunner struct {
 }
 
 // NewWorkflowRunner constructs a [*WorkflowRunner] instance.
-func NewWorkflowRunner(rootDir *spool.RootDir) *WorkflowRunner {
+//
+// The runner resolves names by trying the resolvers in order.
+func NewWorkflowRunner(rootDir *spool.RootDir, resolvers []netip.AddrPort) *WorkflowRunner {
 	return &WorkflowRunner{
 		actions: map[string]actionConstructor{
 			"https":          newHTTPSAction,
@@ -119,6 +123,7 @@ func NewWorkflowRunner(rootDir *spool.RootDir) *WorkflowRunner {
 			"stun":           newSTUNAction,
 		},
 		mu:           sync.Mutex{},
+		resolvers:    resolvers,
 		spans:        []ingestclient.CreatedSpan{},
 		spoolRootDir: rootDir,
 		tagm:         map[string]string{},

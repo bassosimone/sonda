@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/netip"
 	"path/filepath"
 	"time"
 
@@ -35,15 +36,19 @@ type Config struct {
 	// MeasuredRuntimeDir is the runtime directory containing the `sonda-measured` unix sockets.
 	MeasuredRuntimeDir string
 
+	// Resolvers are the DNS over UDP resolvers to try in order.
+	Resolvers []netip.AddrPort
+
 	// SpoolDir is the top-level spool directory containing the data type directories.
 	SpoolDir string
 }
 
-// NewConfig returns a [*Config] using the default paths.
+// NewConfig returns a [*Config] using the default paths and resolvers.
 func NewConfig() *Config {
 	return &Config{
 		EtldRuntimeDir:     config.EtldRuntimeDir,
 		MeasuredRuntimeDir: config.MeasuredRuntimeDir,
+		Resolvers:          config.Defaults().Scan.DNS.Resolvers,
 		SpoolDir:           config.SpoolDir,
 	}
 }
@@ -169,7 +174,7 @@ func Run(
 
 		// A single runner per loop to collect the spans per workflow
 		// such that we ingest them as soon as the workflow is done.
-		runner := actions.NewWorkflowRunner(spoolRootDir)
+		runner := actions.NewWorkflowRunner(spoolRootDir, cfg.Resolvers)
 
 		// Construct a `measured` using `tee` to get a copy of the events.
 		buffer := journal.JobWriter()

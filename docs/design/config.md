@@ -26,7 +26,8 @@ is read, and what it does not contain.
 
 - Today the file contains:
   - `archive.ndt.max-days` and `archive.ptnop.max-days`, read by ETL;
-  - `metrics.http.address` and `spool.gc.max-age`, read by scan.
+  - `metrics.http.address`, `scan.dns.resolvers`, and
+    `spool.gc.max-age`, read by scan.
 
 ## Precedence
 
@@ -34,6 +35,8 @@ is read, and what it does not contain.
 
 - Because flags win, the service definitions (e.g., systemd units)
   pass no flags for the settings in the file.
+
+- `scan.dns.resolvers` has no flag.
 
 - Reading the defaults and reading a file are separate steps, so
   reading more than one file only means reading again. `sonda serve`,
@@ -45,6 +48,9 @@ is read, and what it does not contain.
 
 - Unknown keys are an error, so a typo does not silently fall back to
   the default.
+
+- An empty `scan.dns.resolvers` is an error, because the actions could
+  not resolve any name. Each entry must be an IP address and a port.
 
 - Durations must be strings (e.g., `"6h"`): the TOML decoder would
   read a bare `6` as six nanoseconds.

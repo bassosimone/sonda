@@ -346,6 +346,7 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg := scan.NewConfig()
 	cfg.EtldRuntimeDir = etldRunDir
 	cfg.MeasuredRuntimeDir = measuredRunDir
+	cfg.Resolvers = presets.Scan.DNS.Resolvers
 	cfg.SpoolDir = spoolDir
 	store := workflows.NewStore(env, stateDir, workflowsDir, userWorkflows)
 	jobs := jobcontrol.NewJobs()

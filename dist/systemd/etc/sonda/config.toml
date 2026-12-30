@@ -24,6 +24,16 @@
 ## restricts the daemon to localhost.
 #address = ""
 
+[scan.dns]
+## DNS over UDP resolvers (`address:port`) that the workflows use to find
+## the addresses of the servers to measure. sonda uses the next resolver
+## only when the previous one returns no address.
+##
+## Use brackets for IPv6 (e.g., `[2001:4860:4860::8888]:53`).
+##
+## The ndt action uses the resolver of the host instead.
+#resolvers = ["8.8.8.8:53"]
+
 [spool.gc]
 ## Age after which measurements are removed from the spool.
 ##

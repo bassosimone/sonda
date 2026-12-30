@@ -100,9 +100,15 @@ The
 .BR https ,
 and
 .B stun
-actions first resolve the server name using DNS over UDP with
-.IR 8.8.8.8:53 ,
+actions first resolve the server name using DNS over UDP,
 for both A and AAAA records, and then measure each resolved address.
+They try the resolvers in
+.B scan.dns.resolvers
+(only
+.I 8.8.8.8:53
+by default) in order, and use the next one only when the previous
+one returns no address (see
+.BR sonda\-scand (8)).
 The name resolution is itself a measurement and is stored in the spool.
 They also accept the
 .B optimize

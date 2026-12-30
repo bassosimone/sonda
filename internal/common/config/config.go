@@ -5,7 +5,9 @@ package config
 
 import (
 	"encoding"
+	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"time"
@@ -95,6 +97,7 @@ func (d *Duration) UnmarshalText(text []byte) error {
 type Settings struct {
 	Archive Archive `toml:"archive"`
 	Metrics Metrics `toml:"metrics"`
+	Scan    Scan    `toml:"scan"`
 	Spool   Spool   `toml:"spool"`
 }
 
@@ -127,6 +130,18 @@ type MetricsHTTP struct {
 	Address string `toml:"address"`
 }
 
+// Scan contains the scan settings.
+type Scan struct {
+	DNS ScanDNS `toml:"dns"`
+}
+
+// ScanDNS contains the `sonda-scand` settings for resolving server names.
+type ScanDNS struct {
+	// Resolvers are the DNS over UDP resolvers to try in order. Never
+	// empty after [ReadInto] succeeds.
+	Resolvers []netip.AddrPort `toml:"resolvers"`
+}
+
 // Spool contains the spool settings.
 type Spool struct {
 	GC SpoolGC `toml:"gc"`
@@ -146,6 +161,11 @@ func Defaults() *Settings {
 			},
 			Ptnop: ArchivePtnop{
 				MaxDays: 90,
+			},
+		},
+		Scan: Scan{
+			DNS: ScanDNS{
+				Resolvers: []netip.AddrPort{netip.MustParseAddrPort("8.8.8.8:53")},
 			},
 		},
 		Spool: Spool{
@@ -181,6 +201,11 @@ func ReadInto(env *testable.Environ, path string, cfg *Settings) error {
 	// Reject the file if we have undecoded tags.
 	if undecoded := meta.Undecoded(); len(undecoded) > 0 {
 		return fmt.Errorf("config: validation error: unknown keys: %v", undecoded)
+	}
+
+	// Reject an empty list because we could not resolve any name.
+	if len(cfg.Scan.DNS.Resolvers) <= 0 {
+		return errors.New("config: validation error: scan.dns.resolvers is empty")
 	}
 	return nil
 }
