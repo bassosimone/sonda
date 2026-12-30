@@ -35,7 +35,9 @@ and no build step. To keep it tidy:
   other sections.
 
 - `app.js` connects them: it requests the data, passes it to the
-  sections, and handles the actions of the user.
+  sections, and handles the actions of the user. The exception is
+  `journal.js`, which requests its own data, because it follows one
+  source at a time, using long polling.
 
 - Scan has the state. After an action, `app.js` requests the data again,
   rather than guessing what changed.

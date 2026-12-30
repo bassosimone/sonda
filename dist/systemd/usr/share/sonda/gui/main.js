@@ -24,6 +24,8 @@ const pageFiles = {
     '/api.js': ['api.js', 'text/javascript'],
     '/app.js': ['app.js', 'text/javascript'],
     '/jobs.js': ['jobs.js', 'text/javascript'],
+    '/journal.js': ['journal.js', 'text/javascript'],
+    '/journalreader.js': ['journalreader.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
     '/table.js': ['table.js', 'text/javascript'],
     '/workflows.js': ['workflows.js', 'text/javascript'],
@@ -90,6 +92,7 @@ function main() {
         return 2;
     }
     const session = new Soup.Session({
+        max_conns_per_host: 10, // the default, 2, is too low with long polling
         remote_connectable: Gio.UnixSocketAddress.new(ARGV[0]),
         timeout: 10, // seconds; must be longer than the journal long poll
     });

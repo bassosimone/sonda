@@ -4,6 +4,7 @@
 
 import * as api from "./api.js";
 import {showJobs} from "./jobs.js";
+import {followJob, showJournalWorkflows} from "./journal.js";
 import {showWorkflows} from "./workflows.js";
 
 // refreshInterval is the time between two refreshes, in milliseconds.
@@ -17,6 +18,7 @@ const actions = {
 	cancel: (jobId) => runAction(`Cancel ${jobId}`, () => api.cancelJob(jobId)),
 	disable: (workflow) => runAction(`Disable ${workflow}`, () => api.disableWorkflow(workflow)),
 	enable: (workflow) => runAction(`Enable ${workflow}`, () => api.enableWorkflow(workflow)),
+	showLogs: followJob,
 	trigger: (workflow) => runAction(`Trigger ${workflow}`, () => api.triggerWorkflow(workflow)),
 };
 
@@ -33,6 +35,7 @@ async function refresh() {
 		const [workflows, jobs] = await Promise.all([api.getWorkflows(), api.getJobs()]);
 		showWorkflows(workflows, actions);
 		showJobs(jobs, actions);
+		showJournalWorkflows(workflows.map((info) => info.workflow));
 		lastUpdate = new Date().toLocaleTimeString();
 		statusElem.textContent = `Last update: ${lastUpdate}`;
 	} catch (err) {

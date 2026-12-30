@@ -11,7 +11,7 @@ const rowsElem = document.getElementById("jobs");
 
 // jobRow returns the table row for a job.
 function jobRow(info, actions) {
-	const buttons = [];
+	const buttons = [button("Logs", () => actions.showLogs(info.jobId, info.workflow))];
 	if (info.jobState !== "terminated") {
 		buttons.push(button("Cancel", () => actions.cancel(info.jobId)));
 	}
@@ -20,7 +20,8 @@ function jobRow(info, actions) {
 
 // showJobs replaces the jobs in the page. It shows all the pending and
 // running jobs, and only the last terminated ones. The buttons call
-// `actions.cancel` with the job ID.
+// `actions.cancel` with the job ID, and `actions.showLogs` with the job ID
+// and the workflow name.
 export function showJobs(jobs, actions) {
 	const live = jobs.filter((info) => info.jobState !== "terminated");
 	const terminated = jobs.filter((info) => info.jobState === "terminated");

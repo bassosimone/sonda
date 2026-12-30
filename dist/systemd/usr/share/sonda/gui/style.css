@@ -26,3 +26,11 @@ th, td {
 td button + button {
 	margin-left: 0.4em;
 }
+
+#journal-lines {
+	border: 1px solid #888;
+	font-family: monospace;
+	height: 20em;
+	overflow: auto;
+	white-space: pre;
+}
