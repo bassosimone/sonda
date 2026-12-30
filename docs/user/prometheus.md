@@ -29,7 +29,7 @@ and show them with Grafana, on Debian and Ubuntu. See
 - The metrics about the resource usage of the daemons appear at
   once. The measurement metrics appear after the first workflows run,
   e.g.,
-  `sonda_ptnop_spans_total` and `sonda_ndt_speed_bits_per_second`.
+  `sonda_ptnop_spans_total` and `sonda_ndt_last_speed_bits_per_second`.
 
 ## Scraping with Prometheus
 

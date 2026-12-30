@@ -88,6 +88,10 @@ At startup, and then every hour, ETL maintains each archive:
 - `sonda_ingests_total` counts the ingests by data type, pipeline, and
   result (`ok` or `error`), so it shows whether sonda does its work.
 
+- We do not export histograms: each label set needs one series per
+  bucket, and we have many labels and a few results per hour. For
+  distributions, use the archive.
+
 - ptnop metrics (`sonda_ptnop_*`): spans by failing stage and error,
   last duration per stage (only for stages that succeeded), and I/O
   bytes.
@@ -122,10 +126,9 @@ At startup, and then every hour, ETL maintains each archive:
   STUN lookup returning each client address (IPv4 or IPv6), so it shows
   when the client changes address. It needs one sample per address.
 
-- ndt metrics (`sonda_ndt_*`): tests by exit code, speed, minimum RTT,
-  loss ratio, and timing of the measurements, per direction and per
-  side (client or server). Speed, minimum RTT, and loss ratio follow
-  the definitions of the M-Lab ETL.
+- ndt metrics (`sonda_ndt_*`): tests by exit code, I/O bytes, and last
+  speed, minimum RTT, and loss ratio. The last three follow the
+  definitions of the M-Lab ETL.
 
 - `sonda_ndt_last_speed_bits_per_second` is the speed of the last ndt
   subtest for each client address, direction, and side.

@@ -25,77 +25,34 @@ type metricsSet struct {
 	// Tests counts the ndt results by exit code.
 	Tests *prometheus.CounterVec
 
-	// Speeds is the average speed of each subtest and side.
-	Speeds *prometheus.HistogramVec
-
-	// LastSpeed is the speed of the last subtest for each client address,
-	// and LastSpeedTime is when that subtest ended.
+	// LastSpeed is the average speed of the last subtest for each client
+	// address and side, and LastSpeedTime is when that subtest ended.
 	//
 	// We keep the values of the old addresses. Use LastSpeedTime to tell
 	// whether a value is new.
 	LastSpeed     *prometheus.GaugeVec
 	LastSpeedTime *prometheus.GaugeVec
 
-	// MinRTTs is the min RTT measured by the server during the download.
-	MinRTTs *prometheus.HistogramVec
-
+	// LastMinRTT is the min RTT measured by the server during the download.
 	// LastMinRTT and LastMinRTTTime are like LastSpeed and LastSpeedTime.
 	LastMinRTT     *prometheus.GaugeVec
 	LastMinRTTTime *prometheus.GaugeVec
 
-	// LossRatios is the ratio of retransmitted to sent bytes measured by
+	// LastLossRatio is the ratio of retransmitted to sent bytes measured by
 	// the server during the download.
-	LossRatios *prometheus.HistogramVec
-
 	// LastLossRatio and LastLossRatioTime are like LastSpeed and LastSpeedTime.
 	LastLossRatio     *prometheus.GaugeVec
 	LastLossRatioTime *prometheus.GaugeVec
-
-	// Measurements is the number of measurements of each subtest and side.
-	Measurements *prometheus.HistogramVec
-
-	// LastElapsed is the elapsed time of the last measurement of each
-	// subtest and side, which shows how late the measurements arrived.
-	//
-	// Each side measures the elapsed time from its own zero, so compare
-	// it with [ndtguts.SubtestDuration] rather than across sides.
-	LastElapsed *prometheus.HistogramVec
 
 	// IOBytes counts the bytes read and written by each subtest.
 	IOBytes *prometheus.CounterVec
 }
 
-// metricsSideLabels are the labels of the [*metricsSet] histograms and gauges.
+// metricsSideLabels are the labels of the [*metricsSet] gauges.
 var metricsSideLabels = []string{
 	"client_ip",
 	"direction",
 	"source",
-}
-
-// metricsCountBuckets are the buckets for the number of measurements.
-//
-// On 2026-12-26, we saw 27-50 server and 87-100 client measurements per subtest.
-var metricsCountBuckets = []float64{0, 1, 5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200}
-
-// metricsElapsedBuckets are the buckets in seconds for the elapsed time of the last
-// measurement: 0.5 s steps up to 12 s, since a subtest lasts [ndtguts.SubtestDuration].
-var metricsElapsedBuckets = prometheus.LinearBuckets(0.5, 0.5, 24)
-
-// metricsLossBuckets are the buckets for the loss ratio: from 0.01% to ~82%.
-var metricsLossBuckets = prometheus.ExponentialBuckets(0.0001, 2, 14)
-
-// metricsTimeBuckets are the histogram buckets in seconds (same as ptnopprom).
-var metricsTimeBuckets = prometheus.ExponentialBuckets(0.001, 2, 15)
-
-// metricsSpeedBuckets are the histogram buckets (bit/s) using the
-// Renard R10 series (ISO 3): 10 buckets per decade, ~26% apart (same as ptnopprom).
-var metricsSpeedBuckets = []float64{
-	1e05, 1.25e05, 1.6e05, 2e05, 2.5e05, 3.15e05, 4e05, 5e05, 6.3e05, 8e05, // 100 kbit/s
-	1e06, 1.25e06, 1.6e06, 2e06, 2.5e06, 3.15e06, 4e06, 5e06, 6.3e06, 8e06, // Mbit/s
-	1e07, 1.25e07, 1.6e07, 2e07, 2.5e07, 3.15e07, 4e07, 5e07, 6.3e07, 8e07,
-	1e08, 1.25e08, 1.6e08, 2e08, 2.5e08, 3.15e08, 4e08, 5e08, 6.3e08, 8e08,
-	1e09, 1.25e09, 1.6e09, 2e09, 2.5e09, 3.15e09, 4e09, 5e09, 6.3e09, 8e09, // Gbit/s
-	1e10,
 }
 
 // newMetricsSet creates a [*metricsSet] registered into reg.
@@ -107,12 +64,6 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Help: "Number of ndt results processed.",
 		}, []string{"exit_code"}),
 
-		Speeds: f.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "sonda_ndt_speed_bits_per_second",
-			Help:    "Average speed in bit/s of each subtest and side.",
-			Buckets: metricsSpeedBuckets,
-		}, metricsSideLabels),
-
 		LastSpeed: f.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "sonda_ndt_last_speed_bits_per_second",
 			Help: "Average speed in bit/s of the last subtest.",
@@ -121,12 +72,6 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 		LastSpeedTime: f.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "sonda_ndt_last_speed_timestamp_seconds",
 			Help: "Unix time when the last subtest with a speed ended.",
-		}, metricsSideLabels),
-
-		MinRTTs: f.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "sonda_ndt_min_rtt_seconds",
-			Help:    "Min RTT measured by the server during the download.",
-			Buckets: metricsTimeBuckets,
 		}, metricsSideLabels),
 
 		LastMinRTT: f.NewGaugeVec(prometheus.GaugeOpts{
@@ -139,12 +84,6 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Help: "Unix time when the last download with a min RTT ended.",
 		}, metricsSideLabels),
 
-		LossRatios: f.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "sonda_ndt_loss_ratio",
-			Help:    "Retransmitted to sent bytes measured by the server during the download.",
-			Buckets: metricsLossBuckets,
-		}, metricsSideLabels),
-
 		LastLossRatio: f.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "sonda_ndt_last_loss_ratio",
 			Help: "Retransmitted to sent bytes of the last download.",
@@ -153,18 +92,6 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 		LastLossRatioTime: f.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "sonda_ndt_last_loss_ratio_timestamp_seconds",
 			Help: "Unix time when the last download with a loss ratio ended.",
-		}, metricsSideLabels),
-
-		Measurements: f.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "sonda_ndt_subtest_measurements",
-			Help:    "Number of measurements of each subtest and side.",
-			Buckets: metricsCountBuckets,
-		}, metricsSideLabels),
-
-		LastElapsed: f.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "sonda_ndt_last_measurement_elapsed_seconds",
-			Help:    "Elapsed time of the last measurement of each subtest and side.",
-			Buckets: metricsElapsedBuckets,
 		}, metricsSideLabels),
 
 		IOBytes: f.NewCounterVec(prometheus.CounterOpts{
@@ -221,44 +148,26 @@ func (ms *metricsSet) Observe(resp *ndtrpc.Response) {
 	}
 }
 
-// observeSubtest observes the number of measurements, the elapsed time of the last
-// measurement, and the speed of both sides. The client speed uses the application-level
+// observeSubtest sets the speed of both sides. The client speed uses the application-level
 // bytes (AppInfo), which the server does not send. The server speed uses the
 // serverBytes of the last server TCPInfo.
 func (ms *metricsSet) observeSubtest(clientIP, direction string,
 	st *ndtarchival.Subtest, serverBytes func(ti *ndtguts.WireTCPInfo) int64) {
-	// 1. Observe the measurements of each side.
-	sides := []struct {
-		source   string
-		messages []*ndtguts.WireMessage
-	}{
-		{"client", st.ClientMeasurements},
-		{"server", st.ServerMeasurements},
-	}
-	for _, side := range sides {
-		labels := prometheus.Labels{"client_ip": clientIP, "direction": direction, "source": side.source}
-		ms.Measurements.With(labels).Observe(float64(len(side.messages)))
-		if elapsed := metricsLastElapsed(side.messages); elapsed > 0 {
-			ms.LastElapsed.With(labels).Observe(float64(elapsed) / 1e6)
-		}
-	}
-
-	// 2. Observe the client speed.
+	// 1. Set the client speed.
 	if ai := metricsLastAppInfo(st.ClientMeasurements); ai != nil {
 		labels := prometheus.Labels{"client_ip": clientIP, "direction": direction, "source": "client"}
 		ms.observeSpeed(labels, 8e6*float64(ai.NumBytes)/float64(ai.ElapsedTime), st.EndTime)
 	}
 
-	// 3. Observe the server speed.
+	// 2. Set the server speed.
 	if ti := metricsLastTCPInfo(st.ServerMeasurements); ti != nil {
 		labels := prometheus.Labels{"client_ip": clientIP, "direction": direction, "source": "server"}
 		ms.observeSpeed(labels, 8e6*float64(serverBytes(ti))/float64(ti.ElapsedTime), st.EndTime)
 	}
 }
 
-// observeSpeed observes the speed in bit/s of a subtest that ended at time t.
+// observeSpeed sets the speed in bit/s of a subtest that ended at time t.
 func (ms *metricsSet) observeSpeed(labels prometheus.Labels, speed float64, t time.Time) {
-	ms.Speeds.With(labels).Observe(speed)
 	ms.LastSpeed.With(labels).Set(speed)
 	ms.LastSpeedTime.With(labels).Set(metricsUnixSeconds(t))
 }
@@ -268,7 +177,7 @@ func metricsUnixSeconds(t time.Time) float64 {
 	return float64(t.UnixMilli()) / 1000
 }
 
-// observeDownloadQuality observes the min RTT and the loss ratio of the last
+// observeDownloadQuality sets the min RTT and the loss ratio of the last
 // server TCPInfo of the download, where the server is the sender.
 func (ms *metricsSet) observeDownloadQuality(clientIP string, st *ndtarchival.Subtest) {
 	ti := metricsLastTCPInfo(st.ServerMeasurements)
@@ -278,13 +187,11 @@ func (ms *metricsSet) observeDownloadQuality(clientIP string, st *ndtarchival.Su
 	labels := prometheus.Labels{"client_ip": clientIP, "direction": "download", "source": "server"}
 	if ti.MinRTT > 0 {
 		minRTT := float64(ti.MinRTT) / 1e6
-		ms.MinRTTs.With(labels).Observe(minRTT)
 		ms.LastMinRTT.With(labels).Set(minRTT)
 		ms.LastMinRTTTime.With(labels).Set(metricsUnixSeconds(st.EndTime))
 	}
 	if ti.BytesSent > 0 {
 		lossRatio := float64(ti.BytesRetrans) / float64(ti.BytesSent)
-		ms.LossRatios.With(labels).Observe(lossRatio)
 		ms.LastLossRatio.With(labels).Set(lossRatio)
 		ms.LastLossRatioTime.With(labels).Set(metricsUnixSeconds(st.EndTime))
 	}
@@ -329,22 +236,4 @@ func metricsLastTCPInfo(messages []*ndtguts.WireMessage) *ndtguts.WireTCPInfo {
 		}
 	}
 	return nil
-}
-
-// metricsLastElapsed returns the largest ElapsedTime in microseconds among the
-// AppInfo, BBRInfo, and TCPInfo of the messages, or zero if there is none.
-func metricsLastElapsed(messages []*ndtguts.WireMessage) int64 {
-	var elapsed int64
-	for _, message := range messages {
-		if message.AppInfo != nil {
-			elapsed = max(elapsed, message.AppInfo.ElapsedTime)
-		}
-		if message.BBRInfo != nil {
-			elapsed = max(elapsed, message.BBRInfo.ElapsedTime)
-		}
-		if message.TCPInfo != nil {
-			elapsed = max(elapsed, message.TCPInfo.ElapsedTime)
-		}
-	}
-	return elapsed
 }
