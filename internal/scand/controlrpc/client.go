@@ -46,19 +46,19 @@ func NewClient(env *testable.Environ, socketPath string) *Client {
 	return &Client{&http.Client{Transport: txp}}
 }
 
-// Cancel cancels the pending or running run of a workflow.
-func (c *Client) Cancel(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathCancel, workflow)
+// Cancel cancels a pending or running job.
+func (c *Client) Cancel(ctx context.Context, jobID jobcontrol.JobID) error {
+	return c.call(ctx, pathCancel, cancelRequest{JobID: jobID})
 }
 
 // Disable disables a workflow.
 func (c *Client) Disable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathDisable, workflow)
+	return c.call(ctx, pathDisable, workflowRequest{Workflow: workflow})
 }
 
 // Enable enables a workflow.
 func (c *Client) Enable(ctx context.Context, workflow string) error {
-	return c.call(ctx, pathEnable, workflow)
+	return c.call(ctx, pathEnable, workflowRequest{Workflow: workflow})
 }
 
 // Jobs returns the pending and running jobs, sorted by workflow.
@@ -95,23 +95,23 @@ func (c *Client) Jobs(ctx context.Context) ([]jobcontrol.Info, error) {
 // Trigger asks to run a workflow as soon as possible, and
 // returns the ID and the state of its job.
 func (c *Client) Trigger(ctx context.Context, workflow string) (JobInfo, error) {
-	resp, err := c.roundTrip(ctx, pathTrigger, workflow)
+	resp, err := c.roundTrip(ctx, pathTrigger, workflowRequest{Workflow: workflow})
 	if err != nil {
 		return JobInfo{}, err
 	}
 	return JobInfo{JobID: resp.JobID, State: resp.JobState}, nil
 }
 
-func (c *Client) call(ctx context.Context, path, workflow string) error {
-	_, err := c.roundTrip(ctx, path, workflow)
+func (c *Client) call(ctx context.Context, path string, apiReq any) error {
+	_, err := c.roundTrip(ctx, path, apiReq)
 	return err
 }
 
-func (c *Client) roundTrip(ctx context.Context, path, workflow string) (simpleResponse, error) {
+func (c *Client) roundTrip(ctx context.Context, path string, apiReq any) (simpleResponse, error) {
 	// 1. Send the request. The host is ignored: we always dial the socket.
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	body := runtimex.PanicOnError1(json.Marshal(workflowRequest{Workflow: workflow}))
+	body := runtimex.PanicOnError1(json.Marshal(apiReq))
 	req := runtimex.PanicOnError1(http.NewRequestWithContext(
 		ctx, http.MethodPost, "http://localhost"+path, bytes.NewReader(body)))
 	req.Header.Set("Content-Type", "application/json")

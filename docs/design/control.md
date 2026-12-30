@@ -18,10 +18,10 @@ change the workflows, and the journal.
 
 ## Workflow Requests
 
-- `POST /api/cancel`, `/api/disable`, `/api/enable`, and
-  `/api/trigger`, with body `{"workflow": "ndt.yml"}`, answer
-  `{"error": ""}`. The status is 400 for a bad body, 404 for an unknown
-  or invalid workflow name, and 500 for any other error.
+- `POST /api/disable`, `/api/enable`, and `/api/trigger`, with body
+  `{"workflow": "ndt.yml"}`, answer `{"error": ""}`. The status is 400
+  for a bad body, 404 for an unknown or invalid workflow name, and 500
+  for any other error.
 
 - Disable and enable create or remove a marker (see [scand](scand.md)).
   Trigger adds a pending job for the workflow, unless the workflow has
@@ -38,9 +38,11 @@ change the workflows, and the journal.
   running job serves the request, and `pending` when the workflow has
   yet to run.
 
-- Cancel removes the pending job, or cancels the context of the running
-  one. The scan does not ingest a cancelled run. Cancel does not wake up
-  the scan loop, and does not wait for the run to stop.
+- `POST /api/cancel`, with body `{"jobId": "..."}`, removes the pending
+  job, or cancels the context of the running one. The status is 404
+  when there is no such pending or running job. The scan does not
+  ingest a cancelled run. Cancel does not wake up the scan loop, and
+  does not wait for the run to stop.
 
 ## Journal
 

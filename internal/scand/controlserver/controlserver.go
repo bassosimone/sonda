@@ -46,16 +46,15 @@ var _ controlrpc.Handler = &Handler{}
 
 // Cancel implements [controlrpc.Handler].
 //
-// It removes the pending job for the workflow, or cancels the running one.
+// It removes the pending job with the given ID, or cancels the running one.
 // The scan does not ingest a cancelled run. This method does not wait for
 // the run to stop.
 //
 // This method is concurrency safe.
-func (h *Handler) Cancel(ctx context.Context, workflow string) error {
-	if err := h.checkWorkflowExists(workflow); err != nil {
-		return err
+func (h *Handler) Cancel(ctx context.Context, jobID jobcontrol.JobID) error {
+	if !h.jobs.Cancel(jobID) {
+		return fmt.Errorf("%w: no such pending or running job: %q", controlrpc.ErrNotFound, jobID)
 	}
-	h.jobs.Cancel(workflow)
 	return nil
 }
 

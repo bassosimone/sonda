@@ -32,6 +32,10 @@ type workflowRequest struct {
 	Workflow string `json:"workflow"`
 }
 
+type cancelRequest struct {
+	JobID jobcontrol.JobID `json:"jobId"`
+}
+
 type simpleResponse struct {
 	Error string `json:"error"`
 
@@ -64,8 +68,8 @@ type JobInfo struct {
 //
 // All returned errors cause a 500 status except [ErrNotFound].
 type Handler interface {
-	// Cancel cancels the pending or running run of a workflow.
-	Cancel(ctx context.Context, workflow string) error
+	// Cancel cancels a pending or running job.
+	Cancel(ctx context.Context, jobID jobcontrol.JobID) error
 
 	// Disable disables a workflow.
 	Disable(ctx context.Context, workflow string) error
@@ -103,14 +107,14 @@ func (h *HTTPHandler) Register(mux *http.ServeMux) {
 }
 
 func (h *HTTPHandler) cancel(rw http.ResponseWriter, httpReq *http.Request) {
-	var req workflowRequest
+	var req cancelRequest
 	ctx, logger := h.contextAndSlogLogger(httpReq)
 	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
 		h.simpleResponse("cancel", err.Error(), logger, rw, http.StatusBadRequest)
 		return
 	}
-	logger = logger.With(slog.String("workflow", req.Workflow))
-	err := h.h.Cancel(ctx, req.Workflow)
+	logger = logger.With(slog.String("jobId", string(req.JobID)))
+	err := h.h.Cancel(ctx, req.JobID)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
 	h.simpleResponse("cancel", errorMessage, logger, rw, statusCode)
 }

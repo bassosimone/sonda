@@ -58,10 +58,12 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 - If another workflow is running, the workflow runs after it.
 
-- To cancel the run, pending or running:
+- To cancel the run, pending or running, use its job ID, which
+  `sondactl trigger` prints. To list the job IDs:
 
   ```sh
-  sondactl cancel ndt.yml
+  sondactl jobs
+  sondactl cancel JOBID
   ```
 
 - To print the events of the newest run, and then of the next runs

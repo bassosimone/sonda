@@ -11,15 +11,17 @@ sends requests to the sonda daemons over their Unix sockets.
 .PP
 The commands are:
 .TP
-.BI "cancel " workflow
+.BI "cancel " jobid
 Ask
 .BR sonda\-scand (8)
-to cancel the pending or running run of
-.IR workflow .
-The results of a cancelled run are not ingested.
-The command does nothing when
-.I workflow
-is not pending or running, and does not wait for the run to stop.
+to cancel the pending or running job with the given ID, which
+.B jobs
+and
+.B trigger
+print.
+The results of a cancelled job are not ingested.
+The command fails when the job is not pending or running, and does not
+wait for the job to stop.
 .TP
 .B debug metrics
 Ask
