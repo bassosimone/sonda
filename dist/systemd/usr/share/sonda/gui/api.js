@@ -11,8 +11,8 @@ async function get(path) {
 	return await resp.json();
 }
 
-// getJobs returns the pending and running jobs, sorted by workflow, or
-// throws an Error.
+// getJobs returns the pending and running jobs, sorted by workflow, and then
+// the last terminated jobs, the last terminated first, or throws an Error.
 export async function getJobs() {
 	const {jobs} = await get("/api/jobs");
 	return jobs;
