@@ -340,7 +340,7 @@ func serveMain(ctx context.Context, args []string) error {
 	cfg.MeasuredRuntimeDir = measuredRunDir
 	cfg.SpoolDir = spoolDir
 	cfg.StateDir = stateDir
-	store := workflows.NewStore(env, workflowsDir, userWorkflows)
+	store := workflows.NewStore(env, stateDir, workflowsDir, userWorkflows)
 	jobs := jobcontrol.NewJobs()
 	wakeup := scand.NewWakeup()
 	wg.Go(func() {

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/config"
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/common/unixrpc"
@@ -80,18 +79,23 @@ type Journal interface {
 	WorkflowWriter(name string) io.Writer
 }
 
-// Run loads the scheduler state and the workflows in store, runs, sorted
-// by name, the enabled due workflows (see [Config]) and those with a pending job, and asks
+// workflow is a workflow loaded by [Run].
+type workflow struct {
+	Data *actions.WorkflowSpec
+	Name string
+}
+
+// Run loads the workflows in store, runs, sorted by name, the enabled due
+// workflows (see [Config]) and those with a pending job, and asks
 // `sonda-etld` to ingest the results of each workflow.
 //
 // It skips, with a warning, each workflow that it cannot load.
 //
-// Returns an error, and a nil [*Result], when it cannot load the scheduler
-// state, when it cannot read a workflow directory or the `disabled`
-// directory that exists, when it cannot load any workflow file (including
-// when there is none), when it cannot connect to `sonda-measured`, or when
-// it cannot persist the scheduler state. Otherwise, returns a [*Result]
-// and no error.
+// Returns an error, and a nil [*Result], when it cannot read a workflow
+// directory or the `disabled` directory that exists, when it cannot load
+// any workflow file (including when there is none), when it cannot connect
+// to `sonda-measured`, or when it cannot update the state of a workflow.
+// Otherwise, returns a [*Result] and no error.
 //
 // [Result.NextRun] excludes the disabled workflows. When all the workflows
 // are disabled, it is one minute from now.
@@ -106,29 +110,7 @@ func Run(
 ) (*Result, error) {
 	result := &Result{}
 
-	// 1. Load the scheduler state.
-	statePath := filepath.Join(cfg.StateDir, "sched.json")
-	state, err := scheduler.LoadState(env, statePath)
-	runtimex.Assert(!(err == nil && state == nil)) // assert LoadState contract
-	switch {
-	case err != nil && state == nil:
-		logger.Error(
-			"opening scheduler state",
-			slog.Any("err", err),
-			slog.String("path", statePath),
-		)
-		return nil, err
-
-	case err != nil && !errors.Is(err, fs.ErrNotExist):
-		logger.Warn(
-			"opening scheduler state",
-			slog.Any("err", err),
-			slog.String("path", statePath),
-		)
-		// continue like we succeeded
-	}
-
-	// 2. Load the workflows, skipping those we cannot load.
+	// 1. Load the workflows, skipping those we cannot load.
 	names, err := store.List(logger)
 	if err != nil {
 		logger.Error("store.List", slog.Any("err", err))
@@ -138,7 +120,7 @@ func Run(
 	if err != nil {
 		return nil, err
 	}
-	var specs []*scheduler.WorkflowSpec
+	var specs []*workflow
 	for _, name := range names {
 		data, err := store.ReadSpec(name)
 		if err != nil {
@@ -150,23 +132,28 @@ func Run(
 			result.Errors = append(result.Errors, err)
 			continue
 		}
-		specs = append(specs, &scheduler.WorkflowSpec{Data: data, Name: name})
+		specs = append(specs, &workflow{Data: data, Name: name})
 	}
 	if len(specs) <= 0 {
 		logger.Error("no workflow spec loaded; nothing to do.")
 		return nil, errors.New("scan: no workflow spec loaded")
 	}
 
-	// 3. Open the spool, which the runners of all the workflows share.
+	// 2. Open the spool, which the runners of all the workflows share.
 	spoolRootDir, err := spool.NewRootDir(env, cfg.SpoolDir)
 	if err != nil {
 		logger.Error("spool.NewRootDir", slog.Any("err", err))
 		return nil, err
 	}
 
-	// 4. Loop over all workflows syncing the scheduler as we proceed.
+	// 3. Loop over all workflows syncing the state as we proceed.
 	for _, spec := range specs {
-		scheduled := !disabled[spec.Name] && state.ShouldRun(spec)
+		state, err := store.ReadState(spec.Name)
+		if err != nil {
+			logger.Warn("store.ReadState", slog.Any("err", err))
+			// continue with the zero state
+		}
+		scheduled := !disabled[spec.Name] && state.NextRun.Before(time.Now())
 		runCtx, job, ok := jobs.Start(ctx, spec.Name, scheduled)
 		if !ok {
 			continue
@@ -175,7 +162,7 @@ func Run(
 		// Connect to the ptnop server, using one connection for all the
 		// steps of this workflow.
 		//
-		// We connect before WillStart, which moves NextRun forward, so that
+		// We connect before updating the state, which moves NextRun forward, so that
 		// the workflow remains due when the server is not running.
 		ptnopSocket := filepath.Join(cfg.MeasuredRuntimeDir, ptnoprpc.SocketName)
 		uconn, err := unixrpc.DialUnix(ctx, env, ptnopSocket)
@@ -186,8 +173,10 @@ func Run(
 		}
 		ptnopConn := ptnoprpc.NewClientConn(uconn)
 
-		if err := state.WillStart(env, spec); err != nil {
-			logger.Error("state.WillStart", slog.Any("err", err))
+		// Update the state before running, so that a crash does not cause the
+		// workflow to run again at once. On failure, do not run the workflow.
+		if err := updateTimes(store, spec); err != nil {
+			logger.Error("store.UpdateState", slog.Any("err", err))
 			ptnopConn.Close()
 			jobs.Done(job)
 			return nil, err
@@ -217,8 +206,11 @@ func Run(
 			ingestErr = ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)
 		}
 		jobs.Done(job)
-		if err := state.DidRun(env, spec); err != nil {
-			logger.Error("state.DidRun", slog.Any("err", err))
+
+		// Update the state again, so that the workflow runtime does not
+		// reduce the delay before the next run.
+		if err := updateTimes(store, spec); err != nil {
+			logger.Error("store.UpdateState", slog.Any("err", err))
 			return nil, err
 		}
 
@@ -233,20 +225,33 @@ func Run(
 		}
 	}
 
-	// 5. Compute the earliest next run time of the enabled workflows.
+	// 4. Compute the earliest next run time of the enabled workflows.
 	result.NextRun = time.Now().Add(idleDelay)
 	enabled := 0
 	for _, spec := range specs {
 		if disabled[spec.Name] {
 			continue
 		}
-		next := state.GetOrCreateWorkflowState(spec).NextRun
-		if enabled <= 0 || next.Before(result.NextRun) {
-			result.NextRun = next
+		state, err := store.ReadState(spec.Name)
+		if err != nil {
+			logger.Error("store.ReadState", slog.Any("err", err))
+			return nil, err
+		}
+		if enabled <= 0 || state.NextRun.Before(result.NextRun) {
+			result.NextRun = state.NextRun
 		}
 		enabled++
 	}
 	return result, nil
+}
+
+// updateTimes sets the last run time to now and computes the next one.
+func updateTimes(store *workflows.Store, spec *workflow) error {
+	return store.UpdateState(spec.Name, func(state *workflows.State) {
+		now := time.Now()
+		state.LastRun = now
+		state.NextRun = scheduler.NextRun(spec.Data.Cadence, now)
+	})
 }
 
 // readMarkers returns the names of the files in the given markers

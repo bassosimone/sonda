@@ -177,7 +177,7 @@ func mainMain(ctx context.Context, args []string) error {
 		})
 	}
 
-	store := workflows.NewStore(env, workflowDirs...)
+	store := workflows.NewStore(env, cfg.StateDir, workflowDirs...)
 
 	// The control server adds the triggered jobs, and wakes up the
 	// scan loop after each change.

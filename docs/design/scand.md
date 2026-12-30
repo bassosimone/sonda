@@ -86,8 +86,8 @@ spans, and exports the metrics over HTTP.
   ends, so the time a workflow takes does not shorten the delay.
 
 - Scan stores the state before starting a workflow, so a crash during
-  a workflow does not make it run again at once. The state is
-  `/var/lib/sonda/scan/sched.json`, keyed by workflow file name.
+  a workflow does not make it run again at once. There is one file per
+  workflow (e.g., `/var/lib/sonda/scan/state/ndt` for `ndt.yml`).
 
 - When a scan cannot run (e.g., measure is not running), scan retries
   after one minute.

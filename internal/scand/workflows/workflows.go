@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/actions"
@@ -23,15 +24,20 @@ import (
 //
 // Construct using [NewStore]. The methods are concurrency safe.
 type Store struct {
-	dirs []string
-	env  *testable.Environ
+	dirs     []string
+	env      *testable.Environ
+	mu       sync.Mutex // protects the state files
+	stateDir string
 }
 
 // NewStore creates a [*Store] reading the `*.yml` files in the given
 // directories. When a file name appears in more than one directory, the
 // file in the last directory wins.
-func NewStore(env *testable.Environ, dirs ...string) *Store {
-	return &Store{dirs: dirs, env: env}
+//
+// The state files are in the `state` directory inside stateDir. Use a single
+// [*Store] for each stateDir, because its lock protects them.
+func NewStore(env *testable.Environ, stateDir string, dirs ...string) *Store {
+	return &Store{dirs: dirs, env: env, mu: sync.Mutex{}, stateDir: stateDir}
 }
 
 // List returns the sorted names of the workflows. It does not check
