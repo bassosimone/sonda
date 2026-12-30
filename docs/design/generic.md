@@ -18,6 +18,9 @@ single process, for systems where sonda has no dedicated packaging
   (e.g., `scand.ScanLoop`), so the two ways of running sonda do not
   drift. See [architecture](architecture.md).
 
+- `sonda` also includes the `sondactl` commands (e.g., `sonda jobs`),
+  which find the sockets below the root directory.
+
 - It is not part of the Linux package.
 
 ## Root Directory

@@ -72,6 +72,19 @@ var (
 	workflowsDir   = filepath.Join("usr", "share", "sonda", "workflows")
 )
 
+// findRootDir returns `$SONDA_ROOT_PATH` or, when it is empty, `.sonda`
+// inside the user home directory.
+func findRootDir(env *testable.Environ) (string, error) {
+	if rootDir := env.Getenv("SONDA_ROOT_PATH"); rootDir != "" {
+		return rootDir, nil
+	}
+	homeDir, err := env.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(homeDir, ".sonda"), nil
+}
+
 func serveMain(ctx context.Context, args []string) error {
 	// 1. Inject dependencies using testable.
 	env := testable.ContextEnviron(ctx)
@@ -117,14 +130,10 @@ func serveMain(ctx context.Context, args []string) error {
 
 	// 4. Find the sonda root directory, create it, and change into it, so that
 	// the socket paths are relative and short (see unix(7) for the `sun_path` limit).
-	rootDir := env.Getenv("SONDA_ROOT_PATH")
-	if rootDir == "" {
-		homeDir, err := env.UserHomeDir()
-		if err != nil {
-			logger.Error("env.UserHomeDir", slog.Any("err", err))
-			env.Exit(1)
-		}
-		rootDir = filepath.Join(homeDir, ".sonda")
+	rootDir, err := findRootDir(env)
+	if err != nil {
+		logger.Error("findRootDir", slog.Any("err", err))
+		env.Exit(1)
 	}
 	if err := env.MkdirAll(rootDir, 0700); err != nil {
 		logger.Error("env.MkdirAll", slog.Any("err", err))

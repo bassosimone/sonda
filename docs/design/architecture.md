@@ -88,7 +88,8 @@ What each role needs to do its job, regardless of the platform:
 - `cmd/sondactl`: the client.
 
 - `main.go`: `sonda`, whose `serve` subcommand runs all the roles in
-  one process (not used on Linux systems).
+  one process (not used on Linux systems). It also includes the
+  client commands.
 
 - `internal/etld`, `internal/measured`, `internal/scand`: one group
   per role. The group package holds the policy that its daemon main

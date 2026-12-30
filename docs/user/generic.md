@@ -57,7 +57,7 @@ gives up.
   instead (see [workflows](workflows.md), without `sudo`). A file there
   with the same name as a default replaces it.
 
-- To disable a workflow, use `sondactl disable` (see Controlling), or
+- To disable a workflow, use `sonda disable` (see Controlling), or
   create a file with the same name in
   `$HOME/.sonda/var/lib/sonda/scan/disabled`.
 
@@ -67,13 +67,15 @@ gives up.
 
 ## Controlling
 
-- Build `sondactl`, and point it to the sockets of `serve` with
-  `SONDA_RUN_PATH`:
+- While `serve` runs, use the other `sonda` commands from another
+  terminal, for example:
 
   ```sh
-  go build ./cmd/sondactl
-  export SONDA_RUN_PATH="$HOME/.sonda/run/sonda"
-  ./sondactl journal -f
+  ./sonda journal -f
   ```
 
-- See `sondactl(1)` and [workflows](workflows.md) for the commands.
+- They are the `sondactl` commands. See `sondactl(1)` and
+  [workflows](workflows.md), and replace `sondactl` with `./sonda`.
+
+- If you set `SONDA_ROOT_PATH` for `serve`, set it to the same value
+  for the other commands.
