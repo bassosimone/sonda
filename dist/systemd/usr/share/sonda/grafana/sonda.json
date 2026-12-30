@@ -106,94 +106,6 @@
           }
         }
       },
-      "panel-2": {
-        "kind": "Panel",
-        "spec": {
-          "id": 2,
-          "title": "ptnop spans per hour by outcome",
-          "description": "failed_at is none on success.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "prometheus",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "${ds}"
-                      },
-                      "spec": {
-                        "expr": "sum by (failed_at, err_class) (increase(sonda_ptnop_spans_total[1h]))",
-                        "legendFormat": "{{failed_at}} {{err_class}}"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "13.2.3",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "single",
-                  "sort": "none"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "drawStyle": "line",
-                    "fillOpacity": 30,
-                    "lineWidth": 1,
-                    "showPoints": "auto",
-                    "spanNulls": false,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "normal"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
       "panel-3": {
         "kind": "Panel",
         "spec": {
@@ -276,8 +188,8 @@
         "kind": "Panel",
         "spec": {
           "id": 4,
-          "title": "DNS exchange p50 by resolver",
-          "description": "",
+          "title": "DNS over UDP exchange",
+          "description": "Query: www.example.com. The time includes the round trip and the time the resolver needs to find the answer. Duration of the last success, until the next one. Failures are in the table above.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -294,8 +206,8 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.5, sum by (le, protocol, remote_addr) (rate(sonda_ptnop_dns_exchange_seconds_bucket[1h])))",
-                        "legendFormat": "{{protocol}} {{remote_addr}}"
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{pipeline=\"dns-over-udp\",stage=\"dnsExchange\",dns_query_name=\"www.example.com\"}[15m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-udp\",stage=\"dnsExchange\",dns_query_name=\"www.example.com\"}[15m]) == on (remote_addr, dns_query_type) group_left () max by (remote_addr, dns_query_type) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-udp\",stage=\"dnsExchange\",dns_query_name=\"www.example.com\"}[15m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-udp\",stage=\"dnsExchange\",dns_query_name=\"www.example.com\"}[15m]) < 900)",
+                        "legendFormat": "{{remote_addr}}"
                       }
                     },
                     "refId": "A",
@@ -320,8 +232,8 @@
                   "showLegend": true
                 },
                 "tooltip": {
-                  "mode": "single",
-                  "sort": "none"
+                  "mode": "multi",
+                  "sort": "desc"
                 }
               },
               "fieldConfig": {
@@ -340,20 +252,22 @@
                     ]
                   },
                   "color": {
-                    "mode": "palette-classic"
+                    "mode": "palette-classic-by-name"
                   },
                   "custom": {
                     "drawStyle": "line",
                     "fillOpacity": 0,
-                    "lineWidth": 1,
-                    "showPoints": "auto",
+                    "lineWidth": 2,
+                    "showPoints": "never",
                     "spanNulls": false,
                     "stacking": {
                       "group": "A",
                       "mode": "none"
-                    }
+                    },
+                    "lineInterpolation": "stepAfter"
                   },
-                  "unit": "s"
+                  "unit": "s",
+                  "min": 0
                 },
                 "overrides": []
               }
@@ -365,8 +279,8 @@
         "kind": "Panel",
         "spec": {
           "id": 5,
-          "title": "TCP connect p50 by server name",
-          "description": "",
+          "title": "TCP connect",
+          "description": "HTTPS and DNS over HTTPS. Duration of the last success, until the next one. Failures are in the table above.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -383,8 +297,8 @@
                         "name": "${ds}"
                       },
                       "spec": {
-                        "expr": "histogram_quantile(0.5, sum by (le, tls_server_name) (rate(sonda_ptnop_connect_seconds_bucket{protocol=\"tcp\"}[1h])))",
-                        "legendFormat": "{{tls_server_name}}"
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{stage=\"connect\",protocol=\"tcp\"}[165m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"connect\",protocol=\"tcp\"}[165m]) == on (pipeline, tls_server_name, remote_addr) group_left () max by (pipeline, tls_server_name, remote_addr) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"connect\",protocol=\"tcp\"}[165m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"connect\",protocol=\"tcp\"}[165m]) < 9900)",
+                        "legendFormat": "{{tls_server_name}} {{remote_addr}}"
                       }
                     },
                     "refId": "A",
@@ -409,8 +323,8 @@
                   "showLegend": true
                 },
                 "tooltip": {
-                  "mode": "single",
-                  "sort": "none"
+                  "mode": "multi",
+                  "sort": "desc"
                 }
               },
               "fieldConfig": {
@@ -429,20 +343,22 @@
                     ]
                   },
                   "color": {
-                    "mode": "palette-classic"
+                    "mode": "palette-classic-by-name"
                   },
                   "custom": {
                     "drawStyle": "line",
                     "fillOpacity": 0,
-                    "lineWidth": 1,
-                    "showPoints": "auto",
+                    "lineWidth": 2,
+                    "showPoints": "never",
                     "spanNulls": false,
                     "stacking": {
                       "group": "A",
                       "mode": "none"
-                    }
+                    },
+                    "lineInterpolation": "stepAfter"
                   },
-                  "unit": "s"
+                  "unit": "s",
+                  "min": 0
                 },
                 "overrides": []
               }
@@ -2919,6 +2835,570 @@
             }
           }
         }
+      },
+      "panel-32": {
+        "kind": "Panel",
+        "spec": {
+          "id": 32,
+          "title": "HTTPS and DNS over HTTPS",
+          "description": "Does each domain work? It covers all the addresses of the domain, and an HTTP status of 400 or more is a failure. \"Some failed\": in the last 165 minutes, some worked and some did not. \"No route\": the network cannot reach the domain, or sonda is offline.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "((((sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"}) or (((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"})) or sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"})) > 0)) > bool 0) + (((sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!~\"|ENETUNREACH\"}) or (((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"\",http_status=~\"[45]..\"})) or sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"})) * 0) / (sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"})) > 0)) >= bool 1)) or ((sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class=\"ENETUNREACH\"})) > 0) unless (sum by (pipeline, tls_server_name) ((((sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} - sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"} offset 165m) >= 0) or sonda_ptnop_spans_total{pipeline=~\"https|dns-over-https\",err_class!=\"ENETUNREACH\"})) > 0)) * 0 + 3",
+                        "legendFormat": "{{pipeline}} {{tls_server_name}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "state-timeline",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "alignValue": "left",
+                "legend": {
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "mergeValues": true,
+                "rowHeight": 0.8,
+                "showValue": "never",
+                "tooltip": {
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "text"
+                  },
+                  "custom": {
+                    "fillOpacity": 80,
+                    "lineWidth": 0
+                  },
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "works",
+                          "color": "green",
+                          "index": 0
+                        },
+                        "1": {
+                          "text": "some failed",
+                          "color": "yellow",
+                          "index": 1
+                        },
+                        "2": {
+                          "text": "failed",
+                          "color": "red",
+                          "index": 2
+                        },
+                        "3": {
+                          "text": "no route",
+                          "color": "#808080",
+                          "index": 3
+                        }
+                      }
+                    }
+                  ]
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-33": {
+        "kind": "Panel",
+        "spec": {
+          "id": 33,
+          "title": "Failures",
+          "description": "All the failures in the time range of the dashboard. The observation is empty for the data of old versions of sonda, and the client address is empty when we did not know it yet (e.g., for STUN itself).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "sort_desc(round(sum by (client, pipeline, remote_addr, tls_server_name, failed_at, err_class, http_status) (label_join((increase(sonda_ptnop_spans_total{err_class!=\"\"}[$__range]) + (min_over_time(sonda_ptnop_spans_total{err_class!=\"\"}[$__range]) unless sonda_ptnop_spans_total{err_class!=\"\"} offset $__range) or increase(sonda_ptnop_spans_total{err_class!=\"\"}[$__range])) or (increase(sonda_ptnop_spans_total{err_class=\"\",http_status=~\"[45]..\"}[$__range]) + (min_over_time(sonda_ptnop_spans_total{err_class=\"\",http_status=~\"[45]..\"}[$__range]) unless sonda_ptnop_spans_total{err_class=\"\",http_status=~\"[45]..\"} offset $__range) or increase(sonda_ptnop_spans_total{err_class=\"\",http_status=~\"[45]..\"}[$__range])), \"client\", \" \", \"reflexive_addr_v4\", \"reflexive_addr_v6\"))) > 0)",
+                        "format": "table",
+                        "instant": true,
+                        "range": false,
+                        "legendFormat": ""
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [
+                {
+                  "kind": "Transformation",
+                  "group": "organize",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true
+                      },
+                      "indexByName": {
+                        "pipeline": 0,
+                        "remote_addr": 1,
+                        "tls_server_name": 2,
+                        "failed_at": 3,
+                        "err_class": 4,
+                        "http_status": 5,
+                        "client": 6,
+                        "Value": 7
+                      },
+                      "renameByName": {
+                        "pipeline": "Observation",
+                        "remote_addr": "Destination",
+                        "tls_server_name": "Domain",
+                        "failed_at": "Failed at",
+                        "err_class": "Error",
+                        "http_status": "HTTP status",
+                        "client": "Client address",
+                        "Value": "Failures"
+                      }
+                    }
+                  }
+                }
+              ],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "table",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "displayName": "Failures",
+                    "desc": true
+                  }
+                ]
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": true
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-34": {
+        "kind": "Panel",
+        "spec": {
+          "id": 34,
+          "title": "DNS over HTTPS exchange",
+          "description": "Query: www.example.com. The time does not include the TCP connect and the TLS handshake. Duration of the last success, until the next one. Failures are in the table above.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{pipeline=\"dns-over-https\",stage=\"dnsExchange\"}[165m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-https\",stage=\"dnsExchange\"}[165m]) == on (remote_addr, dns_query_name, dns_query_type) group_left () max by (remote_addr, dns_query_name, dns_query_type) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-https\",stage=\"dnsExchange\"}[165m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"dns-over-https\",stage=\"dnsExchange\"}[165m]) < 9900)",
+                        "legendFormat": "{{tls_server_name}} {{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-35": {
+        "kind": "Panel",
+        "spec": {
+          "id": 35,
+          "title": "STUN exchange",
+          "description": "The server has nothing to look up, so this is close to the round-trip time. Duration of the last success, until the next one. Failures are in the table above.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{stage=\"stunExchange\"}[15m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"stunExchange\"}[15m]) == on (remote_addr) group_left () max by (remote_addr) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"stunExchange\"}[15m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"stunExchange\"}[15m]) < 900)",
+                        "legendFormat": "{{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-36": {
+        "kind": "Panel",
+        "spec": {
+          "id": 36,
+          "title": "TLS handshake",
+          "description": "HTTPS and DNS over HTTPS. Duration of the last success, until the next one. Failures are in the table above.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{stage=\"tlsHandshake\"}[165m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"tlsHandshake\"}[165m]) == on (pipeline, tls_server_name, remote_addr) group_left () max by (pipeline, tls_server_name, remote_addr) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"tlsHandshake\"}[165m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{stage=\"tlsHandshake\"}[165m]) < 9900)",
+                        "legendFormat": "{{tls_server_name}} {{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-37": {
+        "kind": "Panel",
+        "spec": {
+          "id": 37,
+          "title": "HTTP round trip",
+          "description": "HTTPS only, since DNS over HTTPS has its own chart. The time from the request to the response headers. Duration of the last success, until the next one. Failures are in the table above.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "${ds}"
+                      },
+                      "spec": {
+                        "expr": "last_over_time(sonda_ptnop_last_duration_seconds{pipeline=\"https\",stage=\"httpRoundTrip\"}[165m]) and (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"https\",stage=\"httpRoundTrip\"}[165m]) == on (http_request_url, remote_addr) group_left () max by (http_request_url, remote_addr) (last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"https\",stage=\"httpRoundTrip\"}[165m]))) and (time() - last_over_time(sonda_ptnop_last_duration_timestamp_seconds{pipeline=\"https\",stage=\"httpRoundTrip\"}[165m]) < 9900)",
+                        "legendFormat": "{{tls_server_name}} {{remote_addr}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.3",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic-by-name"
+                  },
+                  "custom": {
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "lineWidth": 2,
+                    "showPoints": "never",
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "lineInterpolation": "stepAfter"
+                  },
+                  "unit": "s",
+                  "min": 0
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
       }
     },
     "layout": {
@@ -3346,10 +3826,10 @@
                         "x": 0,
                         "y": 15,
                         "width": 24,
-                        "height": 7,
+                        "height": 6,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-2"
+                          "name": "panel-32"
                         }
                       }
                     },
@@ -3357,7 +3837,20 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 22,
+                        "y": 21,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-33"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 30,
                         "width": 12,
                         "height": 8,
                         "element": {
@@ -3370,12 +3863,64 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 22,
+                        "y": 30,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-34"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 38,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-35"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 38,
                         "width": 12,
                         "height": 8,
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-5"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 46,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-36"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 46,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-37"
                         }
                       }
                     }
