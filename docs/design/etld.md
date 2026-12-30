@@ -89,18 +89,13 @@ At startup, and then every hour, ETL maintains each archive:
   result (`ok` or `error`), so it shows whether sonda does its work.
 
 - ptnop metrics (`sonda_ptnop_*`): spans by failing stage and error,
-  duration histograms per stage (only for stages that succeeded), I/O
-  bytes, and average speed per connection.
+  last duration per stage (only for stages that succeeded), and I/O
+  bytes.
 
 - The I/O bytes are those that ptnop reads and writes on the socket,
   below TLS: they include the TLS overhead, but not the TCP/IP headers
   or the retransmissions, so they are a lower bound on the bytes on
   the wire.
-
-- The average speed of a connection is its bytes times 8, divided by
-  the time from `connectDone` to `closeStart`. This time includes the
-  TLS handshake, the wait for the first byte, and any idle time, so
-  the value is lower than the speed of the transfer itself.
 
 - ptnop labels name the destination (e.g., the address, the SNI, the
   URL, the DNS query) and the reflexive addresses, so a failure can be

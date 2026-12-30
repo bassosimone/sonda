@@ -31,18 +31,6 @@ type updateUnifiedEvent struct {
 	ReflexiveAddrV4 string
 	ReflexiveAddrV6 string
 
-	ConnectDuration        time.Duration
-	DNSExchangeDuration    time.Duration
-	HTTPBodyStreamDuration time.Duration
-	HTTPRoundTripDuration  time.Duration
-	TLSHandshakeDuration   time.Duration
-
-	ConnectErr        string
-	DNSExchangeErr    string
-	HTTPBodyStreamErr string
-	HTTPRoundTripErr  string
-	TLSHandshakeErr   string
-
 	TLSServerName         string
 	TLSCipherSuite        string
 	TLSNegotiatedProtocol string
@@ -64,7 +52,6 @@ type updateUnifiedEvent struct {
 
 	ReadBytesTot  int64
 	WriteBytesTot int64
-	ConnLifetime  time.Duration
 
 	// FailedAt is the `msg` of the first stage that failed with an error
 	// other than `ESKIP`, or empty if no stage failed.
@@ -88,7 +75,8 @@ type updateStage struct {
 
 // maybeAddStage adds the stage that ev ends unless the stage failed.
 //
-// We also skip durations <= 0, like [metricsObserveStageDuration].
+// We also skip durations <= 0 because T and T0 are wall-clock times: a clock
+// step during the stage could make the difference zero or negative.
 func (uue *updateUnifiedEvent) maybeAddStage(ev *ptnopdata.Event) {
 	if d := ev.T.Sub(ev.T0); d > 0 && ev.ErrClass == "" {
 		uue.Stages = append(uue.Stages, updateStage{
@@ -129,14 +117,10 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 
 	switch ev.Msg {
 	case "connectDone":
-		uue.ConnectDuration = ev.T.Sub(ev.T0)
-		uue.ConnectErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
 		uue.maybeAddStage(ev)
 
 	case "dnsExchangeDone":
-		uue.DNSExchangeDuration = ev.T.Sub(ev.T0)
-		uue.DNSExchangeErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
 		uue.maybeAddStage(ev)
 		uue.DNSQueryName = ev.DNSQueryName
@@ -144,14 +128,10 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.DNSServerProtocol = ev.DNSServerProtocol
 
 	case "httpBodyStreamDone":
-		uue.HTTPBodyStreamDuration = ev.T.Sub(ev.T0)
-		uue.HTTPBodyStreamErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
 		uue.maybeAddStage(ev)
 
 	case "httpRoundTripDone":
-		uue.HTTPRoundTripDuration = ev.T.Sub(ev.T0)
-		uue.HTTPRoundTripErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
 		uue.maybeAddStage(ev)
 		uue.HTTPRequestMethod = ev.HTTPRequestMethod
@@ -161,7 +141,6 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 	case "closeDone":
 		uue.ReadBytesTot = ev.IOTotalBytesRead
 		uue.WriteBytesTot = ev.IOTotalBytesWritten
-		uue.ConnLifetime = ev.ConnLifetime
 
 	case "sondaPtnopRunContext":
 		if ev.Request != nil {
@@ -178,8 +157,6 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.maybeAddStage(ev)
 
 	case "tlsHandshakeDone":
-		uue.TLSHandshakeDuration = ev.T.Sub(ev.T0)
-		uue.TLSHandshakeErr = ev.ErrClass
 		uue.maybeSetFailedAt(ev)
 		uue.maybeAddStage(ev)
 		uue.TLSServerName = ev.TLSServerName
