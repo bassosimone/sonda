@@ -54,6 +54,16 @@ to enable
 .IR workflow .
 Workflows are enabled by default.
 .TP
+.B jobs
+Ask
+.BR sonda\-scand (8)
+for the pending and running jobs, and print one line per job, sorted by
+workflow, containing the job ID, the state
+.RB ( pending
+or
+.BR running ),
+and the workflow.
+.TP
 \fBjournal\fR [\fB\-f\fR] [\fB\-w\fR \fIworkflow\fR [\fB\-o short\fR]]
 With
 .BR \-w ,
@@ -86,7 +96,8 @@ as soon as possible, even when it is disabled.
 It does nothing when
 .I workflow
 is already pending or running, unless the run was cancelled.
-When it is running, the command prints a note on the standard error.
+The command prints the job ID on the standard output.
+When the workflow is running, it also prints a note on the standard error.
 The command does not wait for the run to start or to finish.
 A restart of
 .BR sonda\-scand (8)
@@ -132,8 +143,10 @@ group can connect to it.
 .TP
 .I @runstatedir@/sonda/scand/control.sock
 Socket used by
+.BR cancel ,
 .BR disable ,
 .BR enable ,
+.BR jobs ,
 .BR journal ,
 and
 .BR trigger .

@@ -35,6 +35,7 @@ func mainMain(ctx context.Context, args []string) error {
 	disp.AddCommand("debug", vclip.CommandFunc(debugMain), debugShortDescr)
 	disp.AddCommand("disable", vclip.CommandFunc(disableMain), disableShortDescr)
 	disp.AddCommand("enable", vclip.CommandFunc(enableMain), enableShortDescr)
+	disp.AddCommand("jobs", vclip.CommandFunc(jobsMain), jobsShortDescr)
 	disp.AddCommand("journal", vclip.CommandFunc(journalMain), journalShortDescr)
 	disp.AddCommand("trigger", vclip.CommandFunc(triggerMain), triggerShortDescr)
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/testable"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 )
 
 // maxResponseBodySize is the maximum response body size that [*Client] reads.
@@ -58,6 +59,37 @@ func (c *Client) Disable(ctx context.Context, workflow string) error {
 // Enable enables a workflow.
 func (c *Client) Enable(ctx context.Context, workflow string) error {
 	return c.call(ctx, pathEnable, workflow)
+}
+
+// Jobs returns the pending and running jobs, sorted by workflow.
+func (c *Client) Jobs(ctx context.Context) ([]jobcontrol.Info, error) {
+	// 1. Send the request. The host is ignored: we always dial the socket.
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	req := runtimex.PanicOnError1(http.NewRequestWithContext(
+		ctx, http.MethodGet, "http://localhost"+pathJobs, nil))
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	// 2. Read the response, choosing the error as in roundTrip.
+	var jresp jobsResponse
+	err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBodySize)).Decode(&jresp)
+	switch {
+	case jresp.Error != "":
+		return nil, errors.New(jresp.Error)
+	case resp.StatusCode != http.StatusOK:
+		return nil, fmt.Errorf("controlrpc: unexpected status: %s", resp.Status)
+	case err != nil:
+		return nil, err
+	}
+	infos := make([]jobcontrol.Info, 0, len(jresp.Jobs))
+	for _, entry := range jresp.Jobs {
+		infos = append(infos, jobcontrol.Info{ID: entry.JobID, State: entry.JobState, Workflow: entry.Workflow})
+	}
+	return infos, nil
 }
 
 // Trigger asks to run a workflow as soon as possible, and

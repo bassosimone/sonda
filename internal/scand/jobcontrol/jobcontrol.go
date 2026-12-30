@@ -7,6 +7,8 @@ package jobcontrol
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/bassosimone/runtimex"
@@ -93,6 +95,31 @@ func newPendingJob(workflow string) *Job {
 		canceled: false,
 		rerun:    false,
 	}
+}
+
+// Info describes a [*Job].
+type Info struct {
+	ID       JobID
+	State    State
+	Workflow string
+}
+
+// List returns the pending and running jobs, sorted by workflow.
+//
+// This method is concurrency safe.
+func (js *Jobs) List() []Info {
+	js.mu.Lock()
+	defer js.mu.Unlock()
+	infos := make([]Info, 0, len(js.jobs))
+	for _, workflow := range slices.Sorted(maps.Keys(js.jobs)) {
+		job := js.jobs[workflow]
+		state := StatePending
+		if job.running {
+			state = StateRunning
+		}
+		infos = append(infos, Info{ID: job.id, State: state, Workflow: workflow})
+	}
+	return infos
 }
 
 // Start marks the job for workflow as running, and returns a context for the

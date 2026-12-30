@@ -30,6 +30,9 @@ change the workflows, and the journal.
   The wakeup never blocks: when one is already pending, the loop
   sees both changes at the next scan.
 
+- `GET /api/jobs` lists the pending and running jobs, sorted by workflow:
+  `{"error": "", "jobs": [{"jobId", "jobState", "workflow"}]}`.
+
 - Trigger does not wait for the run. Its answer also contains the ID
   of the job (`jobId`) and its state (`jobState`): `running` when a
   running job serves the request, and `pending` when the workflow has

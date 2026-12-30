@@ -55,6 +55,7 @@ func triggerMain(ctx context.Context, args []string) error {
 			"the workflow runs after it. If the workflow is already pending or "+
 			"running, and not cancelled, we do nothing. When it is running, we "+
 			"print a note on the standard error.",
+		"We print the job ID on the standard output (see `sondactl jobs`).",
 		"We do not wait for the run to start or to finish. To print its events, "+
 			"use `sondactl journal -f -w WORKFLOW`, which prints the newest run "+
 			"first, and then the next runs.")
@@ -62,11 +63,15 @@ func triggerMain(ctx context.Context, args []string) error {
 
 func triggerCall(clnt *controlrpc.Client, ctx context.Context, workflow string) error {
 	info, err := clnt.Trigger(ctx, workflow)
-	if err == nil && info.State == jobcontrol.StateRunning {
-		env := testable.ContextEnviron(ctx)
+	if err != nil {
+		return err
+	}
+	env := testable.ContextEnviron(ctx)
+	fmt.Fprintf(env.Stdout, "%s\n", info.JobID)
+	if info.State == jobcontrol.StateRunning {
 		fmt.Fprintf(env.Stderr, "%s is already running: no new run\n", workflow)
 	}
-	return err
+	return nil
 }
 
 // workflowMain implements the commands that send a single workflow name

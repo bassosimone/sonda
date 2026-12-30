@@ -96,6 +96,13 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 	return nil
 }
 
+// Jobs implements [controlrpc.Handler].
+//
+// This method is concurrency safe.
+func (h *Handler) Jobs(ctx context.Context) ([]jobcontrol.Info, error) {
+	return h.jobs.List(), nil
+}
+
 // Trigger implements [controlrpc.Handler].
 //
 // It adds a pending job for the workflow (see [jobcontrol.Jobs.Add]). Then, it

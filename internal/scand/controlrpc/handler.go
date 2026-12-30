@@ -24,6 +24,7 @@ const (
 	pathCancel         = "/api/cancel"
 	pathDisable        = "/api/disable"
 	pathEnable         = "/api/enable"
+	pathJobs           = "/api/jobs"
 	pathTrigger        = "/api/trigger"
 )
 
@@ -37,6 +38,17 @@ type simpleResponse struct {
 	// Only set by a successful trigger.
 	JobID    jobcontrol.JobID `json:"jobId,omitempty"`
 	JobState jobcontrol.State `json:"jobState,omitempty"`
+}
+
+type jobsResponse struct {
+	Error string     `json:"error"`
+	Jobs  []jobEntry `json:"jobs"`
+}
+
+type jobEntry struct {
+	JobID    jobcontrol.JobID `json:"jobId"`
+	JobState jobcontrol.State `json:"jobState"`
+	Workflow string           `json:"workflow"`
 }
 
 // ErrNotFound is the error that a [Handler] wraps to cause a 404 status.
@@ -61,6 +73,9 @@ type Handler interface {
 	// Enable enables a workflow.
 	Enable(ctx context.Context, workflow string) error
 
+	// Jobs returns the pending and running jobs, sorted by workflow.
+	Jobs(ctx context.Context) ([]jobcontrol.Info, error)
+
 	// Trigger asks to run a workflow as soon as possible, and
 	// returns the ID and the state of its job.
 	Trigger(ctx context.Context, workflow string) (JobInfo, error)
@@ -83,6 +98,7 @@ func (h *HTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+pathCancel, h.cancel)
 	mux.HandleFunc("POST "+pathEnable, h.enable)
 	mux.HandleFunc("POST "+pathDisable, h.disable)
+	mux.HandleFunc("GET "+pathJobs, h.jobs)
 	mux.HandleFunc("POST "+pathTrigger, h.trigger)
 }
 
@@ -123,6 +139,21 @@ func (h *HTTPHandler) disable(rw http.ResponseWriter, httpReq *http.Request) {
 	err := h.h.Disable(ctx, req.Workflow)
 	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
 	h.simpleResponse("disable", errorMessage, logger, rw, statusCode)
+}
+
+func (h *HTTPHandler) jobs(rw http.ResponseWriter, httpReq *http.Request) {
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	infos, err := h.h.Jobs(ctx)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	resp := jobsResponse{Error: errorMessage, Jobs: make([]jobEntry, 0, len(infos))}
+	for _, info := range infos {
+		resp.Jobs = append(resp.Jobs, jobEntry{JobID: info.ID, JobState: info.State, Workflow: info.Workflow})
+	}
+	// Use Debug because a client may poll.
+	logger.Debug("jobs", slog.Int("statusCode", statusCode), slog.String("err", errorMessage))
+	rw.Header().Set("Content-Type", "application/json")
+	rw.WriteHeader(statusCode)
+	rw.Write(runtimex.PanicOnError1(json.Marshal(resp)))
 }
 
 func (h *HTTPHandler) trigger(rw http.ResponseWriter, httpReq *http.Request) {
