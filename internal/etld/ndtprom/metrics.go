@@ -39,9 +39,17 @@ type metricsSet struct {
 	// MinRTTs is the min RTT measured by the server during the download.
 	MinRTTs *prometheus.HistogramVec
 
+	// LastMinRTT and LastMinRTTTime are like LastSpeed and LastSpeedTime.
+	LastMinRTT     *prometheus.GaugeVec
+	LastMinRTTTime *prometheus.GaugeVec
+
 	// LossRatios is the ratio of retransmitted to sent bytes measured by
 	// the server during the download.
 	LossRatios *prometheus.HistogramVec
+
+	// LastLossRatio and LastLossRatioTime are like LastSpeed and LastSpeedTime.
+	LastLossRatio     *prometheus.GaugeVec
+	LastLossRatioTime *prometheus.GaugeVec
 
 	// Measurements is the number of measurements of each subtest and side.
 	Measurements *prometheus.HistogramVec
@@ -121,10 +129,30 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 			Buckets: metricsTimeBuckets,
 		}, metricsSideLabels),
 
+		LastMinRTT: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_min_rtt_seconds",
+			Help: "Min RTT of the last download.",
+		}, metricsSideLabels),
+
+		LastMinRTTTime: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_min_rtt_timestamp_seconds",
+			Help: "Unix time when the last download with a min RTT ended.",
+		}, metricsSideLabels),
+
 		LossRatios: f.NewHistogramVec(prometheus.HistogramOpts{
 			Name:    "sonda_ndt_loss_ratio",
 			Help:    "Retransmitted to sent bytes measured by the server during the download.",
 			Buckets: metricsLossBuckets,
+		}, metricsSideLabels),
+
+		LastLossRatio: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_loss_ratio",
+			Help: "Retransmitted to sent bytes of the last download.",
+		}, metricsSideLabels),
+
+		LastLossRatioTime: f.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "sonda_ndt_last_loss_ratio_timestamp_seconds",
+			Help: "Unix time when the last download with a loss ratio ended.",
 		}, metricsSideLabels),
 
 		Measurements: f.NewHistogramVec(prometheus.HistogramOpts{
@@ -229,7 +257,12 @@ func (ms *metricsSet) observeSubtest(clientIP, direction string,
 func (ms *metricsSet) observeSpeed(labels prometheus.Labels, speed float64, t time.Time) {
 	ms.Speeds.With(labels).Observe(speed)
 	ms.LastSpeed.With(labels).Set(speed)
-	ms.LastSpeedTime.With(labels).Set(float64(t.UnixMilli()) / 1000)
+	ms.LastSpeedTime.With(labels).Set(metricsUnixSeconds(t))
+}
+
+// metricsUnixSeconds returns t as a Unix time with millisecond precision.
+func metricsUnixSeconds(t time.Time) float64 {
+	return float64(t.UnixMilli()) / 1000
 }
 
 // observeDownloadQuality observes the min RTT and the loss ratio of the last
@@ -241,10 +274,16 @@ func (ms *metricsSet) observeDownloadQuality(clientIP string, st *ndtarchival.Su
 	}
 	labels := prometheus.Labels{"client_ip": clientIP, "direction": "download", "source": "server"}
 	if ti.MinRTT > 0 {
-		ms.MinRTTs.With(labels).Observe(float64(ti.MinRTT) / 1e6)
+		minRTT := float64(ti.MinRTT) / 1e6
+		ms.MinRTTs.With(labels).Observe(minRTT)
+		ms.LastMinRTT.With(labels).Set(minRTT)
+		ms.LastMinRTTTime.With(labels).Set(metricsUnixSeconds(st.EndTime))
 	}
 	if ti.BytesSent > 0 {
-		ms.LossRatios.With(labels).Observe(float64(ti.BytesRetrans) / float64(ti.BytesSent))
+		lossRatio := float64(ti.BytesRetrans) / float64(ti.BytesSent)
+		ms.LossRatios.With(labels).Observe(lossRatio)
+		ms.LastLossRatio.With(labels).Set(lossRatio)
+		ms.LastLossRatioTime.With(labels).Set(metricsUnixSeconds(st.EndTime))
 	}
 }
 
