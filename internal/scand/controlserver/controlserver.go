@@ -98,7 +98,7 @@ func (h *Handler) Enable(ctx context.Context, workflow string) error {
 
 // Trigger implements [controlrpc.Handler].
 //
-// It adds a pending job for the workflow, unless the workflow has a job. Then, it
+// It adds a pending job for the workflow (see [jobcontrol.Jobs.Add]). Then, it
 // wakes up the scan loop, which runs the workflow even when it is not
 // due or when it is disabled. If a run is in progress, the workflow runs
 // after it. This method does not wait for the workflow to run.
