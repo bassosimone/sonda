@@ -34,6 +34,9 @@ This file lists the rules that a change to sonda should follow.
 
 - Emptiness checks use `len(x) <= 0` rather than `len(x) == 0`.
 
+- In JavaScript, the bodies of `if`, `else`, and loops always use
+  `{` and `}`, even when they are optional.
+
 ## Commit Messages
 
 - Commit messages follow the Conventional Commits style (e.g.,
