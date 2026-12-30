@@ -21,8 +21,10 @@ const guiDir = Gio.File.new_for_uri(import.meta.url).get_parent();
 // pageFiles maps the URL path of each file we serve to its name and type.
 const pageFiles = {
     '/': ['index.html', 'text/html'],
+    '/api.js': ['api.js', 'text/javascript'],
     '/app.js': ['app.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
+    '/workflows.js': ['workflows.js', 'text/javascript'],
 };
 
 // respond finishes request with the given status, content type, and bytes.

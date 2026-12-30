@@ -23,6 +23,29 @@ This file documents the graphical user interface.
 - The GUI has the access of the user who runs it: the user must be in
   the `_sonda` group (see [systemd](systemd.md)).
 
+## Page
+
+The page uses plain JavaScript modules: no framework, no dependencies,
+and no build step. To keep it tidy:
+
+- `api.js` is the only module that knows the API of scan.
+
+- Each section of the page has its own module (e.g., `workflows.js`),
+  which only changes the elements of that section, and does not import
+  other sections.
+
+- `app.js` connects them: it requests the data, passes it to the
+  sections, and handles the actions of the user.
+
+- Scan has the state. After an action, `app.js` requests the data again,
+  rather than guessing what changed.
+
+- Text enters the page through `textContent`, never `innerHTML`: the
+  events may contain text that comes from the internet, and the page can
+  change the workflows.
+
+- `main.js` lists the files that it serves: add new files there.
+
 ## Responses
 
 - `main.js` reads each response completely before passing it to the page,
