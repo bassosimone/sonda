@@ -178,6 +178,9 @@ func newMetricsSet(reg prometheus.Registerer) *metricsSet {
 	for _, direction := range []string{"download", "upload"} {
 		ms.AddIOBytes(direction, 0, 0)
 	}
+	for _, exitCode := range []string{"0", "1"} {
+		ms.Tests.WithLabelValues(exitCode)
+	}
 	return ms
 }
 
