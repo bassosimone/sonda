@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/bassosimone/dnscodec"
 	"github.com/bassosimone/ptnop"
@@ -433,6 +434,7 @@ func runPipelineSTUN(ctx context.Context, input *pipelineInput,
 	input.logger.Info("stunBindingResult",
 		slog.String("stunReflexiveAddr", xorAddr.IP.String()),
 		slog.Int("stunReflexivePort", xorAddr.Port),
+		slog.Time("t", time.Now()),
 	)
 	return nil
 }
