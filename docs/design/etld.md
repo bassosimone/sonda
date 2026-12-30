@@ -114,6 +114,10 @@ At startup, and then every hour, ETL maintains each archive:
 - On Linux, ETL also exports the resource usage of the sonda cgroup
   slice (`sonda_slice_*`), read at each fetch.
 
+- It also exports the CPU time and memory of each unit in the slice
+  (`sonda_unit_*`). The CPU time of a unit restarts from zero when the
+  unit restarts, while that of the slice does not.
+
 ## Known Limitations
 
 - The ptnop metrics have no workflow label, so when two workflows

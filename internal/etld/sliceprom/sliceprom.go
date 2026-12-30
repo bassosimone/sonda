@@ -18,7 +18,8 @@ import (
 //
 // It reads the cgroup v2 interface files of the slice at each scrape, so it
 // keeps no state. The slice counters include the usage of children that have
-// already exited, which is why we read the slice rather than the individual units.
+// already exited. The unit counters restart from zero when the unit restarts, so
+// the sum of the units may be lower than the slice.
 //
 // When a file cannot be read or parsed, we log and skip the corresponding
 // metrics rather than failing the scrape to avoid returning a 500.
@@ -34,6 +35,8 @@ type cgroupCollector struct {
 	memoryPeakBytes *prometheus.Desc
 	sliceDir        string
 	tasks           *prometheus.Desc
+	unitCPUSeconds  *prometheus.Desc
+	unitMemoryBytes *prometheus.Desc
 }
 
 var _ prometheus.Collector = &cgroupCollector{}
@@ -79,6 +82,18 @@ func NewCollector(
 			"Number of tasks in the sonda slice (pids.current).",
 			nil, nil,
 		),
+
+		unitCPUSeconds: prometheus.NewDesc(
+			"sonda_unit_cpu_seconds_total",
+			"CPU time consumed by each unit of the sonda slice (cpu.stat).",
+			[]string{"unit", "mode"}, nil,
+		),
+
+		unitMemoryBytes: prometheus.NewDesc(
+			"sonda_unit_memory_bytes",
+			"Memory used by each unit of the sonda slice (memory.stat).",
+			[]string{"unit", "kind"}, nil,
+		),
 	}
 }
 
@@ -89,19 +104,14 @@ func (cc *cgroupCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- cc.memoryBytes
 	ch <- cc.memoryPeakBytes
 	ch <- cc.tasks
+	ch <- cc.unitCPUSeconds
+	ch <- cc.unitMemoryBytes
 }
 
 // Collect implements [prometheus.Collector].
 func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
-	// 1. CPU time. The kernel reports microseconds.
-	if kv, err := cc.readFlatKeyed("cpu.stat"); err == nil {
-		for _, mode := range []string{"system", "user"} {
-			if v, ok := kv[mode+"_usec"]; ok {
-				ch <- prometheus.MustNewConstMetric(
-					cc.cpuSeconds, prometheus.CounterValue, float64(v)/1e6, mode)
-			}
-		}
-	}
+	// 1. CPU time.
+	cc.collectCPU(ch, cc.cpuSeconds, "cpu.stat")
 
 	// 2. Block I/O per device. We do not sum across devices: stacked devices (e.g.,
 	// dm-crypt over NVMe) count the same bytes once per layer.
@@ -116,16 +126,8 @@ func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
 		}
 	}
 
-	// 3. Memory. We split anonymous memory from the page cache because the
-	// latter grows with the files we write and the kernel can reclaim it.
-	if kv, err := cc.readFlatKeyed("memory.stat"); err == nil {
-		for _, kind := range []string{"anon", "file"} {
-			if v, ok := kv[kind]; ok {
-				ch <- prometheus.MustNewConstMetric(
-					cc.memoryBytes, prometheus.GaugeValue, float64(v), kind)
-			}
-		}
-	}
+	// 3. Memory.
+	cc.collectMemory(ch, cc.memoryBytes, "memory.stat")
 
 	if v, err := cc.readSingleValue("memory.peak"); err == nil {
 		ch <- prometheus.MustNewConstMetric(cc.memoryPeakBytes, prometheus.GaugeValue, float64(v))
@@ -134,6 +136,55 @@ func (cc *cgroupCollector) Collect(ch chan<- prometheus.Metric) {
 	// 4. Tasks (i.e., threads, not processes).
 	if v, err := cc.readSingleValue("pids.current"); err == nil {
 		ch <- prometheus.MustNewConstMetric(cc.tasks, prometheus.GaugeValue, float64(v))
+	}
+
+	// 5. CPU time and memory per unit. Each subdirectory is a unit
+	// (e.g., `sonda-etld.service`).
+	entries, err := cc.env.ReadDir(cc.sliceDir)
+	if err != nil {
+		cc.logger.Warn("cgroup: env.ReadDir", slog.Any("err", err))
+		return
+	}
+	for _, entry := range entries {
+		if unit := entry.Name(); entry.IsDir() {
+			cc.collectCPU(ch, cc.unitCPUSeconds, filepath.Join(unit, "cpu.stat"), unit)
+			cc.collectMemory(ch, cc.unitMemoryBytes, filepath.Join(unit, "memory.stat"), unit)
+		}
+	}
+}
+
+// collectCPU emits the CPU time in the given `cpu.stat` file. The mode label
+// follows the given labels. The kernel reports microseconds.
+func (cc *cgroupCollector) collectCPU(
+	ch chan<- prometheus.Metric, desc *prometheus.Desc, name string, labels ...string) {
+	kv, err := cc.readFlatKeyed(name)
+	if err != nil {
+		return
+	}
+	for _, mode := range []string{"system", "user"} {
+		if v, ok := kv[mode+"_usec"]; ok {
+			ch <- prometheus.MustNewConstMetric(
+				desc, prometheus.CounterValue, float64(v)/1e6, append(labels, mode)...)
+		}
+	}
+}
+
+// collectMemory emits the memory in the given `memory.stat` file. The kind label
+// follows the given labels.
+//
+// We split anonymous memory from the page cache because the latter grows
+// with the files we write and the kernel can reclaim it.
+func (cc *cgroupCollector) collectMemory(
+	ch chan<- prometheus.Metric, desc *prometheus.Desc, name string, labels ...string) {
+	kv, err := cc.readFlatKeyed(name)
+	if err != nil {
+		return
+	}
+	for _, kind := range []string{"anon", "file"} {
+		if v, ok := kv[kind]; ok {
+			ch <- prometheus.MustNewConstMetric(
+				desc, prometheus.GaugeValue, float64(v), append(labels, kind)...)
+		}
 	}
 }
 

@@ -78,8 +78,8 @@ single process, for systems where sonda has no dedicated packaging
 - The sockets are protected only by the permissions of the runtime
   directory (`run/sonda`, mode `0700`).
 
-- There are no `sonda_slice_*` metrics, since there is no systemd
-  slice.
+- There are no `sonda_slice_*` and `sonda_unit_*` metrics, since
+  there is no systemd slice.
 
 - HTTP `/metrics` is off by default. When the user sets
   `metrics.http.address`, no sandbox limits it to localhost, as

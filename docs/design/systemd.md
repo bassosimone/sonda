@@ -19,7 +19,8 @@ systemd enforces what each role needs.
 
 - All the units run in `system-sonda.slice`, so systemd accounts for
   the resources of sonda as a whole. ETL exports this usage as the
-  `sonda_slice_*` metrics.
+  `sonda_slice_*` metrics, and that of each unit as the
+  `sonda_unit_*` metrics.
 
 - All the units run as the `_sonda` user and group, and restart on
   failure.
