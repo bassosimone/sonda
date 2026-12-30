@@ -34,7 +34,7 @@ const journalCalmDelay = 200 * time.Millisecond
 // journalMetadata is the first line of the journal response body.
 type journalMetadata struct {
 	Error string `json:"error"`
-	Seq   uint64 `json:"seq"`
+	Seq   uint64 `json:"seq,omitempty"` // TODO(bassosimone): remove along with the client code using it
 	Start uint64 `json:"start"`
 	EOF   bool   `json:"eof"`
 }
@@ -42,8 +42,8 @@ type journalMetadata struct {
 // journalRequest is the parsed query of a journal request.
 type journalRequest struct {
 	workflow string
-	hasSeq   bool
-	seq      uint64
+	hasSeq   bool   // TODO(bassosimone): remove along with the client code using it
+	seq      uint64 // ditto
 	offset   uint64
 	wait     bool
 }
@@ -100,8 +100,6 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 	logger = logger.With(slog.String("workflow", req.workflow))
 
 	// 2. Find the buffer.
-	//
-	// TODO(bassosimone): remove seq, which we ignore, from the API.
 	buf, found := h.jx.LookupWorkflowBuffer(req.workflow)
 	if !found {
 		journalError(logger, rw, http.StatusNotFound, "no such run")
@@ -124,12 +122,11 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 	runtimex.PanicOnError0(err) // cannot fail: ErrOffsetAfterEnd is the only error
 
 	// 4. Send the metadata and the events.
-	meta := &journalMetadata{Seq: buf.Seq(), Start: chunk.Start, EOF: chunk.EOF}
+	meta := &journalMetadata{Start: chunk.Start, EOF: chunk.EOF}
 	// Keep this at Debug: see [*journal.State.ScandWriter].
 	logger.Debug(
 		"journal",
 		slog.Bool("eof", meta.EOF),
-		slog.Uint64("seq", meta.Seq),
 		slog.Int("size", len(chunk.Data)),
 		slog.Uint64("start", meta.Start),
 	)
@@ -143,13 +140,6 @@ func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
 		return nil, err
 	}
 	req := &journalRequest{workflow: query.Get("workflow"), wait: true}
-	if query.Has("seq") {
-		seq, err := strconv.ParseUint(query.Get("seq"), 10, 64)
-		if err != nil {
-			return nil, err
-		}
-		req.hasSeq, req.seq = true, seq
-	}
 	if query.Has("offset") {
 		offset, err := strconv.ParseUint(query.Get("offset"), 10, 64)
 		if err != nil {

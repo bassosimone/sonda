@@ -84,7 +84,7 @@ type Result struct {
 
 // Journal records the events of the workflow runs.
 type Journal interface {
-	JobWriter(name string) *journal.Buffer
+	JobWriter() *journal.Buffer
 	WorkflowWriter(name string) io.Writer
 }
 
@@ -233,7 +233,7 @@ func Run(
 		runner := actions.NewWorkflowRunner(spoolRootDir)
 
 		// Construct a `measured` using `tee` to get a copy of the events.
-		buffer := journal.JobWriter(spec.Name)
+		buffer := journal.JobWriter()
 		jobs.SetBuffer(job, buffer)
 		tee := io.MultiWriter(buffer, journal.WorkflowWriter(spec.Name))
 		measured := &workflowMeasured{

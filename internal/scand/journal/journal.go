@@ -11,9 +11,6 @@ import (
 	"sync"
 )
 
-// historySize is the number of past [*Buffer] we remember.
-const historySize = 16
-
 // bufferSize is the size of each [*Buffer] (256 KiB).
 const bufferSize = 1 << 18
 
@@ -28,8 +25,6 @@ const ScandName = ""
 // Construct using [New].
 type State struct {
 	mu        sync.Mutex
-	p         uint64
-	rec       [historySize]*Buffer
 	scand     *Buffer
 	workflows map[string]*Buffer
 }
@@ -38,9 +33,7 @@ type State struct {
 func New() *State {
 	return &State{
 		mu:        sync.Mutex{},
-		p:         0,
-		rec:       [historySize]*Buffer{},
-		scand:     newBuffer(ScandName, 0),
+		scand:     newBuffer(),
 		workflows: map[string]*Buffer{},
 	}
 }
@@ -48,8 +41,8 @@ func New() *State {
 // ScandWriter returns the [io.Writer] recording the logs of `sonda-scand`.
 //
 // The journal never evicts or closes the returned [io.Writer], so its EOF is
-// always false, and [*State.Lookup] and [*State.Get] with [ScandName] and seq 0
-// always return it.
+// always false, and [*State.LookupWorkflowBuffer] with [ScandName] always
+// returns it.
 //
 // Serving journal requests MUST NOT log at the level of these logs or above
 // on success: otherwise, each request writes new logs, which wake up the next
@@ -58,15 +51,10 @@ func (sx *State) ScandWriter() io.Writer {
 	return sx.scand
 }
 
-// JobWriter returns a new [*Buffer] recording the events of a single job of the
-// workflow named name. It stops recording when the [*Buffer] is closed.
-func (sx *State) JobWriter(name string) *Buffer {
-	sx.mu.Lock()
-	defer sx.mu.Unlock()
-	buf := newBuffer(name, sx.p)
-	sx.rec[sx.p%historySize] = buf
-	sx.p++
-	return buf
+// JobWriter returns a new [*Buffer] recording the events of a single job. It
+// stops recording when the [*Buffer] is closed. The journal does not keep it.
+func (sx *State) JobWriter() *Buffer {
+	return newBuffer()
 }
 
 // WorkflowWriter returns the [io.Writer] recording the events of all the runs of
@@ -80,7 +68,7 @@ func (sx *State) WorkflowWriter(name string) io.Writer {
 	defer sx.mu.Unlock()
 	buf, found := sx.workflows[name]
 	if !found {
-		buf = newBuffer(name, 0)
+		buf = newBuffer()
 		sx.workflows[name] = buf
 	}
 	buf.Write([]byte("\n"))
@@ -101,69 +89,23 @@ func (sx *State) LookupWorkflowBuffer(name string) (*Buffer, bool) {
 	return buf, found
 }
 
-// Lookup returns the newest [*Buffer] for the given workflow.
-//
-// With [ScandName], it returns the logs of `sonda-scand`.
-func (sx *State) Lookup(name string) (*Buffer, bool) {
-	if name == ScandName {
-		return sx.scand, true
-	}
-	sx.mu.Lock()
-	defer sx.mu.Unlock()
-	var buf *Buffer
-	for _, entry := range sx.rec {
-		if entry == nil || entry.name != name {
-			continue
-		}
-		if buf == nil || buf.seq < entry.seq {
-			buf = entry
-		}
-	}
-	return buf, buf != nil
-}
-
-// Get returns the [*Buffer] for the given workflow with the given sequence
-// number, also when a newer one exists. It returns false when the journal no
-// longer remembers the run, or when the run belongs to another workflow.
-//
-// With [ScandName], it returns the logs of `sonda-scand` when seq is 0.
-func (sx *State) Get(name string, seq uint64) (*Buffer, bool) {
-	if name == ScandName && seq == 0 {
-		return sx.scand, true
-	}
-	if name == ScandName {
-		return nil, false
-	}
-	sx.mu.Lock()
-	defer sx.mu.Unlock()
-	buf := sx.rec[seq%historySize]
-	if buf == nil || buf.seq != seq || buf.name != name {
-		return nil, false
-	}
-	return buf, true
-}
-
-// Buffer buffers the events of a specific workflow run, or the logs
-// of `sonda-scand` (see [ScandName]).
+// Buffer buffers the events of a job, or the events of all the runs of
+// a workflow, or the logs of `sonda-scand`.
 type Buffer struct {
 	data [bufferSize]byte
 	eof  bool
 	kick chan struct{}
 	mu   sync.Mutex
-	name string
 	off  uint64
-	seq  uint64
 }
 
-func newBuffer(name string, seq uint64) *Buffer {
+func newBuffer() *Buffer {
 	return &Buffer{
 		data: [bufferSize]byte{},
 		eof:  false,
 		kick: make(chan struct{}),
 		mu:   sync.Mutex{},
-		name: name,
 		off:  0,
-		seq:  seq,
 	}
 }
 
@@ -272,20 +214,6 @@ func (b *Buffer) tryRead(offset uint64) (*Chunk, <-chan struct{}, error) {
 	// We read the channel with the lock held, so that the caller cannot
 	// miss a Write or Close that happens after we return.
 	return &Chunk{Data: data, Start: start, EOF: b.eof}, b.kick, nil
-}
-
-// WorkflowName returns the [*Buffer] workflow name.
-//
-// This method is concurrency safe.
-func (b *Buffer) WorkflowName() string {
-	return b.name // immutable after construction
-}
-
-// Seq returns the [*Buffer] sequence number.
-//
-// This method is concurrency safe.
-func (b *Buffer) Seq() uint64 {
-	return b.seq // immutable after construction
 }
 
 var _ io.WriteCloser = &Buffer{}

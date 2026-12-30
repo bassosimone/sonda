@@ -60,9 +60,8 @@ change the workflows, and the journal.
   data to return, it waits up to 5 s, unless `wait` is false.
 
 - The response body is a JSON line with the metadata
-  (`{"error","seq","start","eof"}`), then the bytes from `start`. The
-  bytes may cut a line at both ends. `seq` is always 0, and `eof` is
-  always false.
+  (`{"error","start","eof"}`), then the bytes from `start`. The bytes
+  may cut a line at both ends. `eof` is always false.
 
 - When `start` is larger than the requested offset, the journal
   overwrote the missing bytes. A client rebuilds the lines: it keeps
