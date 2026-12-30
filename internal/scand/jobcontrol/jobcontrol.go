@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/bassosimone/runtimex"
+	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/google/uuid"
 )
 
@@ -33,6 +34,7 @@ type Job struct {
 	Workflow string
 
 	id       JobID
+	buffer   *journal.Buffer // set by SetBuffer
 	running  bool
 	cancel   context.CancelFunc // set by Start
 	canceled bool
@@ -85,6 +87,7 @@ func newPendingJob(workflow string) *Job {
 	return &Job{
 		Workflow: workflow,
 		id:       JobID(runtimex.PanicOnError1(uuid.NewV7()).String()),
+		buffer:   nil,
 		running:  false,
 		cancel:   nil,
 		canceled: false,
@@ -112,6 +115,17 @@ func (js *Jobs) Start(ctx context.Context, workflow string, scheduled bool) (con
 	job.running = true
 	ctx, job.cancel = context.WithCancel(ctx)
 	return ctx, job, true
+}
+
+// SetBuffer binds the running job to the buffer containing its events. The
+// caller must call it at most once per job.
+//
+// This method is concurrency safe.
+func (js *Jobs) SetBuffer(job *Job, buffer *journal.Buffer) {
+	js.mu.Lock()
+	defer js.mu.Unlock()
+	runtimex.Assert(job.running && job.buffer == nil)
+	job.buffer = buffer
 }
 
 // Done removes the running job and cancels its context. When the job

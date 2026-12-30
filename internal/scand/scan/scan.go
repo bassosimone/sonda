@@ -6,7 +6,6 @@ package scan
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -24,6 +23,7 @@ import (
 	"github.com/bassosimone/sonda/internal/scand/actions"
 	"github.com/bassosimone/sonda/internal/scand/ingestclient"
 	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
+	"github.com/bassosimone/sonda/internal/scand/journal"
 	"github.com/bassosimone/sonda/internal/scand/scheduler"
 	"github.com/bassosimone/sonda/internal/scand/spool"
 )
@@ -83,7 +83,7 @@ type Result struct {
 
 // Journal records the events of the workflow runs.
 type Journal interface {
-	OnWorkflowRunStart(name string) io.WriteCloser
+	OnWorkflowRunStart(name string) *journal.Buffer
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
@@ -232,6 +232,7 @@ func Run(
 
 		// Construct a `measured` using `tee` to get a copy of the events.
 		tee := journal.OnWorkflowRunStart(spec.Name)
+		jobs.SetBuffer(job, tee)
 		measured := &workflowMeasured{
 			env:       env,
 			ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),

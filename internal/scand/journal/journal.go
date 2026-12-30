@@ -56,9 +56,9 @@ func (sx *State) ScandWriter() io.Writer {
 	return sx.scand
 }
 
-// OnWorkflowRunStart returns an [io.WriteCloser] that records every event emitted by the
-// workflow named name and stops recording when the [io.WriteCloser] is closed.
-func (sx *State) OnWorkflowRunStart(name string) io.WriteCloser {
+// OnWorkflowRunStart returns a [*Buffer] that records every event emitted by the
+// workflow named name and stops recording when the [*Buffer] is closed.
+func (sx *State) OnWorkflowRunStart(name string) *Buffer {
 	sx.mu.Lock()
 	defer sx.mu.Unlock()
 	buf := newBuffer(name, sx.p)
