@@ -28,6 +28,10 @@ const (
 
 	// StateRunning means that the job is running.
 	StateRunning = State("running")
+
+	// StateTerminated means that the job is done, or that it was
+	// canceled while running.
+	StateTerminated = State("terminated")
 )
 
 // Job is a pending or running workflow.
@@ -112,13 +116,38 @@ func (js *Jobs) List() []Info {
 	infos := make([]Info, 0, len(js.jobs))
 	for _, workflow := range slices.Sorted(maps.Keys(js.jobs)) {
 		job := js.jobs[workflow]
-		state := StatePending
-		if job.running {
-			state = StateRunning
-		}
-		infos = append(infos, Info{ID: job.id, State: state, Workflow: workflow})
+		infos = append(infos, Info{ID: job.id, State: job.liveState(), Workflow: workflow})
 	}
 	return infos
+}
+
+// liveState returns the state of a job that is not terminated.
+func (job *Job) liveState() State {
+	if job.running {
+		return StateRunning
+	}
+	return StatePending
+}
+
+// Lookup returns the state and the buffer of the job with the given ID. It
+// returns false when there is no such job. The buffer is nil when the
+// job has no buffer (yet).
+//
+// This method is concurrency safe.
+func (js *Jobs) Lookup(id JobID) (State, *journal.Buffer, bool) {
+	js.mu.Lock()
+	defer js.mu.Unlock()
+	for _, job := range js.jobs {
+		if job.id == id {
+			return job.liveState(), job.buffer, true
+		}
+	}
+	for _, job := range js.terminated {
+		if job != nil && job.id == id {
+			return StateTerminated, job.buffer, true
+		}
+	}
+	return "", nil, false
 }
 
 // Start marks the job for workflow as running, and returns a context for the
@@ -154,8 +183,8 @@ func (js *Jobs) SetBuffer(job *Job, buffer *journal.Buffer) {
 	job.buffer = buffer
 }
 
-// Done moves the running job to the terminated jobs, possibly evicting the
-// oldest one, and cancels its context.
+// Done moves the running job to the terminated jobs, unless [*Jobs.Cancel]
+// already did it, and cancels its context.
 //
 // This method is concurrency safe.
 func (js *Jobs) Done(job *Job) {
@@ -163,16 +192,23 @@ func (js *Jobs) Done(job *Job) {
 	defer js.mu.Unlock()
 	runtimex.Assert(job.running)
 	if js.jobs[job.Workflow] == job { // false when canceled
-		delete(js.jobs, job.Workflow)
+		js.terminateLocked(job)
 	}
 	job.running = false
-	js.terminated[js.p%historySize] = job
-	js.p++
 	job.cancel()
 }
 
-// Cancel removes the pending or running job with the given ID, and cancels the
-// context of the running one. It returns false when there is no such job.
+// terminateLocked moves the job to the terminated jobs, possibly
+// evicting the oldest one.
+func (js *Jobs) terminateLocked(job *Job) {
+	delete(js.jobs, job.Workflow)
+	js.terminated[js.p%historySize] = job
+	js.p++
+}
+
+// Cancel forgets the pending job with the given ID, or cancels the context of the
+// running one and moves it to the terminated jobs. It returns false when there
+// is no such job.
 //
 // The caller of [*Jobs.Start] must still call [*Jobs.Done].
 //
@@ -184,9 +220,11 @@ func (js *Jobs) Cancel(id JobID) bool {
 		if job.id != id {
 			continue
 		}
-		delete(js.jobs, workflow)
 		if job.running {
+			js.terminateLocked(job)
 			job.cancel()
+		} else {
+			delete(js.jobs, workflow)
 		}
 		return true
 	}
