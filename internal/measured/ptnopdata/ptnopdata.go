@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+
+	"github.com/bassosimone/sonda/internal/measured/ptnoprpc"
 )
 
 // Failure is a nullable error description. A nil *Failure means success;
@@ -53,6 +55,11 @@ type Event struct {
 
 	Err      *Failure `json:"err,omitempty"`
 	ErrClass string   `json:"errClass,omitempty"`
+
+	// --- sonda command layer: request ---
+	// Used by: sondaPtnopRunContext
+
+	Request *ptnoprpc.Request `json:"request,omitempty"`
 
 	// --- sonda command layer: failure ---
 	// Used by: sondaFailure

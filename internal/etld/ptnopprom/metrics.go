@@ -50,7 +50,9 @@ var metricsStageLabels = []string{
 var metricsSpanLabels = append([]string{
 	"err_class",
 	"failed_at",
+	"family",
 	"http_status",
+	"pipeline",
 }, metricsStageLabels...)
 
 // metricsIOLabels are the labels of [*metricsSet.ConnAvgSpeeds].
@@ -149,7 +151,9 @@ func (ms *metricsSet) Observe(uue *updateUnifiedEvent) {
 	span := prometheus.Labels{
 		"err_class":   uue.FailedErr,
 		"failed_at":   "none",
+		"family":      uue.Family,
 		"http_status": "",
+		"pipeline":    uue.Pipeline,
 	}
 	if uue.FailedAt != "" {
 		span["failed_at"] = uue.FailedAt
@@ -202,14 +206,18 @@ func (ms *metricsSet) setClientIPLastSeen(addr string, t time.Time) {
 		return
 	}
 	parsed = parsed.Unmap()
-	family := "ipv6"
-	if parsed.Is4() {
-		family = "ipv4"
-	}
 	ms.ClientIPLastSeen.With(prometheus.Labels{
 		"client_ip": parsed.String(),
-		"family":    family,
+		"family":    metricsFamily(parsed),
 	}).Set(float64(t.UnixMilli()) / 1000)
+}
+
+// metricsFamily returns the value of the family label for addr.
+func metricsFamily(addr netip.Addr) string {
+	if addr.Unmap().Is4() {
+		return "ipv4"
+	}
+	return "ipv6"
 }
 
 // addIOBytes counts the bytes read and written by a span.

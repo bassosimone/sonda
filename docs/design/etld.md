@@ -109,6 +109,11 @@ At startup, and then every hour, ETL maintains each archive:
   fails, and we keep these series, since dropping them would hide the
   workflows in which STUN failed.
 
+- `sonda_ptnop_spans_total` also has the pipeline (e.g., `stun`) and
+  the family of the destination (`ipv4` or `ipv6`), since each pipeline
+  fails in its own way. Both come from the request, so they are there
+  also when the connect fails.
+
 - `sonda_client_ip_last_seen_timestamp_seconds` is the time of the last
   STUN lookup returning each client address (IPv4 or IPv6), so it shows
   when the client changes address. It needs one sample per address.

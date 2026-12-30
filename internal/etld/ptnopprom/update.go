@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"time"
 
 	"github.com/bassosimone/sonda/internal/measured/ptnopdata"
@@ -18,6 +19,9 @@ const updateMaxLineSize = 1 << 19
 // updateUnifiedEvent is the unified event used to update Prometheus metrics.
 type updateUnifiedEvent struct {
 	SpanID string
+
+	Pipeline string
+	Family   string
 
 	LocalAddr  string
 	RemoteAddr string
@@ -126,6 +130,12 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.WriteBytesTot = ev.IOTotalBytesWritten
 		uue.ConnLifetime = ev.ConnLifetime
 
+	case "sondaPtnopRunContext":
+		if ev.Request != nil {
+			uue.Pipeline = ev.Request.Pipeline
+			uue.Family = updateFamily(ev.Request.AddrPort)
+		}
+
 	case "stunBindingResult":
 		uue.STUNReflexiveAddr = ev.STUNReflexiveAddr
 		uue.STUNTime = ev.T
@@ -139,6 +149,16 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 		uue.TLSNegotiatedProtocol = ev.TLSNegotiatedProtocol
 		uue.TLSVersion = ev.TLSVersion
 	}
+}
+
+// updateFamily returns the family of addrPort ("ipv4" or "ipv6"), or an
+// empty string if addrPort is invalid.
+func updateFamily(addrPort string) string {
+	parsed, err := netip.ParseAddrPort(addrPort)
+	if err != nil {
+		return ""
+	}
+	return metricsFamily(parsed.Addr())
 }
 
 // Ingest updates Prometheus metrics based on the content of the span with the given ID.
