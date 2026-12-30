@@ -113,7 +113,8 @@ At startup, and then every hour, ETL maintains each archive:
   successful stage (e.g., `dnsExchange`) with the given labels, and
   `sonda_ptnop_last_duration_timestamp_seconds` is when it ended. The
   labels include the DNS query, because the exchange also depends on
-  the time the resolver needs to find the answer. A new value replaces
+  the time the resolver needs to find the answer. There is no UDP
+  `connect`, because it sends no packets. A new value replaces
   the previous one, so Prometheus only sees the last value before each
   fetch.
 

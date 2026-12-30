@@ -47,7 +47,8 @@ type updateUnifiedEvent struct {
 	STUNReflexiveAddr string
 	STUNTime          time.Time
 
-	// Stages contains the stages that did not fail, in order.
+	// Stages contains the stages that did not fail, in order, except
+	// the UDP connect.
 	Stages []updateStage
 
 	ReadBytesTot  int64
@@ -118,7 +119,11 @@ func (uue *updateUnifiedEvent) Update(ev *ptnopdata.Event) {
 	switch ev.Msg {
 	case "connectDone":
 		uue.maybeSetFailedAt(ev)
-		uue.maybeAddStage(ev)
+		// A UDP connect sends no packets, so its duration says nothing
+		// about the network.
+		if uue.Protocol != "udp" {
+			uue.maybeAddStage(ev)
+		}
 
 	case "dnsExchangeDone":
 		uue.maybeSetFailedAt(ev)
