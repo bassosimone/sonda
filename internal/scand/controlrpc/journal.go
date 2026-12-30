@@ -14,6 +14,7 @@ import (
 
 	"github.com/bassosimone/runtimex"
 	"github.com/bassosimone/sonda/internal/common/localhttp"
+	"github.com/bassosimone/sonda/internal/scand/jobcontrol"
 	"github.com/bassosimone/sonda/internal/scand/journal"
 )
 
@@ -40,21 +41,24 @@ type journalMetadata struct {
 
 // journalRequest is the parsed query of a journal request.
 type journalRequest struct {
+	jobID    jobcontrol.JobID
 	workflow string
 	offset   uint64
 	wait     bool
 }
 
-// JournalHTTPHandler serves the events that a [*journal.State] records.
+// JournalHTTPHandler serves the events that a [*journal.State] records, and
+// the events of the [*jobcontrol.Jobs].
 //
 // Use [NewJournalHTTPHandler] to construct.
 type JournalHTTPHandler struct {
-	jx *journal.State
+	jobs *jobcontrol.Jobs
+	jx   *journal.State
 }
 
 // NewJournalHTTPHandler creates and returns a new [*JournalHTTPHandler].
-func NewJournalHTTPHandler(jx *journal.State) *JournalHTTPHandler {
-	return &JournalHTTPHandler{jx}
+func NewJournalHTTPHandler(jobs *jobcontrol.Jobs, jx *journal.State) *JournalHTTPHandler {
+	return &JournalHTTPHandler{jobs: jobs, jx: jx}
 }
 
 // Register registers the [*JournalHTTPHandler] routes with the given [*http.ServeMux].
@@ -62,10 +66,13 @@ func (h *JournalHTTPHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pathJournal, h.journal)
 }
 
-// journal handles `GET /api/journal?workflow=W&offset=N&wait=B`.
+// journal handles `GET /api/journal?jobId=J&workflow=W&offset=N&wait=B`.
 //
-// It reads the events of all the runs of the workflow. Without offset,
-// it reads from the oldest event. When there are no new events, it
+// It reads the events of the job, or of all the runs of the workflow, or
+// the logs. A request with both jobId and workflow is an error. A job that
+// did not start yet has no events.
+//
+// Without offset, it reads from the oldest event. When there are no new events, it
 // waits up to [journalPollTimeout] and may answer with no events. With
 // a false wait (e.g., `wait=0`), it does not wait: this allows a client
 // to read the events that exist and exit.
@@ -94,12 +101,25 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 		journalError(logger, rw, http.StatusBadRequest, err.Error())
 		return
 	}
-	logger = logger.With(slog.String("workflow", req.workflow))
+	logger = logger.With(slog.String("jobId", string(req.jobID)), slog.String("workflow", req.workflow))
 
 	// 2. Find the buffer.
-	buf, found := h.jx.LookupWorkflowBuffer(req.workflow)
+	var (
+		buf   *journal.Buffer
+		found bool
+		state jobcontrol.State
+	)
+	if req.jobID != "" {
+		state, buf, found = h.jobs.Lookup(req.jobID)
+	} else {
+		buf, found = h.jx.LookupWorkflowBuffer(req.workflow)
+	}
 	if !found {
-		journalError(logger, rw, http.StatusNotFound, "no such run")
+		journalError(logger, rw, http.StatusNotFound, "no such job or run")
+		return
+	}
+	if buf == nil { // the job did not start yet, or failed to start
+		journalWrite(rw, http.StatusOK, &journalMetadata{EOF: state == jobcontrol.StateTerminated}, nil)
 		return
 	}
 
@@ -136,7 +156,14 @@ func parseJournalRequest(httpReq *http.Request) (*journalRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	req := &journalRequest{workflow: query.Get("workflow"), wait: true}
+	req := &journalRequest{
+		jobID:    jobcontrol.JobID(query.Get("jobId")),
+		workflow: query.Get("workflow"),
+		wait:     true,
+	}
+	if req.jobID != "" && req.workflow != "" {
+		return nil, errors.New("controlrpc: both jobId and workflow")
+	}
 	if query.Has("offset") {
 		offset, err := strconv.ParseUint(query.Get("offset"), 10, 64)
 		if err != nil {

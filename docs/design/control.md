@@ -47,8 +47,9 @@ change the workflows, and the journal.
 ## Journal
 
 - Scan keeps in memory the last 256 KiB of the events of each workflow
-  that ran, and of its own logs as JSON. With `sonda serve`, the logs
-  are those of all the roles.
+  that ran, of each running job and of the last 16 terminated jobs, and
+  of its own logs as JSON. With `sonda serve`, the logs are those of
+  all the roles.
 
 - The events are the bytes that scan writes to the spool for the span,
   so a client reads JSON lines. All the runs of a workflow are in the
@@ -59,9 +60,15 @@ change the workflows, and the journal.
   workflow from offset N. The logs use the empty workflow name. Without
   data to return, it waits up to 5 s, unless `wait` is false.
 
+- With `jobId=J` instead of `workflow=W`, it reads the bytes of a job. A
+  job that did not start yet has no bytes. The status is 404 for an
+  unknown job, and 400 with both `jobId` and `workflow`.
+
 - The response body is a JSON line with the metadata
   (`{"error","start","eof"}`), then the bytes from `start`. The bytes
-  may cut a line at both ends. `eof` is always false.
+  may cut a line at both ends. `eof` is true when a job has no more
+  bytes: its steps ended, or it failed to start. It is always false for
+  a workflow and for the logs.
 
 - When `start` is larger than the requested offset, the journal
   overwrote the missing bytes. A client rebuilds the lines: it keeps
@@ -73,8 +80,8 @@ change the workflows, and the journal.
 
 - The journal is a best-effort view: lines may be lost, and ptnop
   measurements drop some events before writing them to the spool. A
-  client may rely on the loss signal, but results come from the spool
-  and the metrics.
+  client may rely on EOF and the loss signal, but results come from the
+  spool and the metrics.
 
 Rejected alternatives:
 
@@ -88,10 +95,6 @@ Rejected alternatives:
 
 - Offsets as times: ptnop events have no top-level time, and times are
   not unique.
-
-## Known Limitations
-
-- A client cannot tell which events belong to the job it triggered.
 
 ## See Also
 
