@@ -34,7 +34,6 @@ const journalCalmDelay = 200 * time.Millisecond
 // journalMetadata is the first line of the journal response body.
 type journalMetadata struct {
 	Error string `json:"error"`
-	Seq   uint64 `json:"seq,omitempty"` // TODO(bassosimone): remove along with the client code using it
 	Start uint64 `json:"start"`
 	EOF   bool   `json:"eof"`
 }
@@ -42,8 +41,6 @@ type journalMetadata struct {
 // journalRequest is the parsed query of a journal request.
 type journalRequest struct {
 	workflow string
-	hasSeq   bool   // TODO(bassosimone): remove along with the client code using it
-	seq      uint64 // ditto
 	offset   uint64
 	wait     bool
 }
