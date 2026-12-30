@@ -3,11 +3,23 @@
 // The jobs section.
 
 import {button, replaceRows, tableRow} from "./table.js";
+import {formatOptionalTime} from "./time.js";
 
 // maxTerminated is the maximum number of terminated jobs to show.
 const maxTerminated = 5;
 
 const rowsElem = document.getElementById("jobs");
+
+// formatDuration returns the duration of a terminated job, in seconds. We do
+// not show the duration of a running job: it would change at each refresh, and
+// replacing the rows during a click loses the click.
+function formatDuration(info) {
+	if (info.startTime === undefined || info.endTime === undefined) {
+		return "-";
+	}
+	const elapsed = new Date(info.endTime) - new Date(info.startTime);
+	return `${(elapsed / 1000).toFixed(1)} s`;
+}
 
 // jobRow returns the table row for a job.
 function jobRow(info, actions) {
@@ -15,7 +27,14 @@ function jobRow(info, actions) {
 	if (info.jobState !== "terminated") {
 		buttons.push(button("Cancel", () => actions.cancel(info.jobId)));
 	}
-	return tableRow([info.jobId], [info.workflow], [info.jobState], buttons);
+	return tableRow(
+		[info.jobId],
+		[info.workflow],
+		[info.jobResult ?? info.jobState],
+		[formatOptionalTime(info.startTime)],
+		[formatDuration(info)],
+		buttons,
+	);
 }
 
 // showJobs replaces the jobs in the page. It shows all the pending and
