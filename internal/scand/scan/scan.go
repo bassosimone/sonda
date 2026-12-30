@@ -6,6 +6,7 @@ package scan
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"maps"
@@ -83,7 +84,8 @@ type Result struct {
 
 // Journal records the events of the workflow runs.
 type Journal interface {
-	OnWorkflowRunStart(name string) *journal.Buffer
+	JobWriter(name string) *journal.Buffer
+	WorkflowWriter(name string) io.Writer
 }
 
 // Run loads the scheduler state and the `*.yml` workflow files in the
@@ -231,8 +233,9 @@ func Run(
 		runner := actions.NewWorkflowRunner(spoolRootDir)
 
 		// Construct a `measured` using `tee` to get a copy of the events.
-		tee := journal.OnWorkflowRunStart(spec.Name)
-		jobs.SetBuffer(job, tee)
+		buffer := journal.JobWriter(spec.Name)
+		jobs.SetBuffer(job, buffer)
+		tee := io.MultiWriter(buffer, journal.WorkflowWriter(spec.Name))
 		measured := &workflowMeasured{
 			env:       env,
 			ndtSocket: filepath.Join(cfg.MeasuredRuntimeDir, ndtrpc.SocketName),
@@ -243,7 +246,7 @@ func Run(
 		// Defer acting upon the errors until we have synced the state.
 		runSpecErr := runner.RunSpec(runCtx, measured, logger, spec.Data)
 		ptnopConn.Close()
-		tee.Close()
+		buffer.Close()
 		var ingestErr error
 		if runCtx.Err() == nil { // do not ingest a cancelled run
 			ingestErr = ingestclient.Ingest(ctx, env, logger, cfg.EtldRuntimeDir, runner, spec.Data.Triggers)

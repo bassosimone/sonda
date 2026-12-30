@@ -27,19 +27,21 @@ const ScandName = ""
 //
 // Construct using [New].
 type State struct {
-	mu    sync.Mutex
-	p     uint64
-	rec   [historySize]*Buffer
-	scand *Buffer
+	mu        sync.Mutex
+	p         uint64
+	rec       [historySize]*Buffer
+	scand     *Buffer
+	workflows map[string]*Buffer
 }
 
 // New returns a new [*State].
 func New() *State {
 	return &State{
-		mu:    sync.Mutex{},
-		p:     0,
-		rec:   [historySize]*Buffer{},
-		scand: newBuffer(ScandName, 0),
+		mu:        sync.Mutex{},
+		p:         0,
+		rec:       [historySize]*Buffer{},
+		scand:     newBuffer(ScandName, 0),
+		workflows: map[string]*Buffer{},
 	}
 }
 
@@ -56,14 +58,32 @@ func (sx *State) ScandWriter() io.Writer {
 	return sx.scand
 }
 
-// OnWorkflowRunStart returns a [*Buffer] that records every event emitted by the
-// workflow named name and stops recording when the [*Buffer] is closed.
-func (sx *State) OnWorkflowRunStart(name string) *Buffer {
+// JobWriter returns a new [*Buffer] recording the events of a single job of the
+// workflow named name. It stops recording when the [*Buffer] is closed.
+func (sx *State) JobWriter(name string) *Buffer {
 	sx.mu.Lock()
 	defer sx.mu.Unlock()
 	buf := newBuffer(name, sx.p)
 	sx.rec[sx.p%historySize] = buf
 	sx.p++
+	return buf
+}
+
+// WorkflowWriter returns the [io.Writer] recording the events of all the runs of
+// the workflow named name. Call it once per run, when the run starts.
+//
+// It writes a newline first, because a canceled run may leave a cut line.
+//
+// The journal never evicts or closes the returned [io.Writer].
+func (sx *State) WorkflowWriter(name string) io.Writer {
+	sx.mu.Lock()
+	defer sx.mu.Unlock()
+	buf, found := sx.workflows[name]
+	if !found {
+		buf = newBuffer(name, 0)
+		sx.workflows[name] = buf
+	}
+	buf.Write([]byte("\n"))
 	return buf
 }
 
