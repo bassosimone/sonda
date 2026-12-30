@@ -17,7 +17,7 @@ import (
 	"github.com/bassosimone/sonda/internal/common/testable"
 	"github.com/bassosimone/sonda/internal/scand/controlrpc"
 	"github.com/bassosimone/sonda/internal/scand/journal"
-	"github.com/bassosimone/sonda/internal/scand/journalfmt"
+	"github.com/bassosimone/sonda/internal/sondactl/journalfmt"
 	"github.com/bassosimone/vflag"
 	"golang.org/x/term"
 )
