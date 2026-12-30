@@ -81,3 +81,21 @@ func (js *Jobs) Done(job *Job) {
 	delete(js.jobs, job.Workflow)
 	job.cancel()
 }
+
+// Cancel removes the pending job for workflow, or cancels the context of
+// the running job. It does nothing when the workflow has no job.
+//
+// This method is concurrency safe.
+func (js *Jobs) Cancel(workflow string) {
+	js.mu.Lock()
+	defer js.mu.Unlock()
+	job, found := js.jobs[workflow]
+	switch {
+	case !found:
+		// nothing
+	case job.running:
+		job.cancel()
+	default:
+		delete(js.jobs, workflow)
+	}
+}

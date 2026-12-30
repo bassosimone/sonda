@@ -45,6 +45,11 @@ func NewClient(env *testable.Environ, socketPath string) *Client {
 	return &Client{&http.Client{Transport: txp}}
 }
 
+// Cancel cancels the pending or running run of a workflow.
+func (c *Client) Cancel(ctx context.Context, workflow string) error {
+	return c.call(ctx, pathCancel, workflow)
+}
+
 // Disable disables a workflow.
 func (c *Client) Disable(ctx context.Context, workflow string) error {
 	return c.call(ctx, pathDisable, workflow)

@@ -44,6 +44,21 @@ func NewHandler(env *testable.Environ, cfg *scan.Config,
 
 var _ controlrpc.Handler = &Handler{}
 
+// Cancel implements [controlrpc.Handler].
+//
+// It removes the pending job for the workflow, or cancels the running one.
+// The scan does not ingest a cancelled run. This method does not wait for
+// the run to stop.
+//
+// This method is concurrency safe.
+func (h *Handler) Cancel(ctx context.Context, workflow string) error {
+	if err := h.checkWorkflowExists(workflow); err != nil {
+		return err
+	}
+	h.jobs.Cancel(workflow)
+	return nil
+}
+
 // Disable implements [controlrpc.Handler].
 //
 // It creates the marker file in [scan.Config.DisabledDir]. The scan loop

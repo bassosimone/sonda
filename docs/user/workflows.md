@@ -58,6 +58,12 @@ Ubuntu. See `sonda-workflow(5)` for the file format, and
 
 - If another workflow is running, the workflow runs after it.
 
+- To cancel the run, pending or running:
+
+  ```sh
+  sondactl cancel ndt.yml
+  ```
+
 - To print the events of the newest run, and then of the next runs
   (Ctrl-C to stop):
 

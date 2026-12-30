@@ -16,6 +16,17 @@ import (
 	"github.com/bassosimone/vflag"
 )
 
+const cancelShortDescr = "Cancel the run of a workflow."
+
+func cancelMain(ctx context.Context, args []string) error {
+	return workflowMain(ctx, args, "cancel", (*controlrpc.Client).Cancel,
+		cancelShortDescr,
+		"Cancel the pending or running run of a workflow. The results of a "+
+			"cancelled run are not ingested. If the workflow has no pending "+
+			"or running run, we do nothing.",
+		"We do not wait for the run to stop.")
+}
+
 const disableShortDescr = "Disable a workflow."
 
 func disableMain(ctx context.Context, args []string) error {

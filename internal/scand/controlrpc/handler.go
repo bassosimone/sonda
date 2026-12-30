@@ -20,6 +20,7 @@ const SocketName = "control.sock"
 
 const (
 	maxRequestBodySize = 1 << 20
+	pathCancel         = "/api/cancel"
 	pathDisable        = "/api/disable"
 	pathEnable         = "/api/enable"
 	pathTrigger        = "/api/trigger"
@@ -40,6 +41,9 @@ var ErrNotFound = errors.New("controlrpc: not found")
 //
 // All returned errors cause a 500 status except [ErrNotFound].
 type Handler interface {
+	// Cancel cancels the pending or running run of a workflow.
+	Cancel(ctx context.Context, workflow string) error
+
 	// Disable disables a workflow.
 	Disable(ctx context.Context, workflow string) error
 
@@ -64,9 +68,23 @@ func NewHTTPHandler(handler Handler) *HTTPHandler {
 
 // Register registers the [*HTTPHandler] routes with the given [*http.ServeMux].
 func (h *HTTPHandler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("POST "+pathCancel, h.cancel)
 	mux.HandleFunc("POST "+pathEnable, h.enable)
 	mux.HandleFunc("POST "+pathDisable, h.disable)
 	mux.HandleFunc("POST "+pathTrigger, h.trigger)
+}
+
+func (h *HTTPHandler) cancel(rw http.ResponseWriter, httpReq *http.Request) {
+	var req workflowRequest
+	ctx, logger := h.contextAndSlogLogger(httpReq)
+	if err := h.decodeRequestBody(rw, httpReq, &req); err != nil {
+		h.simpleResponse("cancel", err.Error(), logger, rw, http.StatusBadRequest)
+		return
+	}
+	logger = logger.With(slog.String("workflow", req.Workflow))
+	err := h.h.Cancel(ctx, req.Workflow)
+	errorMessage, statusCode := h.errorMessageAndStatusCode(err)
+	h.simpleResponse("cancel", errorMessage, logger, rw, statusCode)
 }
 
 func (h *HTTPHandler) enable(rw http.ResponseWriter, httpReq *http.Request) {

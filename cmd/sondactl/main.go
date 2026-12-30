@@ -31,6 +31,7 @@ func mainMain(ctx context.Context, args []string) error {
 	disp.AddVersionHandlers(buildcfg.Version)
 
 	// Register the subcommands.
+	disp.AddCommand("cancel", vclip.CommandFunc(cancelMain), cancelShortDescr)
 	disp.AddCommand("debug", vclip.CommandFunc(debugMain), debugShortDescr)
 	disp.AddCommand("disable", vclip.CommandFunc(disableMain), disableShortDescr)
 	disp.AddCommand("enable", vclip.CommandFunc(enableMain), enableShortDescr)
