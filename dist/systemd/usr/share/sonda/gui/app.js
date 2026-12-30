@@ -5,6 +5,7 @@
 import * as api from "./api.js";
 import {showJobs} from "./jobs.js";
 import {followJob, showJournalWorkflows} from "./journal.js";
+import {formatTime} from "./time.js";
 import {showWorkflows} from "./workflows.js";
 
 // refreshInterval is the time between two refreshes, in milliseconds.
@@ -36,7 +37,7 @@ async function refresh() {
 		showWorkflows(workflows, actions);
 		showJobs(jobs, actions);
 		showJournalWorkflows(workflows.map((info) => info.workflow));
-		lastUpdate = new Date().toLocaleTimeString();
+		lastUpdate = formatTime(new Date());
 		statusElem.textContent = `Last update: ${lastUpdate}`;
 	} catch (err) {
 		statusElem.textContent = `Last update: ${lastUpdate}. Error: ${err.message}`;

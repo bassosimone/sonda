@@ -28,6 +28,7 @@ const pageFiles = {
     '/journalreader.js': ['journalreader.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
     '/table.js': ['table.js', 'text/javascript'],
+    '/time.js': ['time.js', 'text/javascript'],
     '/workflows.js': ['workflows.js', 'text/javascript'],
 };
 

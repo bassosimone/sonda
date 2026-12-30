@@ -3,13 +3,9 @@
 // The workflows section.
 
 import {button, replaceRows, tableRow} from "./table.js";
+import {formatOptionalTime} from "./time.js";
 
 const rowsElem = document.getElementById("workflows");
-
-// formatTime formats an RFC 3339 time, which is undefined when there is none.
-function formatTime(value) {
-	return value === undefined ? "-" : new Date(value).toLocaleString();
-}
 
 // workflowRow returns the table row for a workflow.
 function workflowRow(info, actions) {
@@ -17,8 +13,8 @@ function workflowRow(info, actions) {
 	return tableRow(
 		[name],
 		[info.enabled ? "yes" : "no"],
-		[formatTime(info.lastRun)],
-		[info.enabled ? formatTime(info.nextRun) : "-"],
+		[formatOptionalTime(info.lastRun)],
+		[info.enabled ? formatOptionalTime(info.nextRun) : "-"],
 		[
 			button("Trigger", () => actions.trigger(name)),
 			info.enabled ?
