@@ -6,6 +6,8 @@
 // doing, we format the warnings and the errors with a generic format, and we
 // drop all the other lines, including the lines that are not JSON.
 //
+// The GUI contains a port of this package (journalformat.js): change them together.
+//
 // When replacing is enabled, each ndt sample replaces the previous line
 // if that line was a sample of the same subtest. To do this, we write the
 // sample without its newline, and then we write either the newline or

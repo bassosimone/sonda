@@ -27,6 +27,48 @@ td button + button {
 	margin-left: 0.4em;
 }
 
+.data {
+	color: #007a87;
+}
+
+.detail {
+	opacity: 0.6;
+}
+
+.error {
+	color: #c01c28;
+}
+
+.header {
+	font-weight: bold;
+}
+
+.ok {
+	color: #1a7f37;
+}
+
+.warning {
+	color: #946200;
+}
+
+@media (prefers-color-scheme: dark) {
+	.data {
+		color: #4fc3d0;
+	}
+
+	.error {
+		color: #ff7b72;
+	}
+
+	.ok {
+		color: #57c26b;
+	}
+
+	.warning {
+		color: #e0b040;
+	}
+}
+
 #journal-lines {
 	border: 1px solid #888;
 	font-family: monospace;

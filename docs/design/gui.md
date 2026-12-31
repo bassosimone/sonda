@@ -50,6 +50,10 @@ and no build step. To keep it tidy:
   events may contain text that comes from the internet, and the page can
   change the workflows.
 
+- `journalformat.js` is a port of the Go code behind `sondactl journal -o
+  short`: change them together. Scan does not format the events, because the
+  journal resumes at any byte, and the format depends on earlier events.
+
 - `main.js` lists the files that it serves: add new files there.
 
 ## Responses

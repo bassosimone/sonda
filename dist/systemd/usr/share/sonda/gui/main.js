@@ -25,6 +25,7 @@ const pageFiles = {
     '/app.js': ['app.js', 'text/javascript'],
     '/jobs.js': ['jobs.js', 'text/javascript'],
     '/journal.js': ['journal.js', 'text/javascript'],
+    '/journalformat.js': ['journalformat.js', 'text/javascript'],
     '/journalreader.js': ['journalreader.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
     '/table.js': ['table.js', 'text/javascript'],

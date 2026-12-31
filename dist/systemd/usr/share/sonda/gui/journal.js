@@ -3,6 +3,7 @@
 // The journal section. Unlike the other sections, it requests its own data,
 // because it follows one source at a time, using long polling.
 
+import {JournalFormatter} from "./journalformat.js";
 import {readJournal} from "./journalreader.js";
 
 // maxLines is the maximum number of lines in the page.
@@ -13,6 +14,7 @@ const retryInterval = 5000;
 
 const jobsElem = document.getElementById("journal-jobs");
 const linesElem = document.getElementById("journal-lines");
+const rawElem = document.getElementById("journal-raw");
 const sourceElem = document.getElementById("journal-source");
 const stateElem = document.getElementById("journal-state");
 const workflowsElem = document.getElementById("journal-workflows");
@@ -32,9 +34,9 @@ function formatValue(value) {
 	return simple ? value : JSON.stringify(value);
 }
 
-// formatLine formats a JSON line as the time, the level, the message, and the
+// formatRaw formats a JSON line as the time, the level, the message, and the
 // other fields. It returns a line that is not a JSON object verbatim.
-function formatLine(line) {
+function formatRaw(line) {
 	let event;
 	try {
 		event = JSON.parse(line);
@@ -55,15 +57,50 @@ function formatLine(line) {
 	].join(" ");
 }
 
-// appendLines appends lines to the page and removes the oldest ones. It keeps
-// showing the last line, unless the user scrolled up.
+// hasEvents returns whether source contains the events of a workflow, rather
+// than the logs of sonda-scand, which we always show raw.
+function hasEvents(source) {
+	return source.jobId !== "" || source.workflow !== "";
+}
+
+// newFormat returns the function that formats the lines of source. It returns
+// null or a formatted line (see journalformat.js).
+function newFormat(source) {
+	if (rawElem.checked || !hasEvents(source)) {
+		return (line) => ({key: "", parts: [formatRaw(line)]});
+	}
+	const formatter = new JournalFormatter();
+	return (line) => formatter.format(line);
+}
+
+// lineElement returns the element for a formatted line.
+function lineElement({key, parts}) {
+	const elem = document.createElement("div");
+	elem.dataset.key = key;
+	for (const part of parts) {
+		if (typeof part === "string") {
+			elem.append(part);
+			continue;
+		}
+		const span = document.createElement("span");
+		span.className = part.style;
+		span.textContent = part.text;
+		elem.append(span);
+	}
+	return elem;
+}
+
+// appendLines appends formatted lines to the page and removes the oldest
+// ones. It keeps showing the last line, unless the user scrolled up.
 function appendLines(lines) {
 	const bottom = linesElem.scrollHeight - linesElem.clientHeight;
 	const following = linesElem.scrollTop >= bottom - 5;
 	for (const line of lines.slice(-maxLines)) {
-		const elem = document.createElement("div");
-		elem.textContent = line;
-		linesElem.append(elem);
+		const last = linesElem.lastElementChild;
+		if (line.key !== "" && last?.dataset.key === line.key) {
+			last.remove();
+		}
+		linesElem.append(lineElement(line));
 	}
 	while (linesElem.childElementCount > maxLines) {
 		linesElem.firstElementChild.remove();
@@ -83,6 +120,7 @@ async function follow(source) {
 	linesElem.replaceChildren();
 	stateElem.textContent = "Loading...";
 	for (;;) {
+		const format = newFormat(source);
 		let first = true;
 		try {
 			for await (const {lines, lost} of readJournal(source)) {
@@ -95,9 +133,9 @@ async function follow(source) {
 					first = false;
 				}
 				if (lost > 0) {
-					appendLines([`[lost ${lost} bytes]`]);
+					appendLines([{key: "", parts: [`[lost ${lost} bytes]`]}]);
 				}
-				appendLines(lines.map(formatLine));
+				appendLines(lines.map(format).filter((line) => line !== null));
 			}
 			stateElem.textContent = "The job has no more events.";
 			return;
@@ -129,7 +167,9 @@ function sourceOption(text, source) {
 // followSelected follows the selected source.
 function followSelected() {
 	const {jobId, workflow} = sourceElem.selectedOptions[0].dataset;
-	follow({jobId, workflow});
+	const source = {jobId, workflow};
+	rawElem.disabled = !hasEvents(source);
+	follow(source);
 }
 
 // followJob selects and follows a job.
@@ -154,5 +194,6 @@ export function showJournalWorkflows(names) {
 	}));
 }
 
+rawElem.addEventListener("change", followSelected);
 sourceElem.addEventListener("change", followSelected);
 followSelected();
