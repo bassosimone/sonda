@@ -39,8 +39,10 @@ async function refresh() {
 		showJournalWorkflows(workflows.map((info) => info.workflow));
 		lastUpdate = formatTime(new Date());
 		statusElem.textContent = `Last update: ${lastUpdate}`;
+		statusElem.className = "detail";
 	} catch (err) {
 		statusElem.textContent = `Last update: ${lastUpdate}. Error: ${err.message}`;
+		statusElem.className = "error";
 	}
 }
 
@@ -53,11 +55,14 @@ async function runAction(name, func) {
 	}
 	actionRunning = true;
 	actionElem.textContent = `${name}...`;
+	actionElem.className = "detail";
 	try {
 		await func();
 		actionElem.textContent = `${name}: ok`;
+		actionElem.className = "ok";
 	} catch (err) {
 		actionElem.textContent = `${name}: error: ${err.message}`;
+		actionElem.className = "error";
 	}
 	actionRunning = false;
 	await refresh();
@@ -70,5 +75,4 @@ async function refreshLoop() {
 	setTimeout(refreshLoop, refreshInterval);
 }
 
-document.getElementById("refresh").addEventListener("click", refresh);
 refreshLoop();

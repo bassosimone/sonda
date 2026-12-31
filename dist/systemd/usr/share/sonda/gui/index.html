@@ -7,12 +7,8 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header>
-<h1>sonda</h1>
-<button id="refresh" type="button">Refresh</button>
-<span id="status"></span>
-</header>
-<p id="action">No action yet.</p>
+<div id="tables">
+<section>
 <h2>Workflows</h2>
 <table>
 <thead>
@@ -20,15 +16,19 @@
 </thead>
 <tbody id="workflows"></tbody>
 </table>
+</section>
+<section>
 <h2>Jobs</h2>
 <table>
 <thead>
-<tr><th>Job</th><th>Workflow</th><th>State</th><th>Start</th><th>Duration</th><th>Actions</th></tr>
+<tr><th>Workflow</th><th>State</th><th>Start</th><th>Duration</th><th>Actions</th></tr>
 </thead>
 <tbody id="jobs"></tbody>
 </table>
+</section>
+</div>
+<header>
 <h2>Logs</h2>
-<p>
 <select id="journal-source">
 <option data-job-id="" data-workflow="">sonda-scand</option>
 <optgroup id="journal-workflows" label="Workflows"></optgroup>
@@ -36,7 +36,11 @@
 </select>
 <label><input id="journal-raw" type="checkbox"> Raw</label>
 <span id="journal-state"></span>
-</p>
+</header>
 <div id="journal-lines"></div>
+<footer>
+<span id="status"></span>
+<span id="action"></span>
+</footer>
 </body>
 </html>

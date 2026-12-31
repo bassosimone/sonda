@@ -3,24 +3,58 @@
 }
 
 body {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
 	font-family: system-ui, sans-serif;
-	margin: 1em;
+	gap: 0.6em;
+	height: 100vh;
+	margin: 0;
+	padding: 1em;
 }
 
-header {
+h2 {
+	font-size: 1.1em;
+	margin: 0;
+}
+
+header, footer {
 	align-items: baseline;
 	display: flex;
 	gap: 1em;
 }
 
+footer {
+	font-size: 0.9em;
+}
+
+section h2 {
+	margin-bottom: 0.4em;
+}
+
 table {
 	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
 }
 
 th, td {
-	border: 1px solid #888;
-	padding: 0.2em 0.6em;
+	border-bottom: 1px solid #8884;
+	padding: 0.3em 1em 0.3em 0;
 	text-align: left;
+	white-space: nowrap;
+}
+
+th {
+	font-size: 0.9em;
+	font-weight: normal;
+	opacity: 0.6;
+}
+
+/* The tables are side by side when the window is wide enough. */
+#tables {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em 4em;
 }
 
 td button + button {
@@ -77,10 +111,12 @@ td button + button {
 	}
 }
 
+/* The logs fill the rest of the window. */
 #journal-lines {
-	border: 1px solid #888;
+	border: 1px solid #8888;
+	flex: 1 0 15em;
 	font-family: monospace;
-	height: 20em;
 	overflow: auto;
+	padding: 0.4em;
 	white-space: pre;
 }

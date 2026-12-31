@@ -8,6 +8,15 @@ import {formatOptionalTime} from "./time.js";
 // maxTerminated is the maximum number of terminated jobs to show.
 const maxTerminated = 5;
 
+// stateStyles maps a job state or result to a class of `style.css`.
+const stateStyles = {
+	canceled: "warning",
+	completed: "ok",
+	failed: "error",
+	pending: "detail",
+	running: "data",
+};
+
 const rowsElem = document.getElementById("jobs");
 
 // formatDuration returns the duration of a terminated job, in seconds. We do
@@ -21,20 +30,31 @@ function formatDuration(info) {
 	return `${(elapsed / 1000).toFixed(1)} s`;
 }
 
-// jobRow returns the table row for a job.
+// stateElement returns the element for the result of a terminated job, or for
+// the state of the other jobs.
+function stateElement(info) {
+	const elem = document.createElement("span");
+	elem.textContent = info.jobResult ?? info.jobState;
+	elem.className = stateStyles[elem.textContent] ?? "";
+	return elem;
+}
+
+// jobRow returns the table row for a job. The row contains the job ID as an
+// attribute, because the buttons use it (see replaceRows).
 function jobRow(info, actions) {
 	const buttons = [button("Logs", () => actions.showLogs(info.jobId, info.workflow))];
 	if (info.jobState !== "terminated") {
 		buttons.push(button("Cancel", () => actions.cancel(info.jobId)));
 	}
-	return tableRow(
-		[info.jobId],
+	const row = tableRow(
 		[info.workflow],
-		[info.jobResult ?? info.jobState],
+		[stateElement(info)],
 		[formatOptionalTime(info.startTime)],
 		[formatDuration(info)],
 		buttons,
 	);
+	row.dataset.jobId = info.jobId;
+	return row;
 }
 
 // showJobs replaces the jobs in the page. It shows all the pending and

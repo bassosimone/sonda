@@ -22,6 +22,9 @@ const workflowsElem = document.getElementById("journal-workflows");
 // current is the source that we follow: `{jobId, workflow}`.
 let current = null;
 
+// following is whether to keep showing the last line: the user did not scroll up.
+let following = true;
+
 // formatRaw formats a JSON line as the time, the level, the message, and the
 // other fields. It returns a line that is not a JSON object verbatim.
 function formatRaw(line) {
@@ -75,8 +78,6 @@ function lineElement({key, parts}) {
 // appendLines appends formatted lines to the page and removes the oldest
 // ones. It keeps showing the last line, unless the user scrolled up.
 function appendLines(lines) {
-	const bottom = linesElem.scrollHeight - linesElem.clientHeight;
-	const following = linesElem.scrollTop >= bottom - 5;
 	for (const line of lines.slice(-maxLines)) {
 		const last = linesElem.lastElementChild;
 		if (line.key !== "" && last?.dataset.key === line.key) {
@@ -87,6 +88,11 @@ function appendLines(lines) {
 	while (linesElem.childElementCount > maxLines) {
 		linesElem.firstElementChild.remove();
 	}
+	showLastLine();
+}
+
+// showLastLine scrolls to the last line, unless the user scrolled up.
+function showLastLine() {
 	if (following) {
 		linesElem.scrollTop = linesElem.scrollHeight;
 	}
@@ -99,6 +105,7 @@ function appendLines(lines) {
 // It does not try again with a job, because a restart also forgets the jobs.
 async function follow(source) {
 	current = source;
+	following = true;
 	linesElem.replaceChildren();
 	stateElem.textContent = "Loading...";
 	for (;;) {
@@ -173,6 +180,14 @@ export function showJournalWorkflows(names) {
 		return option;
 	}));
 }
+
+linesElem.addEventListener("scroll", () => {
+	const bottom = linesElem.scrollHeight - linesElem.clientHeight;
+	following = linesElem.scrollTop >= bottom - 5;
+});
+
+// The height changes with the window and with the number of jobs.
+new ResizeObserver(showLastLine).observe(linesElem);
 
 rawElem.addEventListener("change", followSelected);
 sourceElem.addEventListener("change", followSelected);
