@@ -3,7 +3,7 @@
 // The journal section. Unlike the other sections, it requests its own data,
 // because it follows one source at a time, using long polling.
 
-import {JournalFormatter} from "./journalformat.js";
+import {formatTime, formatValue, JournalFormatter} from "./journalformat.js";
 import {readJournal} from "./journalreader.js";
 
 // maxLines is the maximum number of lines in the page.
@@ -21,18 +21,6 @@ const workflowsElem = document.getElementById("journal-workflows");
 
 // current is the source that we follow: `{jobId, workflow}`.
 let current = null;
-
-// formatTime returns the time of day in an RFC 3339 time, with milliseconds.
-function formatTime(value) {
-	const match = /T(\d+:\d+:\d+)(\.\d+)?/.exec(value);
-	return match === null ? "" : match[1] + (match[2] ?? ".").slice(0, 4).padEnd(4, "0");
-}
-
-// formatValue returns simple strings verbatim, and other values as JSON.
-function formatValue(value) {
-	const simple = typeof value === "string" && /^[^\s"\p{C}]+$/u.test(value);
-	return simple ? value : JSON.stringify(value);
-}
 
 // formatRaw formats a JSON line as the time, the level, the message, and the
 // other fields. It returns a line that is not a JSON object verbatim.
@@ -57,16 +45,10 @@ function formatRaw(line) {
 	].join(" ");
 }
 
-// hasEvents returns whether source contains the events of a workflow, rather
-// than the logs of sonda-scand, which we always show raw.
-function hasEvents(source) {
-	return source.jobId !== "" || source.workflow !== "";
-}
-
-// newFormat returns the function that formats the lines of source. It returns
+// newFormat returns the function that formats the lines of a source. It returns
 // null or a formatted line (see journalformat.js).
-function newFormat(source) {
-	if (rawElem.checked || !hasEvents(source)) {
+function newFormat() {
+	if (rawElem.checked) {
 		return (line) => ({key: "", parts: [formatRaw(line)]});
 	}
 	const formatter = new JournalFormatter();
@@ -120,7 +102,7 @@ async function follow(source) {
 	linesElem.replaceChildren();
 	stateElem.textContent = "Loading...";
 	for (;;) {
-		const format = newFormat(source);
+		const format = newFormat();
 		let first = true;
 		try {
 			for await (const {lines, lost} of readJournal(source)) {
@@ -167,9 +149,7 @@ function sourceOption(text, source) {
 // followSelected follows the selected source.
 function followSelected() {
 	const {jobId, workflow} = sourceElem.selectedOptions[0].dataset;
-	const source = {jobId, workflow};
-	rawElem.disabled = !hasEvents(source);
-	follow(source);
+	follow({jobId, workflow});
 }
 
 // followJob selects and follows a job.

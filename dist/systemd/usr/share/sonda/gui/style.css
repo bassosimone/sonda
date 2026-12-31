@@ -47,6 +47,10 @@ td button + button {
 	color: #1a7f37;
 }
 
+.service {
+	color: #a626a4;
+}
+
 .warning {
 	color: #946200;
 }
@@ -62,6 +66,10 @@ td button + button {
 
 	.ok {
 		color: #57c26b;
+	}
+
+	.service {
+		color: #d78fe0;
 	}
 
 	.warning {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Formats the journal events for humans, like `sondactl journal -o short`.
+// Formats the journal events and logs for humans, like `sondactl journal -o short`.
 //
 // This is a port of `internal/sondactl/journalfmt`: change them together.
 // See its documentation for the rules and for the meaning of the styles.
@@ -16,6 +16,18 @@ const styled = (style, text) => ({style, text});
 function parseTime(value) {
 	const [, seconds, fraction, zone] = /^(.*T\d+:\d+:\d+)(\.\d+)?(.*)$/.exec(value);
 	return Date.parse(seconds + zone) + Number(fraction ?? 0) * 1000;
+}
+
+// formatTime returns the time of day in an RFC 3339 time, with milliseconds.
+export function formatTime(value) {
+	const match = /T(\d+:\d+:\d+)(\.\d+)?/.exec(value);
+	return match === null ? "" : match[1] + (match[2] ?? ".").slice(0, 4).padEnd(4, "0");
+}
+
+// formatValue returns simple strings verbatim, and other values as JSON.
+export function formatValue(value) {
+	const simple = typeof value === "string" && /^[^\s"\p{C}]+$/u.test(value);
+	return simple ? value : JSON.stringify(value);
 }
 
 function formatDuration(ms) {
@@ -107,6 +119,35 @@ function formatPrologue(ev) {
 	return parts;
 }
 
+// formatLog formats a log record as the time, the level, the service, the
+// message, and the other fields, in their order.
+function formatLog({time, level, service, msg, ...others}) {
+	const levelText = String(level).padEnd(5);
+	const levelStyle = {DEBUG: "detail", WARN: "warning", ERROR: "error"}[level];
+	const parts = [
+		styled("detail", formatTime(time)),
+		" ",
+		levelStyle === undefined ? levelText : styled(levelStyle, levelText),
+		" ",
+		...(service ? [styled("service", service), ": "] : []),
+		styled("header", msg),
+	];
+	for (const [key, value] of Object.entries(others)) {
+		if (key === "err" && (value === null || value === "")) {
+			continue;
+		}
+		// The logs contain durations as nanoseconds.
+		const isDuration = (key === "duration" || key === "elapsed") && typeof value === "number";
+		parts.push(
+			" ",
+			styled("detail", `${key}=`),
+			styled(key === "err" ? "error" : "data",
+				isDuration ? formatDuration(value / 1e6) : formatValue(value)),
+		);
+	}
+	return parts;
+}
+
 // formatOther formats the warnings and the errors that we do not know, and
 // returns null for the other events.
 function formatOther(ev) {
@@ -117,7 +158,7 @@ function formatOther(ev) {
 	return ["  ", styled(style, `${ev.level} ${ev.msg}${hasError(ev) ? `: ${ev.err}` : ""}`)];
 }
 
-// JournalFormatter formats the events of one journal, in order.
+// JournalFormatter formats the lines of one journal, in order.
 export class JournalFormatter {
 	// #starts maps a span ID and a subtest to the measurementStart event.
 	#starts = new Map();
@@ -127,6 +168,9 @@ export class JournalFormatter {
 	format(line) {
 		try {
 			const ev = JSON.parse(line);
+			if (ev.time) { // only the logs have this field
+				return {key: "", parts: formatLog(ev)};
+			}
 			const parts = this.#formatEvent(ev);
 			const key = ev.msg === "gotIOSample" ? `${ev.spanId}/${ev.subtest}` : "";
 			return parts === null ? null : {key, parts};
