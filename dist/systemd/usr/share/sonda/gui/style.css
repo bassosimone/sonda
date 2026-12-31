@@ -50,11 +50,13 @@ th {
 	opacity: 0.6;
 }
 
-/* The tables are side by side when the window is wide enough. */
+/* The tables are side by side and centered when the window is wide enough. */
 #tables {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 1em 4em;
+	margin: 0 auto;
+	width: fit-content;
 }
 
 td button + button {
@@ -109,6 +111,10 @@ td button + button {
 	.warning {
 		color: #e0b040;
 	}
+}
+
+#journal-options {
+	margin-left: auto;
 }
 
 /* The logs fill the rest of the window. */

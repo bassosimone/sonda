@@ -98,6 +98,12 @@ function showLastLine() {
 	}
 }
 
+// showState shows the state of following the source, using a class of `style.css`.
+function showState(style, text) {
+	stateElem.className = style;
+	stateElem.textContent = text;
+}
+
 // follow shows the journal of source until the job ends, or until the user
 // chooses another source. After an error, it starts again from the oldest
 // event, because sonda-scand may have restarted, which clears the journal.
@@ -107,7 +113,7 @@ async function follow(source) {
 	current = source;
 	following = true;
 	linesElem.replaceChildren();
-	stateElem.textContent = "Loading...";
+	showState("detail", "○ loading");
 	for (;;) {
 		const format = newFormat();
 		let first = true;
@@ -118,7 +124,7 @@ async function follow(source) {
 				}
 				if (first) {
 					linesElem.replaceChildren();
-					stateElem.textContent = "Following.";
+					showState("ok", "● live");
 					first = false;
 				}
 				if (lost > 0) {
@@ -126,13 +132,13 @@ async function follow(source) {
 				}
 				appendLines(lines.map(format).filter((line) => line !== null));
 			}
-			stateElem.textContent = "The job has no more events.";
+			showState("detail", "○ ended");
 			return;
 		} catch (err) {
 			if (current !== source) {
 				return;
 			}
-			stateElem.textContent = `Error: ${err.message}`;
+			showState("error", `● error: ${err.message}`);
 		}
 		if (source.jobId !== "") {
 			return;
