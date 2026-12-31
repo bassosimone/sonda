@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package journalfmt formats the journal events for humans.
+// Package journalfmt formats the journal events and logs for humans.
 //
 // The format is best effort: we format the events that tell what a run is
 // doing, we format the warnings and the errors with a generic format, and we
 // drop all the other lines, including the lines that are not JSON.
+//
+// We format all the logs with the same generic format, which does not depend
+// on the message. The logs are the lines with the `time` field.
 //
 // The GUI contains a port of this package (journalformat.js): change them together.
 //
@@ -16,9 +19,9 @@
 //
 // When color is enabled, we use SGR escape sequences, with one style per
 // role: bold for headers, green for success, red for failures, yellow
-// for warnings, cyan for the data we learn, and dim for details (e.g.,
-// durations). We only use the basic colors, so that the terminal theme
-// chooses the actual colors.
+// for warnings, cyan for the data we learn, magenta for the service that
+// logs, and dim for details (e.g., durations). We only use the basic
+// colors, so that the terminal theme chooses the actual colors.
 package journalfmt
 
 import (
@@ -168,13 +171,18 @@ func (fw *Writer) emit(out *bytes.Buffer, text []byte, key string) {
 // format formats a single line, if we know how to format it, and returns
 // the key of the line: lines with the same nonempty key replace each other.
 func (fw *Writer) format(out *bytes.Buffer, line []byte) string {
-	// 1. Parse the line, dropping the lines that are not events.
+	// 1. Format the logs.
+	if fw.formatLog(out, line) {
+		return ""
+	}
+
+	// 2. Parse the line, dropping the lines that are not events.
 	var ev event
 	if err := json.Unmarshal(line, &ev); err != nil {
 		return ""
 	}
 
-	// 2. Format the events we know.
+	// 3. Format the events we know.
 	if fw.formatNDT(out, &ev) {
 		if ev.Msg == "gotIOSample" {
 			return "sample/" + ev.SpanID + "/" + ev.Subtest
@@ -185,7 +193,7 @@ func (fw *Writer) format(out *bytes.Buffer, line []byte) string {
 		return ""
 	}
 
-	// 3. Format the other warnings and errors.
+	// 4. Format the other warnings and errors.
 	var code string
 	switch ev.Level {
 	case "WARN":
@@ -205,12 +213,13 @@ func (fw *Writer) format(out *bytes.Buffer, line []byte) string {
 
 // These are the SGR parameters we use. See ECMA-48, section 8.3.117.
 const (
-	styleBold   = "1"
-	styleDim    = "2"
-	styleRed    = "31"
-	styleGreen  = "32"
-	styleYellow = "33"
-	styleCyan   = "36"
+	styleBold    = "1"
+	styleDim     = "2"
+	styleRed     = "31"
+	styleGreen   = "32"
+	styleYellow  = "33"
+	styleMagenta = "35"
+	styleCyan    = "36"
 )
 
 // style returns text with the given SGR style, when color is enabled,

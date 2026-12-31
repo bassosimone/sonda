@@ -56,7 +56,7 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 		"We communicate with `sonda-scand` using a Unix domain socket.",
 		"Output",
 		"    With `-o json` (the default), NDJSON. Each line is an event or a log record.",
-		"    With `-o short`, one line per event that we can format.",
+		"    With `-o short`, one line per log record, and per event that we can format.",
 		"Exit Code",
 		"    0 (success, or interrupted while following)",
 		"    2 (usage error)",
@@ -73,7 +73,9 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 		"Running ndt and following its events until the end",
 		"    "+c.cfg.Prog+" journal -f -j \"$("+c.cfg.Prog+" trigger ndt)\"",
 		"Following the logs of sonda-scand",
-		"    "+c.cfg.Prog+" journal -f")
+		"    "+c.cfg.Prog+" journal -f",
+		"Following the logs of sonda-scand, in a human readable form",
+		"    "+c.cfg.Prog+" journal -f -o short")
 
 	fset.AutoHelp('h', "help", "Show this help message and exit.")
 
@@ -89,8 +91,7 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 		"Print the events of the job with the given `JOBID` (see `"+c.cfg.Prog+" jobs`).")
 
 	fset.StringVar(&output, 'o', "output",
-		"Print the journal in the given `FORMAT`: `json` (the default) or `short`.",
-		"The `short` format requires `--job` or `--workflow`.")
+		"Print the journal in the given `FORMAT`: `json` (the default) or `short`.")
 
 	fset.StringVar(&workflow, 'w', "workflow",
 		"Print the events of the `WORKFLOW` (e.g., `ndt`).")
@@ -107,9 +108,6 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 	case jobID != "" && workflow != journal.ScandName:
 		fset.PrintUsageError(env.Stderr, errors.New("cannot use both `--job` and `--workflow`"))
 		env.Exit(2)
-	case output == "short" && jobID == "" && workflow == journal.ScandName:
-		fset.PrintUsageError(env.Stderr, errors.New("`-o short` requires `--job` or `--workflow`"))
-		env.Exit(2)
 	case output != "json" && output != "short":
 		fset.PrintUsageError(env.Stderr, fmt.Errorf("invalid output format: %q", output))
 		env.Exit(2)
@@ -118,7 +116,7 @@ func (c *Commands) journalMain(ctx context.Context, args []string) error {
 	// 3. Create the structured logger.
 	logger := slog.New(slog.NewTextHandler(env.Stderr, nil))
 
-	// 4. With `-o short`, format the events. We follow https://no-color.org:
+	// 4. With `-o short`, format the lines. We follow https://no-color.org:
 	// a nonempty NO_COLOR disables color.
 	tty := isTerminal(env.Stdout)
 	fw := journalfmt.NewWriter(env.Stdout, &journalfmt.WriterOptions{
