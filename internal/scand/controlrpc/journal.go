@@ -115,7 +115,10 @@ func (h *JournalHTTPHandler) journal(rw http.ResponseWriter, httpReq *http.Reque
 		buf, found = h.jx.LookupWorkflowBuffer(req.workflow)
 	}
 	if !found {
-		journalError(logger, rw, http.StatusNotFound, "no such job or run")
+		// Use Debug because a client may poll until the workflow runs.
+		const message = "no such job or run"
+		logger.Debug("journal", slog.Int("statusCode", http.StatusNotFound), slog.String("err", message))
+		journalWrite(rw, http.StatusNotFound, &journalMetadata{Error: message}, nil)
 		return
 	}
 	if buf == nil { // the job did not start yet, or failed to start

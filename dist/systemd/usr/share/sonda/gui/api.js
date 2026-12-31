@@ -3,7 +3,8 @@
 // Client for the control API of `sonda-scand`.
 
 // responseError returns the Error for a failed response. The body contains JSON
-// when it comes from scand, and text when it comes from `main.js`.
+// when it comes from scand, and text when it comes from `main.js`. The status
+// property of the Error contains the HTTP status.
 async function responseError(resp) {
 	const text = await resp.text();
 	let message = text;
@@ -12,7 +13,7 @@ async function responseError(resp) {
 	} catch {
 		// not JSON
 	}
-	return new Error(`${resp.status} ${message}`);
+	return Object.assign(new Error(`${resp.status} ${message}`), {status: resp.status});
 }
 
 // call sends a request and returns the JSON body of the response, or throws

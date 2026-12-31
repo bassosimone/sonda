@@ -144,7 +144,11 @@ async function follow(source) {
 			if (current !== source) {
 				return;
 			}
-			showState("error", `● error: ${err.message}`);
+			if (err.status === 404 && source.workflow !== "") {
+				showState("detail", "○ no runs since sonda-scand started");
+			} else {
+				showState("error", `● error: ${err.message}`);
+			}
 		}
 		if (source.jobId !== "") {
 			return;
