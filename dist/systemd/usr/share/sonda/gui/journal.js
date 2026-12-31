@@ -5,6 +5,8 @@
 
 import {formatTime, formatValue, JournalFormatter} from "./journalformat.js";
 import {readJournal} from "./journalreader.js";
+import {button} from "./table.js";
+import {formatOptionalTime} from "./time.js";
 
 // maxLines is the maximum number of lines in the page.
 const maxLines = 1000;
@@ -12,11 +14,15 @@ const maxLines = 1000;
 // retryInterval is the time to wait after an error, in milliseconds.
 const retryInterval = 5000;
 
-const jobsElem = document.getElementById("journal-jobs");
+// scandSource is the source containing the logs of sonda-scand.
+const scandSource = {jobId: "", workflow: ""};
+
+const jobElem = document.getElementById("journal-job");
 const linesElem = document.getElementById("journal-lines");
 const rawElem = document.getElementById("journal-raw");
-const sourceElem = document.getElementById("journal-source");
+const scandElem = document.getElementById("journal-scand");
 const stateElem = document.getElementById("journal-state");
+const tabsElem = document.getElementById("journal-tabs");
 const workflowsElem = document.getElementById("journal-workflows");
 
 // current is the source that we follow: `{jobId, workflow}`.
@@ -150,41 +156,49 @@ async function follow(source) {
 	}
 }
 
-// sourceOption returns the option to select a source.
-function sourceOption(text, source) {
-	const elem = document.createElement("option");
-	elem.textContent = text;
+// markTab marks the tab of the current source.
+function markTab() {
+	for (const elem of tabsElem.querySelectorAll("button")) {
+		const {jobId, workflow} = elem.dataset;
+		const selected = jobId === current.jobId && workflow === current.workflow;
+		elem.setAttribute("aria-current", String(selected));
+	}
+}
+
+// select marks the tab of a source and follows the source. It passes a copy
+// to follow, which stops the previous one by comparing the objects.
+function select(source) {
+	follow({...source});
+	markTab();
+}
+
+// sourceTab returns the tab to select a source.
+function sourceTab(text, title, source) {
+	const elem = button(text, () => select(source));
+	elem.title = title;
 	elem.dataset.jobId = source.jobId;
 	elem.dataset.workflow = source.workflow;
 	return elem;
 }
 
-// followSelected follows the selected source.
-function followSelected() {
-	const {jobId, workflow} = sourceElem.selectedOptions[0].dataset;
-	follow({jobId, workflow});
+// followJob follows a job, using the only job tab.
+export function followJob(info) {
+	const source = {jobId: info.jobId, workflow: ""};
+	const start = info.startTime === undefined ? "new job" : formatOptionalTime(info.startTime).slice(11);
+	jobElem.replaceChildren(sourceTab(`${info.workflow} · ${start}`, `Job ${info.jobId}`, source));
+	select(source);
 }
 
-// followJob selects and follows a job.
-export function followJob(jobId, workflow) {
-	const option = sourceOption(`${workflow} ${jobId}`, {jobId, workflow: ""});
-	jobsElem.replaceChildren(option);
-	option.selected = true;
-	followSelected();
-}
-
-// showJournalWorkflows replaces the workflows that the user can select, unless
-// they are the same.
+// showJournalWorkflows replaces the tabs of the workflows, unless they are
+// the same.
 export function showJournalWorkflows(names) {
 	const old = Array.from(workflowsElem.children, (elem) => elem.dataset.workflow);
 	if (old.join() === names.join()) {
 		return;
 	}
-	workflowsElem.replaceChildren(...names.map((name) => {
-		const option = sourceOption(name, {jobId: "", workflow: name});
-		option.selected = name === current.workflow;
-		return option;
-	}));
+	workflowsElem.replaceChildren(...names.map((name) =>
+		sourceTab(name, `All the runs of ${name}`, {jobId: "", workflow: name})));
+	markTab();
 }
 
 linesElem.addEventListener("scroll", () => {
@@ -195,6 +209,6 @@ linesElem.addEventListener("scroll", () => {
 // The height changes with the window and with the number of jobs.
 new ResizeObserver(showLastLine).observe(linesElem);
 
-rawElem.addEventListener("change", followSelected);
-sourceElem.addEventListener("change", followSelected);
-followSelected();
+rawElem.addEventListener("change", () => follow({...current}));
+scandElem.append(sourceTab("sonda-scand", "The logs of sonda-scand", scandSource));
+select(scandSource);

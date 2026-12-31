@@ -115,6 +115,25 @@ td button + button {
 	}
 }
 
+/* The tabs look like text, and the current one is underlined. */
+#journal-tabs button {
+	background: none;
+	border: none;
+	border-bottom: 2px solid transparent;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	padding: 0.2em 0.6em;
+}
+
+#journal-tabs button:hover {
+	background: #8883;
+}
+
+#journal-tabs button[aria-current="true"] {
+	border-bottom-color: currentcolor;
+}
+
 #journal-options {
 	margin-left: auto;
 }
