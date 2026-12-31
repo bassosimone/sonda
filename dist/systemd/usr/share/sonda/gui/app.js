@@ -4,7 +4,7 @@
 
 import * as api from "./api.js";
 import {showJobs} from "./jobs.js";
-import {followJob, showJournalWorkflows} from "./journal.js";
+import {followJob, showJournalJobs, showJournalWorkflows} from "./journal.js";
 import {formatTime} from "./time.js";
 import {showWorkflows} from "./workflows.js";
 
@@ -20,7 +20,10 @@ const actions = {
 	disable: (workflow) => runAction(`Disable ${workflow}`, () => api.disableWorkflow(workflow)),
 	enable: (workflow) => runAction(`Enable ${workflow}`, () => api.enableWorkflow(workflow)),
 	showLogs: followJob,
-	trigger: (workflow) => runAction(`Trigger ${workflow}`, () => api.triggerWorkflow(workflow)),
+	trigger: (workflow) => runAction(`Trigger ${workflow}`, async () => {
+		const jobId = await api.triggerWorkflow(workflow);
+		followJob({jobId, workflow});
+	}),
 };
 
 // actionRunning is true while an action runs.
@@ -36,6 +39,7 @@ async function refresh() {
 		const [workflows, jobs] = await Promise.all([api.getWorkflows(), api.getJobs()]);
 		showWorkflows(workflows, actions);
 		showJobs(jobs, actions);
+		showJournalJobs(jobs);
 		showJournalWorkflows(workflows.map((info) => info.workflow));
 		lastUpdate = formatTime(new Date());
 		statusElem.textContent = `Last update: ${lastUpdate}`;

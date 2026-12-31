@@ -185,12 +185,28 @@ function sourceTab(text, title, source) {
 	return elem;
 }
 
-// followJob follows a job, using the only job tab.
+// jobTabText returns the text of the tab of a job.
+function jobTabText(info) {
+	const start = info.startTime === undefined ? "new job" : formatOptionalTime(info.startTime).slice(11);
+	return `${info.workflow} · ${start}`;
+}
+
+// followJob follows a job, using the only job tab. The start time of the job
+// is optional.
 export function followJob(info) {
 	const source = {jobId: info.jobId, workflow: ""};
-	const start = info.startTime === undefined ? "new job" : formatOptionalTime(info.startTime).slice(11);
-	jobElem.replaceChildren(sourceTab(`${info.workflow} · ${start}`, `Job ${info.jobId}`, source));
+	jobElem.replaceChildren(sourceTab(jobTabText(info), `Job ${info.jobId}`, source));
 	select(source);
+}
+
+// showJournalJobs updates the text of the job tab, because a job may not have
+// a start time when its tab opens.
+export function showJournalJobs(jobs) {
+	const tab = jobElem.firstElementChild;
+	const info = jobs.find((info) => info.jobId === tab?.dataset.jobId);
+	if (info !== undefined && tab.textContent !== jobTabText(info)) {
+		tab.textContent = jobTabText(info);
+	}
 }
 
 // showJournalWorkflows replaces the tabs of the workflows, unless they are

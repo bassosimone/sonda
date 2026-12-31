@@ -26,9 +26,10 @@ async function call(path, options) {
 	return await resp.json();
 }
 
-// post sends a POST request with a JSON body, or throws an Error.
+// post sends a POST request with a JSON body and returns the JSON body of the
+// response, or throws an Error.
 async function post(path, body) {
-	await call(path, {method: "POST", body: JSON.stringify(body)});
+	return await call(path, {method: "POST", body: JSON.stringify(body)});
 }
 
 // cancelJob cancels a pending or running job, or throws an Error.
@@ -76,8 +77,9 @@ export async function getWorkflows() {
 	return workflows;
 }
 
-// triggerWorkflow asks to run a workflow as soon as possible, or throws
-// an Error. It does not wait for the workflow to run.
+// triggerWorkflow asks to run a workflow as soon as possible and returns the
+// ID of its job, or throws an Error. It does not wait for the workflow to run.
 export async function triggerWorkflow(workflow) {
-	await post("/api/trigger", {workflow});
+	const {jobId} = await post("/api/trigger", {workflow});
+	return jobId;
 }
