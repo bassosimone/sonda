@@ -2,6 +2,8 @@
 	color-scheme: light dark;
 }
 
+/* The page is a centered column. Its width fits the two tables side by side, also
+   when a running job has two buttons. */
 body {
 	box-sizing: border-box;
 	display: flex;
@@ -9,7 +11,8 @@ body {
 	font-family: system-ui, sans-serif;
 	gap: 0.6em;
 	height: 100vh;
-	margin: 0;
+	margin: 0 auto;
+	max-width: 85em;
 	padding: 1em;
 }
 
@@ -50,13 +53,12 @@ th {
 	opacity: 0.6;
 }
 
-/* The tables are side by side and centered when the window is wide enough. */
+/* The tables are side by side when the window is wide enough. */
 #tables {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 1em 4em;
-	margin: 0 auto;
-	width: fit-content;
+	gap: 1em 2em;
+	justify-content: space-between;
 }
 
 td button + button {
@@ -122,7 +124,15 @@ td button + button {
 	border: 1px solid #8888;
 	flex: 1 0 15em;
 	font-family: monospace;
+	font-size: 0.9rem;
 	overflow: auto;
+	overflow-wrap: anywhere;
 	padding: 0.4em;
-	white-space: pre;
+	white-space: pre-wrap;
+}
+
+/* Indent the continuation of the long lines. */
+#journal-lines div {
+	padding-left: 4ch;
+	text-indent: -4ch;
 }
