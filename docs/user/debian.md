@@ -47,12 +47,26 @@ This file explains how to install sonda on Debian and Ubuntu. See
 - The package adds no user to the group: membership is your choice
   (see [systemd](../design/systemd.md)).
 
+## Using the GUI
+
+- On a desktop, you can control the workflows and follow the logs using
+  a window. Install the packages that it needs, which sonda only
+  suggests, and start it as a member of the `_sonda` group:
+
+  ```sh
+  sudo apt install gir1.2-webkit-6.0 gjs
+  sondactl gui
+  ```
+
 ## Upgrading
 
 - Build and install the new package as above.
 
 - dpkg keeps your edits to `/etc/sonda`, and asks what to do when
   the new package also changes an edited file.
+
+- When upgrading from v0.16.0 or older, enable the workflows again (see
+  "Installing" above). Otherwise, sonda does not measure.
 
 ## Removing
 
