@@ -10,7 +10,7 @@
 
 name: "ndt"
 
-cadence: "@daily"
+cadence: "@daily/4"
 
 steps:
   - name: "NDT"
