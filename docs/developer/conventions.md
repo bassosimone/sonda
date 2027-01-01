@@ -4,10 +4,10 @@ This file lists the rules that a change to sonda should follow.
 
 ## Keeping Files in Sync
 
-- `dist/generic/etc/sonda` holds the defaults for `sonda serve`. Keep
-  its workflow steps, cadences, triggers, and config keys in sync with
-  `dist/systemd/etc/sonda`. Only the comments differ, because they
-  describe a different layout.
+- `dist/generic` holds the defaults for `sonda serve`. Keep the config
+  keys (`etc/sonda/config.toml`) and the workflow steps, cadences, and
+  triggers (`usr/share/sonda/workflows`) in sync with `dist/systemd`.
+  Only the comments differ, because they describe a different layout.
 
 - The directories that `serve.go` creates mirror
   `dist/systemd/usr/lib/tmpfiles.d/sonda.conf`.
@@ -33,6 +33,11 @@ This file lists the rules that a change to sonda should follow.
   `testable.Environ` (see [architecture](../design/architecture.md)).
 
 - Emptiness checks use `len(x) <= 0` rather than `len(x) == 0`.
+
+- Methods are not safe for concurrent use, unless their documentation
+  says so.
+
+- Validate every name that becomes part of a path before using it.
 
 - In JavaScript, the bodies of `if`, `else`, and loops always use
   `{` and `}`, even when they are optional.
